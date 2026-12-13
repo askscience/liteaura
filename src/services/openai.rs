@@ -58,6 +58,9 @@ pub struct ChatOptions {
     /// `Some(false)`: no reasoning. `Some(true)` and `None`: the model's own
     /// default (servers that reason do so unless told not to).
     pub think: Option<bool>,
+    /// With reasoning on, how much: `"low"`, `"medium"` or `"high"`, sent as
+    /// `reasoning_effort`. `None` leaves the model's own default.
+    pub effort: Option<&'static str>,
     pub max_tokens: Option<u32>,
 }
 
@@ -175,15 +178,21 @@ impl OpenAiClient {
             .read()
             .map(|set| set.contains(&self.base_url))
             .unwrap_or(false);
-        let mut reasoning_off = opts.think == Some(false) && !refused;
+        let effort = match opts.think {
+            Some(false) => Some("none"),
+            _ => opts.effort,
+        };
+        // The reasoning fields go out until the endpoint refuses them once.
+        let mut send_reasoning = effort.is_some() && !refused;
 
         loop {
             let body = ChatRequest {
                 model: self.resolve_model(model).to_string(),
                 messages: msgs.clone(),
                 stream: false,
-                reasoning_effort: reasoning_off.then_some("none"),
-                chat_template_kwargs: reasoning_off.then(|| serde_json::json!({ "enable_thinking": false })),
+                reasoning_effort: if send_reasoning { effort } else { None },
+                chat_template_kwargs: (send_reasoning && effort == Some("none"))
+                    .then(|| serde_json::json!({ "enable_thinking": false })),
                 max_tokens: opts.max_tokens,
             };
 
@@ -200,14 +209,14 @@ impl OpenAiClient {
                 // (it is attacker-influenced if the endpoint is compromised and it
                 // would otherwise make the endpoint a read primitive).
                 let detail = resp.text().await.unwrap_or_default();
-                if reasoning_off && matches!(status.as_u16(), 400 | 422) {
+                if send_reasoning && matches!(status.as_u16(), 400 | 422) {
                     tracing::info!(
                         "OpenAI-compatible endpoint refused the reasoning switch ({status}); asking without it"
                     );
                     if let Ok(mut set) = NO_REASONING_FIELDS.write() {
                         set.insert(self.base_url.clone());
                     }
-                    reasoning_off = false;
+                    send_reasoning = false;
                     continue;
                 }
                 tracing::warn!("OpenAI-compatible chat failed ({status}): {}", detail.trim());
@@ -368,7 +377,7 @@ mod reasoning_tests {
     }
 
     fn off() -> ChatOptions {
-        ChatOptions { think: Some(false), max_tokens: Some(16) }
+        ChatOptions { think: Some(false), effort: None, max_tokens: Some(16) }
     }
 
     #[tokio::test]
@@ -386,6 +395,17 @@ mod reasoning_tests {
         c.chat(vec![("user".into(), "hi".into())], None).await.unwrap();
         let plain = seen.lock().unwrap()[1].clone();
         assert!(plain.get("reasoning_effort").is_none() && plain.get("max_tokens").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_reasoning_level_is_sent_as_effort() {
+        let (url, seen) = mock(false).await;
+        let c = OpenAiClient::new(url, String::new(), "m".into());
+        let opts = ChatOptions { think: Some(true), effort: Some("low"), max_tokens: None };
+        c.chat_opts(vec![("user".into(), "hi".into())], None, opts).await.unwrap();
+        let body = seen.lock().unwrap()[0].clone();
+        assert_eq!(body["reasoning_effort"], "low");
+        assert!(body.get("chat_template_kwargs").is_none());
     }
 
     #[tokio::test]

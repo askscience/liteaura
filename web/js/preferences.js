@@ -12,6 +12,8 @@ import { getLocalePreference, setLocalePreference, refreshLocaleFromStorage } fr
 const AI_NAME_KEY = 'ai.name';
 const AI_PROVIDER_KEY = 'ai.provider';
 const AI_THINK_KEY = 'ai.think';
+/** Local only: the level the brain button turns back on to. */
+const AI_THINK_LAST_KEY = 'ai.think_last';
 const OLLAMA_MODEL_KEY = 'ai.ollama_model';
 const OPENAI_BASE_URL_KEY = 'ai.openai_base_url';
 const OPENAI_API_KEY_KEY = 'ai.openai_api_key';
@@ -152,22 +154,38 @@ export function setOllamaModel(model) {
   window.dispatchEvent(new CustomEvent('ai:settings'));
 }
 
+/** The reasoning levels Settings offers; 'off' answers without reasoning. */
+export const THINK_LEVELS = ['off', 'low', 'medium', 'high'];
+
 /**
- * Thinking mode (Ollama thinking models): let the model emit its reasoning
- * trace. ON by default — that is what the model does anyway; the toggle
- * exists to turn it OFF for faster answers. Only ever sent when the model
- * actually supports it (GET /api/ai/thinking gates the button).
+ * Reasoning level: 'off', 'low', 'medium' or 'high' (sent as the agent's
+ * `think`). Older stored values: 'false' is off, 'true' or nothing is
+ * medium. Ollama only takes on or off; an OpenAI-compatible endpoint gets
+ * the level as `reasoning_effort`.
  */
-export function getThink() {
-  return localStorage.getItem(scopedKey(AI_THINK_KEY)) !== 'false';
+export function getThinkLevel() {
+  const v = localStorage.getItem(scopedKey(AI_THINK_KEY));
+  if (v === 'false') return 'off';
+  return THINK_LEVELS.includes(v) ? v : 'medium';
 }
 
-export function setThink(on) {
-  const key = scopedKey(AI_THINK_KEY);
-  const value = on ? 'true' : 'false';
-  localStorage.setItem(key, value);
+export function setThinkLevel(level) {
+  const value = THINK_LEVELS.includes(level) ? level : 'medium';
+  if (value !== 'off') localStorage.setItem(scopedKey(AI_THINK_LAST_KEY), value);
+  localStorage.setItem(scopedKey(AI_THINK_KEY), value);
   persist(AI_THINK_KEY, value);
   window.dispatchEvent(new CustomEvent('ai:settings'));
+}
+
+/** Is reasoning on at any level? (The chat's brain button.) */
+export function getThink() {
+  return getThinkLevel() !== 'off';
+}
+
+/** The brain button: off, or back to the last level chosen. */
+export function setThink(on) {
+  const last = localStorage.getItem(scopedKey(AI_THINK_LAST_KEY));
+  setThinkLevel(on ? (THINK_LEVELS.includes(last) && last !== 'off' ? last : 'medium') : 'off');
 }
 
 /** Which AI provider answers the assistant: 'ollama' (default) or 'openai'. */

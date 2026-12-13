@@ -46,6 +46,7 @@ impl AiClient {
         messages: Vec<(String, String)>,
         model: Option<&str>,
         think: Option<bool>,
+        effort: Option<&'static str>,
     ) -> Result<ChatOutcome, AppError> {
         match self {
             AiClient::Ollama(c) => {
@@ -66,7 +67,7 @@ impl AiClient {
                 c.chat_ex(messages, model, think).await
             }
             AiClient::OpenAi(c) => {
-                c.chat_opts(messages, model, crate::services::openai::ChatOptions { think, max_tokens: None })
+                c.chat_opts(messages, model, crate::services::openai::ChatOptions { think, effort, max_tokens: None })
                     .await
             }
         }
@@ -91,7 +92,7 @@ impl AiClient {
                 .chat_opts(
                     messages,
                     model,
-                    crate::services::openai::ChatOptions { think: Some(false), max_tokens: Some(max_tokens) },
+                    crate::services::openai::ChatOptions { think: Some(false), effort: None, max_tokens: Some(max_tokens) },
                 )
                 .await?
                 .content),
@@ -222,5 +223,60 @@ pub async fn resolve_for_user(
     ResolvedAi {
         client: AiClient::Ollama(ollama.clone()),
         model,
+    }
+}
+
+/// The reasoning a request asks for: a level from the settings, or the
+/// on/off flag older clients send.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(untagged)]
+pub enum ThinkChoice {
+    Flag(bool),
+    Level(String),
+}
+
+impl ThinkChoice {
+    /// On, off, or `None` for the model's own default.
+    pub fn think(&self) -> Option<bool> {
+        match self {
+            ThinkChoice::Flag(on) => Some(*on),
+            ThinkChoice::Level(l) => match l.trim().to_ascii_lowercase().as_str() {
+                "off" | "none" | "false" => Some(false),
+                "low" | "medium" | "high" | "true" => Some(true),
+                _ => None,
+            },
+        }
+    }
+
+    /// The level to ask for, when one was chosen.
+    pub fn effort(&self) -> Option<&'static str> {
+        match self {
+            ThinkChoice::Level(l) => match l.trim().to_ascii_lowercase().as_str() {
+                "low" => Some("low"),
+                "medium" => Some("medium"),
+                "high" => Some("high"),
+                _ => None,
+            },
+            ThinkChoice::Flag(_) => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod think_choice_tests {
+    use super::ThinkChoice;
+
+    fn parse(json: &str) -> ThinkChoice {
+        serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn levels_and_flags_are_read() {
+        assert_eq!((parse("false").think(), parse("false").effort()), (Some(false), None));
+        assert_eq!((parse("true").think(), parse("true").effort()), (Some(true), None));
+        assert_eq!((parse("\"off\"").think(), parse("\"off\"").effort()), (Some(false), None));
+        assert_eq!((parse("\"low\"").think(), parse("\"low\"").effort()), (Some(true), Some("low")));
+        assert_eq!((parse("\"High\"").think(), parse("\"High\"").effort()), (Some(true), Some("high")));
+        assert_eq!((parse("\"x\"").think(), parse("\"x\"").effort()), (None, None));
     }
 }

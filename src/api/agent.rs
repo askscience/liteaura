@@ -23,11 +23,12 @@ pub struct AgentRequest {
     pub lang: Option<String>,
     pub ai_name: Option<String>,
     pub ollama_model: Option<String>,
-    /// Ollama's reasoning switch for this turn. `true` asks a thinking model
-    /// for its reasoning trace (streamed as `thinking` events), `false` turns
-    /// it off, omitted leaves the model's own default. Ignored by OpenAI, and
-    /// downgraded to the model default when the model cannot think.
-    pub think: Option<bool>,
+    /// Reasoning for this turn: `"off"`, `"low"`, `"medium"` or `"high"`
+    /// (older clients send `false` / `true`). Omitted leaves the model's own
+    /// default. An OpenAI-compatible endpoint gets the level as
+    /// `reasoning_effort`; Ollama takes on or off, and a model that cannot
+    /// think gets its default.
+    pub think: Option<crate::services::ai::ThinkChoice>,
     pub stream: Option<bool>,
     pub context: Option<AgentContextBody>,
     /// Client-side desktop layout (workspaces + which window is where), so the
@@ -930,7 +931,8 @@ async fn prepare_agent(
             history,
             voice,
             correction,
-            think: body.think,
+            think: body.think.as_ref().and_then(|c| c.think()),
+            effort: body.think.as_ref().and_then(|c| c.effort()),
             ctx,
             craft_open: open,
             craft_home,

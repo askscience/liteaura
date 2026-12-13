@@ -1,7 +1,7 @@
 import { apiFetch } from '../api.js';
 import { input, select, toggleRow, revealRegion, disposeMotion, iconButton, row, promptDialog, confirmDialog, toast } from '../../ui/index.js';
 import { t, tp } from '../i18n.js';
-import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, isAiEnabled, setAiEnabled, loadUserPreferences, getThink, setThink } from '../preferences.js';
+import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, isAiEnabled, setAiEnabled, loadUserPreferences, getThinkLevel, setThinkLevel, THINK_LEVELS } from '../preferences.js';
 import { el, field } from './controls.js';
 
 /**
@@ -225,17 +225,26 @@ export function createAssistantSection({ on, cleanups, resources }) {
     }
     void loadSaved();
 
-    // The same switch as the chat's brain button: off, the model answers
-    // without reasoning first, which on a local model saves seconds a call.
-    const thinkRow = toggleRow({
+    // Off, the model answers without reasoning first, which on a local model
+    // saves seconds a call; low to high is how long it may reason. The chat's
+    // brain button switches between off and the last level.
+    const levelLabels = {
+      off: t('settings.assistant.thinkOff', null, 'Off'),
+      low: t('settings.assistant.thinkLow', null, 'Low'),
+      medium: t('settings.assistant.thinkMedium', null, 'Medium'),
+      high: t('settings.assistant.thinkHigh', null, 'High'),
+    };
+    const thinkSelect = select({
       label: t('chat.thinking', null, 'Thinking'),
-      checked: getThink(),
-      onChange: async (checked) => {
-        setThink(checked);
+      options: THINK_LEVELS.map((value) => ({ value, label: levelLabels[value] })),
+      value: getThinkLevel(),
+      onChange: async (value) => {
+        setThinkLevel(value);
         await flushPreferencesNow();
       },
     });
-    on(window, 'ai:settings', () => thinkRow.toggle.setChecked(getThink(), { silent: true }));
+    const thinkRow = field(t('chat.thinking', null, 'Thinking'), thinkSelect, { id: 'settings-ai-think' });
+    on(window, 'ai:settings', () => { thinkSelect.select.value = getThinkLevel(); });
 
     const rest = [
       field(t('settings.assistant.name', null, 'Assistant name'), nameInput),

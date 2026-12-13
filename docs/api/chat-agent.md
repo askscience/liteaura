@@ -25,7 +25,7 @@ Request:
   "lang": "en",                  // reply language (ISO-639-1)
   "ai_name": "Shiny",            // persona name
   "ollama_model": "llama3",      // optional per-request model (Ollama only)
-  "think": true,                 // reasoning switch (Ollama think; OpenAI-compatible reasoning_effort)
+  "think": "medium",             // reasoning: "off" | "low" | "medium" | "high" (or true/false); Ollama on/off, OpenAI-compatible reasoning_effort
   "stream": false,
   "voice": false,                // true ⇒ spoken prose, no markdown
   "correction": false,           // true ⇒ this message corrects the previous one

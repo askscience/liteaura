@@ -355,6 +355,8 @@ pub struct AgentRunInput {
     /// model for its reasoning trace, `Some(false)` turns it off, `None`
     /// leaves the model's own default in place.
     pub think: Option<bool>,
+    /// The reasoning level asked for (`low`, `medium`, `high`), when on.
+    pub effort: Option<&'static str>,
     pub ctx: AgentContext,
     /// Craft apps whose windows the client reported open for this turn, and the
     /// home their CLIs are scoped to. The loop itself opens an app when the
@@ -556,9 +558,9 @@ where
                         interrupted = true;
                         break;
                     }
-                    result = ai.chat_ex(messages, model, input.think) => result?,
+                    result = ai.chat_ex(messages, model, input.think, input.effort) => result?,
                 },
-                None => ai.chat_ex(messages, model, input.think).await?,
+                None => ai.chat_ex(messages, model, input.think, input.effort).await?,
             };
             // A thinking model narrates before it answers: keep every block of the
             // tool loop, hand each one to the UI as it arrives.

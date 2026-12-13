@@ -11,7 +11,7 @@ import { speak, stopSpeaking, startBargeInMonitor, stopBargeInMonitor } from './
 import { setSphereState } from './sphere.js';
 import { refreshActiveTrip } from './gps.js';
 import { navigateInTraveler, isTravelerNavigating, tripChanged } from './travelerLink.js';
-import { getAiName, getOllamaModel, getThink } from './preferences.js';
+import { getAiName, getOllamaModel, getThinkLevel } from './preferences.js';
 import { getDesktopSnapshot } from './desktop.js';
 import { pluginIconEl } from './pluginIcon.js';
 import { setDockStep, clearDockStep } from './dockStep.js';
@@ -156,7 +156,7 @@ function buildAgentBody(message, mode, context, voice = false, turnId = null, co
   if (model) body.ollama_model = model;
   // The brain toggle: ask a thinking model for its reasoning trace (the core
   // downgrades this to the model default when the model cannot think).
-  body.think = getThink();
+  body.think = getThinkLevel();
   const conversation = currentConversationId();
   if (conversation) body.conversation_id = conversation;
   return body;

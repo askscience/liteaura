@@ -102,7 +102,7 @@ stream itself; the transport modes are the two rows above.
 | `lang` | string? | ISO language code; defaults to `"en"`. Converted to a language name for the prompt, named in its first line and again in a closing "Reply language" rule (planning and continuation prompts alike), so an English history or search result does not pull the reply into English. |
 | `ai_name` | string? | Assistant persona name; defaults to `"Shiny"`. |
 | `ollama_model` | string? | Per-request model override (Ollama only). |
-| `think` | bool? | The reasoning switch (the chat's brain button, Settings › Assistant › Thinking). `true` asks for the trace (streamed as `thinking` events, saved with the reply); `false` turns reasoning off; omitted leaves the model's default. On Ollama it is downgraded to the default when the model cannot think. On an OpenAI-compatible endpoint `false` sends `reasoning_effort: "none"` and `chat_template_kwargs.enable_thinking: false`. |
+| `think` | string or bool? | The reasoning level (Settings › Assistant › Thinking; the chat's brain button switches between off and the last level): `"off"`, `"low"`, `"medium"` or `"high"`; older clients send `false` / `true`. On, the trace is streamed as `thinking` events and saved with the reply; omitted leaves the model's default. Ollama takes on or off only, downgraded to the default when the model cannot think. On an OpenAI-compatible endpoint `"off"` sends `reasoning_effort: "none"` and `chat_template_kwargs.enable_thinking: false`, a level sends `reasoning_effort` with that level. |
 | `stream` | bool? | Selects SSE vs JSON. |
 | `context` | object? | `{lat, lon, heading}` — live location. |
 | `desktop` | object? | `{active, workspaces:[{index, windows:[]}], workspaces_enabled, focused:[]}`. |
@@ -918,7 +918,8 @@ the reply plus its reasoning trace. On Ollama it is the `think` field;
 cannot honour is downgraded to the model default, so the request never fails on
 it. On an OpenAI-compatible endpoint (`OpenAiClient::chat_opts`) `Some(false)`
 sends `reasoning_effort: "none"` and `chat_template_kwargs: {"enable_thinking":
-false}`; an endpoint that answers 400 or 422 is asked again without them and is
+false}`, and a level (`ChatOptions::effort`, from `ThinkChoice`) sends
+`reasoning_effort: "low" | "medium" | "high"`; an endpoint that answers 400 or 422 is asked again without them and is
 never sent them again in this process. The trace is read from
 `reasoning_content` or `reasoning`. Servers such as Strata reason at `high`
 unless told otherwise: on the Radeon 5500M that cost 8 to 23 s a call. `GET

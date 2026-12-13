@@ -18,6 +18,10 @@
 
 ### Added
 
+- Settings › Assistant › Thinking picks a level: off, low, medium or
+  high. An OpenAI-compatible endpoint (Strata, DeepSeek, llama.cpp)
+  gets it as `reasoning_effort`; Ollama takes on or off. The chat's
+  brain button switches between off and the last level.
 - Settings › Assistant keeps saved setups: the save icon stores the
   current provider, endpoint, API key and model under a name, the list
   switches back to any of them, the trash icon removes one. Typing a new
