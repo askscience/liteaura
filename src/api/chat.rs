@@ -321,6 +321,9 @@ pub async fn delete_conversation(
         .map_err(AppError::Database)?;
 
     crate::services::plugin_dev::state::forget(&state.pool, &path.id, &traveler.id).await?;
+    crate::services::agent_transcript::forget(&state.pool, &path.id, &traveler.id)
+        .await
+        .map_err(AppError::Database)?;
 
     sqlx::query("DELETE FROM chat_conversations WHERE id = ?1 AND traveler_id = ?2")
         .bind(&path.id)

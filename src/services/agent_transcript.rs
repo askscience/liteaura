@@ -1,44 +1,42 @@
-//! The exact conversation the agent last sent for a chat, kept in memory so
-//! the next turn can send the same messages again with the new one appended.
+//! The exact conversation the agent last sent for a chat, kept in the
+//! database so the next turn can send the same messages again with the new
+//! one appended, also after a restart.
 //!
 //! A server with a prompt cache (Strata, llama.cpp, vLLM, DeepSeek's API) reads
 //! only what follows the part it has already seen. The history rebuilt from
-//! the database is not that part: the stored user message has no context
+//! `chat_messages` is not that part: the stored user message has no context
 //! section and the tool calls and their `[Done]` notes are not stored, so every
 //! turn differed from the one before right after the system prompt and was
 //! read again from there (on the Radeon 5500M 15 to 35 s a turn).
 //!
 //! The transcript is only taken back when it is still true: the system prompt
 //! is the same (no plugin was switched on or off, no setting changed) and the
-//! database's last two rows are the message and reply it ended with. Anything
-//! else falls back to the history window. It lives in memory: a restart loses
-//! it and the next turn reads the conversation once again.
+//! chat's last two rows are the message and reply it ended with. Anything else
+//! drops the row and falls back to the history window.
 
-use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
-use std::time::Instant;
+use sha2::Digest;
+use sqlx::SqlitePool;
 
-/// Chats kept; the least recently used goes first.
-const MAX_CHATS: usize = 64;
-/// A transcript past this size is not resumed: the history window starts
-/// the chat afresh, smaller (tool notes such as search results add up).
+/// A transcript past this size is not kept: the history window starts the
+/// chat afresh, smaller (tool notes such as search results add up).
 const MAX_CHARS: usize = 32_000;
 
-struct Transcript {
-    system: String,
-    /// Every message after the system prompt, the final reply included.
-    messages: Vec<(String, String)>,
-    /// The user's message and the reply as the database stores them.
-    message: String,
-    reply: String,
-    used: Instant,
+fn system_hash(system: &str) -> String {
+    hex::encode(sha2::Sha256::digest(system.as_bytes()))
 }
 
-static STORE: LazyLock<Mutex<HashMap<String, Transcript>>> = LazyLock::new(Default::default);
-
 /// Keep what this turn sent (`sent`, system prompt first, as it went out) and
-/// the model's last answer.
-pub fn save(conversation_id: &str, sent: &[(String, String)], answer: &str, message: &str, reply: &str) {
+/// the model's last answer. Failures are logged: the next turn then simply
+/// reads the conversation again.
+pub async fn save(
+    pool: &SqlitePool,
+    conversation_id: &str,
+    traveler_id: &str,
+    sent: &[(String, String)],
+    answer: &str,
+    message: &str,
+    reply: &str,
+) {
     let Some(((role, system), rest)) = sent.split_first() else { return };
     if role != "system" || answer.trim().is_empty() {
         return;
@@ -46,50 +44,94 @@ pub fn save(conversation_id: &str, sent: &[(String, String)], answer: &str, mess
     let mut messages = rest.to_vec();
     messages.push(("assistant".to_string(), answer.to_string()));
     let size: usize = messages.iter().map(|(_, c)| c.len()).sum();
-    let Ok(mut store) = STORE.lock() else { return };
-    if size > MAX_CHARS {
-        store.remove(conversation_id);
-        return;
+    let result = if size > MAX_CHARS {
+        forget(pool, conversation_id, traveler_id).await
+    } else {
+        let json = serde_json::to_string(&messages).unwrap_or_default();
+        sqlx::query(
+            "INSERT INTO agent_transcripts (conversation_id, traveler_id, system_hash, messages, message, reply, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'))
+             ON CONFLICT(conversation_id) DO UPDATE SET
+               traveler_id = excluded.traveler_id, system_hash = excluded.system_hash,
+               messages = excluded.messages, message = excluded.message,
+               reply = excluded.reply, updated_at = excluded.updated_at",
+        )
+        .bind(conversation_id)
+        .bind(traveler_id)
+        .bind(system_hash(system))
+        .bind(json)
+        .bind(message.trim())
+        .bind(reply.trim())
+        .execute(pool)
+        .await
+        .map(|_| ())
+    };
+    if let Err(e) = result {
+        tracing::warn!("agent transcript not saved: {e}");
     }
-    if store.len() >= MAX_CHATS && !store.contains_key(conversation_id) {
-        if let Some(oldest) = store.iter().min_by_key(|(_, t)| t.used).map(|(k, _)| k.clone()) {
-            store.remove(&oldest);
-        }
-    }
-    store.insert(
-        conversation_id.to_string(),
-        Transcript {
-            system: system.clone(),
-            messages,
-            message: message.trim().to_string(),
-            reply: reply.trim().to_string(),
-            used: Instant::now(),
-        },
-    );
 }
 
 /// The messages to send before this turn's one, when the kept transcript is
 /// still this chat's last exchange under the same system prompt.
-pub fn resume(conversation_id: &str, system: &str, history: &[(String, String)]) -> Option<Vec<(String, String)>> {
-    let mut store = STORE.lock().ok()?;
-    let t = store.get_mut(conversation_id)?;
+pub async fn resume(
+    pool: &SqlitePool,
+    conversation_id: &str,
+    traveler_id: &str,
+    system: &str,
+    history: &[(String, String)],
+) -> Option<Vec<(String, String)>> {
+    let row: Option<(String, String, String, String)> = sqlx::query_as(
+        "SELECT system_hash, messages, message, reply FROM agent_transcripts
+         WHERE conversation_id = ?1 AND traveler_id = ?2",
+    )
+    .bind(conversation_id)
+    .bind(traveler_id)
+    .fetch_optional(pool)
+    .await
+    .ok()?;
+    let (hash, messages, message, reply) = row?;
     let n = history.len();
     let last_two_match = n >= 2
         && history[n - 2].0 == "user"
-        && history[n - 2].1.trim() == t.message
+        && history[n - 2].1.trim() == message
         && history[n - 1].0 == "assistant"
-        && history[n - 1].1.trim() == t.reply;
-    if t.system != system || !last_two_match {
-        store.remove(conversation_id);
-        return None;
+        && history[n - 1].1.trim() == reply;
+    let messages: Option<Vec<(String, String)>> = serde_json::from_str(&messages).ok();
+    match messages {
+        Some(m) if hash == system_hash(system) && last_two_match => Some(m),
+        _ => {
+            let _ = forget(pool, conversation_id, traveler_id).await;
+            None
+        }
     }
-    t.used = Instant::now();
-    Some(t.messages.clone())
+}
+
+/// Drop a chat's transcript (the chat was deleted, or it went stale).
+pub async fn forget(pool: &SqlitePool, conversation_id: &str, traveler_id: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM agent_transcripts WHERE conversation_id = ?1 AND traveler_id = ?2")
+        .bind(conversation_id)
+        .bind(traveler_id)
+        .execute(pool)
+        .await
+        .map(|_| ())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One connection: an in-memory database lives and dies with it.
+    async fn pool() -> SqlitePool {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        let mut conn = pool.acquire().await.unwrap();
+        crate::db::run_migrations(&mut conn).await.unwrap();
+        drop(conn);
+        pool
+    }
 
     fn sent() -> Vec<(String, String)> {
         vec![
@@ -104,23 +146,37 @@ mod tests {
         vec![("user".into(), "Fai la nota".into()), ("assistant".into(), "Fatto.".into())]
     }
 
-    #[test]
-    fn a_turn_is_taken_back_word_for_word() {
-        save("c1", &sent(), "Fatto.", "Fai la nota", "Fatto.");
-        let back = resume("c1", "S", &history()).unwrap();
+    #[tokio::test]
+    async fn a_turn_is_taken_back_word_for_word() {
+        let p = pool().await;
+        save(&p, "c1", "t1", &sent(), "Fatto.", "Fai la nota", "Fatto.").await;
+        let back = resume(&p, "c1", "t1", "S", &history()).await.unwrap();
         assert_eq!(back.len(), 4);
         assert_eq!(back[0].1, sent()[1].1);
         assert_eq!(back[3], ("assistant".to_string(), "Fatto.".to_string()));
+        // Another user never gets it.
+        assert!(resume(&p, "c1", "t2", "S", &history()).await.is_none());
     }
 
-    #[test]
-    fn a_changed_system_prompt_or_history_drops_it() {
-        save("c2", &sent(), "Fatto.", "Fai la nota", "Fatto.");
-        assert!(resume("c2", "S2", &history()).is_none());
-        save("c3", &sent(), "Fatto.", "Fai la nota", "Fatto.");
+    #[tokio::test]
+    async fn a_changed_system_prompt_or_history_drops_it() {
+        let p = pool().await;
+        save(&p, "c2", "t1", &sent(), "Fatto.", "Fai la nota", "Fatto.").await;
+        assert!(resume(&p, "c2", "t1", "S2", &history()).await.is_none());
+        save(&p, "c3", "t1", &sent(), "Fatto.", "Fai la nota", "Fatto.").await;
         let other = vec![("user".into(), "Altro".into()), ("assistant".into(), "Ok".into())];
-        assert!(resume("c3", "S", &other).is_none());
+        assert!(resume(&p, "c3", "t1", "S", &other).await.is_none());
         // Dropped, not kept for later.
-        assert!(resume("c3", "S", &history()).is_none());
+        assert!(resume(&p, "c3", "t1", "S", &history()).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_large_transcript_is_not_kept() {
+        let p = pool().await;
+        save(&p, "c4", "t1", &sent(), "Fatto.", "Fai la nota", "Fatto.").await;
+        let mut big = sent();
+        big.push(("user".into(), "x".repeat(MAX_CHARS)));
+        save(&p, "c4", "t1", &big, "Fatto.", "Fai la nota", "Fatto.").await;
+        assert!(resume(&p, "c4", "t1", "S", &history()).await.is_none());
     }
 }

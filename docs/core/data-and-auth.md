@@ -94,6 +94,7 @@ non-idempotent `ALTER TABLE` statements with `pragma_table_info` probes.
 | 009 | [`migrations/009_linux_identity.sql`](../../migrations/009_linux_identity.sql) | if `travelers.unix_user` missing | adds `unix_user`, `unix_uid`, `unix_home`, `auth_source`; partial unique index on `unix_user`. |
 | 014 | [`migrations/014_chat_agent_state.sql`](../../migrations/014_chat_agent_state.sql) | always | `chat_agent_state`: a conversation's plugin-building language, its plan and a question left open. |
 | 016 | [`migrations/016_ai_profiles.sql`](../../migrations/016_ai_profiles.sql) | always | `ai_profiles`: a user's saved AI setups (name, provider, endpoint, key, model), unique by name. |
+| 017 | [`migrations/017_agent_transcripts.sql`](../../migrations/017_agent_transcripts.sql) | always | `agent_transcripts`: per chat, the exact messages the agent last sent (with the system prompt's hash) so the next turn, also after a restart, resends them and a prompt cache reads only the new part. Removed with the chat. |
 
 Guards read the schema directly:
 

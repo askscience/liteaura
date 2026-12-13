@@ -910,7 +910,7 @@ async fn prepare_agent(
         lang_name = crate::services::agent_steps::language_name(&lang),
     );
 
-    let transcript = crate::services::agent_transcript::resume(&conversation_id, &system, &history);
+    let transcript = crate::services::agent_transcript::resume(&state.pool, &conversation_id, &traveler.id, &system, &history).await;
 
     Ok(PreparedAgent {
         trip_id: active_trip.as_ref().map(|t| t.id.clone()),

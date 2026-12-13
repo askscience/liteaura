@@ -1234,12 +1234,15 @@ where
 
     if !interrupted && !stuck && !last_answer.is_empty() {
         crate::services::agent_transcript::save(
+            &state.pool,
             &input.conversation_id,
+            &traveler.id,
             &crate::services::agent_steps::alternating(&continuation_messages),
             &last_answer,
             &input.message,
             &final_reply,
-        );
+        )
+        .await;
     }
 
     Ok(AgentRunResult {

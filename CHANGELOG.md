@@ -27,9 +27,10 @@
 
 - The assistant sends a chat as the conversation it is: earlier turns as
   user and assistant messages, then each tool call and its result
-  appended to the same request. The last messages sent are kept in memory
-  and sent again word for word on the next turn, so a server with a
-  prompt cache reads only the new message. With Strata on the Radeon
+  appended to the same request. The last messages sent are kept per
+  chat in the database (`agent_transcripts`, migration 017, deleted with
+  the chat) and sent again word for word on the next turn, also after a
+  restart, so a server with a prompt cache reads only the new message. With Strata on the Radeon
   5500M a step after a tool takes about 1 s to read instead of 15, and
   the seven-turn benchmark went from 359 s to 220 s; on DeepSeek most of
   each request is a cache hit.

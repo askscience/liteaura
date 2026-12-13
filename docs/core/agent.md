@@ -794,12 +794,15 @@ benchmark went from 359 s to 220 s.
 **The transcript** (`src/services/agent_transcript.rs`). The history rebuilt
 from the database is not what was sent: the stored user message has no
 context section, and tool calls and `[Done]` notes are not stored. So the last
-messages a turn sent are kept in memory per chat, with the final answer, and
-the next turn sends them again word for word. They are used only when the
-system prompt is the same (no plugin switched on or off) and the database's
-last two rows are the message and reply they ended with; past 32,000
-characters, after a restart, or on any mismatch the turn starts from the
-history window instead. The window (`chat_memory::recent_history_window`)
+messages a turn sent are kept per chat in the `agent_transcripts` table
+(migration 017), with the final answer and a SHA-256 of the system prompt,
+and the next turn sends them again word for word, also after a restart (with
+DeepSeek's cache, or a Strata that kept running, the first turn after an
+update reads only the new message). They are used only when the system prompt
+is the same (no plugin switched on or off) and the chat's last two rows are
+the message and reply they ended with; past 32,000 characters or on any
+mismatch the row is dropped and the turn starts from the history window
+instead. Deleting a chat deletes its row. The window (`chat_memory::recent_history_window`)
 holds at most 40 messages and moves its start 20 at a time, so its beginning
 changes once every 20 messages rather than on every turn. A stored `system`
 note goes in as a `[Note]` on the user side.
