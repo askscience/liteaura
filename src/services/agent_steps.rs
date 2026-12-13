@@ -6,12 +6,24 @@ use serde_json::{json, Value};
 
 pub fn build_planning_messages(
     full_system: &str,
+    context: &str,
     user_message: &str,
 ) -> Vec<(String, String)> {
     vec![
         ("system".to_string(), full_system.to_string()),
-        ("user".to_string(), user_message.to_string()),
+        ("user".to_string(), with_turn_context(context, user_message)),
     ]
+}
+
+/// The user's turn as the model reads it: this turn's context (the time, the
+/// desktop, the history), then the message under its own heading. Keeping
+/// what changes out of the system prompt lets a server reuse the cached
+/// system prompt from one turn to the next.
+pub fn with_turn_context(context: &str, user_message: &str) -> String {
+    if context.trim().is_empty() {
+        return user_message.to_string();
+    }
+    format!("{}\n\n## The user's message\n{user_message}", context.trim_end())
 }
 
 /// Extra instruction for the **planning** system prompt when the user stopped
@@ -97,9 +109,34 @@ pub const WEARABLE_BLOCK: &str = "\n## Wearable face\n\
 /// an event in 2024). The continuation prompt needs it as much as the first
 /// one — the tool that uses a date usually runs after another tool.
 pub fn today_line() -> String {
-    chrono::Local::now()
-        .format("Today is %A, %-d %B %Y; the local time is %H:%M.")
-        .to_string()
+    let now = chrono::Local::now();
+    let zone = local_zone_name();
+    let offset = now.format("UTC%:z").to_string();
+    let zone = if zone.is_empty() { offset } else { format!("{zone}, {offset}") };
+    format!(
+        "{} ({zone}). Times in other places are counted from this zone.",
+        now.format("Today is %A, %-d %B %Y; the local time is %H:%M")
+    )
+}
+
+/// The IANA name of the machine's time zone ("America/New_York"), from `TZ`
+/// or the `/etc/localtime` link; empty when neither names one. Without it the
+/// model guessed the user's zone from their language: an Italian speaker in
+/// New York was told Tokyo was 8 hours ahead.
+fn local_zone_name() -> String {
+    if let Ok(tz) = std::env::var("TZ") {
+        let tz = tz.trim_start_matches(':');
+        if tz.contains('/') {
+            return tz.to_string();
+        }
+    }
+    std::fs::read_link("/etc/localtime")
+        .ok()
+        .and_then(|p| {
+            let p = p.to_string_lossy().into_owned();
+            p.split_once("zoneinfo/").map(|(_, z)| z.to_string())
+        })
+        .unwrap_or_default()
 }
 
 /// Human-readable language name for the system prompt — a bare two-letter code
@@ -164,7 +201,6 @@ pub fn build_continuation_system(
     lang: &str,
     mode: &str,
     plugins_hint: &str,
-    history: &[(String, String)],
     voice: bool,
     correction: bool,
 ) -> String {
@@ -177,18 +213,6 @@ pub fn build_continuation_system(
              An (inactive) plugin needs {{\"action\":\"plugin_activate\",\"params\":{{\"name\":\"<plugin>\"}}}} \
              before you can use its tools. {}\n",
             crate::services::plugin_dev::CAN_BUILD_LINE
-        )
-    };
-    let history_line = if history.is_empty() {
-        String::new()
-    } else {
-        let lines: Vec<String> = history
-            .iter()
-            .map(|(role, content)| format!("{role}: {content}"))
-            .collect();
-        format!(
-            "\n## Conversation history (remember earlier turns)\n{}\n",
-            lines.join("\n")
         )
     };
     // The final reply after the tools is generated from this prompt, so the
@@ -204,17 +228,37 @@ pub fn build_continuation_system(
     let doc_line = "If a document, report or other long-form deliverable was created or updated in the \
                     steps above, confirm it in one or two short sentences (what it is and its title). \
                     Do NOT restate, summarize or list its contents — the user reads it in its window.\n";
-    let today = today_line();
     format!(
         "You are {ai_name}. Language: {lang_name}. Mode: {mode} — answer fully and clearly; be concise for simple questions but give detail when helpful.\n\
-         {today}\n\
          {voice_line}{correction_line}{doc_line}\
          Call exactly ONE tool per turn (raw JSON line, no markdown) or reply in plain language if done.\n\
          Format: {{\"action\":\"tool_name\",\"params\":{{...}}}}\n\
          {plugins_line}\
-         {history_line}{language_rule}",
+         Time and history: the \"## Context\" above the user's message.{language_rule}",
         lang_name = language_name(lang),
         language_rule = language_rule(lang),
+    )
+}
+
+/// The continuation prompt's per-turn half, sent with the user's message:
+/// the time and the conversation so far.
+pub fn continuation_context(lang: &str, history: &[(String, String)]) -> String {
+    let history_line = if history.is_empty() {
+        String::new()
+    } else {
+        let lines: Vec<String> = history
+            .iter()
+            .map(|(role, content)| format!("{role}: {content}"))
+            .collect();
+        format!(
+            "\n## Conversation history (remember earlier turns)\n{}\n",
+            lines.join("\n")
+        )
+    };
+    format!(
+        "## Context\n{}{history_line}\nReply in {}.",
+        today_line(),
+        language_name(lang)
     )
 }
 
@@ -238,13 +282,11 @@ pub fn build_continuation_messages(
     voice: bool,
     correction: bool,
 ) -> Vec<(String, String)> {
-    let system = build_continuation_system(
-        ai_name, lang, mode, plugins_hint, history, voice, correction,
-    );
+    let system = build_continuation_system(ai_name, lang, mode, plugins_hint, voice, correction);
 
     let mut messages = vec![
         ("system".to_string(), system),
-        ("user".to_string(), user_message.to_string()),
+        ("user".to_string(), with_turn_context(&continuation_context(lang, history), user_message)),
     ];
 
     for step in completed_steps {
@@ -908,9 +950,29 @@ pub fn messages_char_count(messages: &[(String, String)]) -> usize {
 mod tests {
 
     #[test]
+    fn the_turn_context_rides_with_the_message_and_names_the_zone() {
+        let today = today_line();
+        assert!(today.contains("UTC"), "{today}");
+        let msgs = build_planning_messages("SYSTEM", "## Context\nnow", "Ciao");
+        assert_eq!(msgs[0].1, "SYSTEM");
+        assert!(msgs[1].1.starts_with("## Context\nnow"));
+        assert!(msgs[1].1.ends_with("## The user's message\nCiao"));
+        assert_eq!(build_planning_messages("S", "  ", "Ciao")[1].1, "Ciao");
+        // The continuation system has no clock and no history: it is the same
+        // on every turn, so a server can keep it cached.
+        let a = build_continuation_system("Laura", "it", "normal", "", false, false);
+        assert!(!a.contains("Today is"));
+        let msgs = build_continuation_messages(
+            "Laura", "it", "normal", "Ciao", &[], "", &[("user".into(), "prima".into())], false, false,
+        );
+        assert_eq!(msgs[0].1, a);
+        assert!(msgs[1].1.contains("user: prima") && msgs[1].1.contains("Today is"));
+    }
+
+    #[test]
     fn the_reply_language_closes_both_prompts_by_name() {
         assert!(language_rule("it").contains("Write your reply in Italian"));
-        let cont = build_continuation_system("Laura", "it", "normal", "", &[], false, false);
+        let cont = build_continuation_system("Laura", "it", "normal", "", false, false);
         assert!(cont.contains("Language: Italian."));
         assert!(cont.trim_end().ends_with(language_rule("it").trim_end()));
     }

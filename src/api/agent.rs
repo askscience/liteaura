@@ -909,7 +909,7 @@ async fn prepare_agent(
         "You are {ai_name}, {persona}. Always reply in {lang_name}. {style_lead}\n\
          The user may wake you by saying \"hey {ai_lower}\".\n\
          Address the user as {user_first} when it feels natural.\n\
-         {voice_style}{correction_note}{long_form}\n\
+         {voice_style}{long_form}\n\
          ## Tool protocol (strict)\n\
          - Call exactly ONE tool per turn.\n\
          - Output ONLY raw JSON on its own line — no markdown fences.\n\
@@ -917,8 +917,9 @@ async fn prepare_agent(
          - Always include \"params\". Use {{}} when a tool has no parameters.\n\
          \n\
          ## Tools\n{skill}\n\n\
-         ## Context\n{today_line}\n{focus_line}User name: {user_first}\n{location_line}\n{trip_line}\nDiary: {diary_line}{context_block}\n\
-         Mode: {mode} — answer fully and clearly.{history_block}{work_block}{plugin_windows_block}{craft_block}{focus_block}{plugin_catalog_block}{desktop_block}{family_block}{language_rule}",
+         The user's message comes with a \"## Context\" section (the time, the desktop, \
+         the open windows, the conversation so far); the request itself is under \
+         \"## The user's message\".{plugin_catalog_block}{family_block}{language_rule}",
         ai_name = ai_name,
         persona = persona,
         lang_name = crate::services::agent_steps::language_name(&lang),
@@ -928,22 +929,21 @@ async fn prepare_agent(
         voice_style = voice_style,
         long_form = LONG_FORM_BLOCK,
         skill = skill,
-        focus_line = focus_line,
-        today_line = today_line,
-        location_line = location_line,
-        trip_line = trip_line,
-        diary_line = diary_line,
-        context_block = context_block,
-        mode = mode,
-        history_block = history_block,
-        work_block = work_block,
-        plugin_windows_block = plugin_windows_block,
-        craft_block = craft_block,
-        focus_block = focus_block,
         plugin_catalog_block = plugin_catalog_block,
-        desktop_block = desktop_block,
         family_block = family_block,
         language_rule = crate::services::agent_steps::language_rule(&lang),
+    );
+
+    // What changes from one turn to the next (the time, the desktop, the
+    // history) travels with the user's message, not in the system prompt: a
+    // system prompt that stays identical lets a local server keep it cached
+    // and read only the new message (Strata read 2-3K tokens again on every
+    // turn, 20-30 s on a small GPU, when the time sat in the system prompt).
+    let context = format!(
+        "## Context\n{today_line}\n{focus_line}User name: {user_first}\n{location_line}\n{trip_line}\nDiary: {diary_line}{context_block}\n\
+         Mode: {mode} — answer fully and clearly.{correction_note}{history_block}{work_block}{plugin_windows_block}{craft_block}{focus_block}{desktop_block}\n\
+         Reply in {lang_name}.",
+        lang_name = crate::services::agent_steps::language_name(&lang),
     );
 
     Ok(PreparedAgent {
@@ -959,6 +959,7 @@ async fn prepare_agent(
             lang,
             ai_name,
             system,
+            context,
             plugins_hint,
             history,
             voice,

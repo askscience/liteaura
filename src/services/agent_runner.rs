@@ -336,6 +336,9 @@ pub struct AgentRunInput {
     pub lang: String,
     pub ai_name: String,
     pub system: String,
+    /// What changes each turn (time, desktop, history), sent with the user's
+    /// message so `system` stays identical and cacheable across turns.
+    pub context: String,
     /// Compact plugin catalog line for continuation prompts (e.g.
     /// "traveler: Trip tracking…; hello: Demo…"). Empty when no plugins.
     pub plugins_hint: String,
@@ -474,13 +477,12 @@ where
     // conversation history are rendered once, then each finished tool appends
     // one `[Done]` line. Re-rendering every earlier step from scratch on each
     // iteration made the prompt copy cost grow quadratically.
-    let planning_messages = build_planning_messages(&input.system, &input.message);
+    let planning_messages = build_planning_messages(&input.system, &input.context, &input.message);
     let continuation_system = build_continuation_system(
         &input.ai_name,
         &input.lang,
         &input.mode,
         &input.plugins_hint,
-        &input.history,
         input.voice,
         input.correction,
     );
@@ -489,10 +491,17 @@ where
     } else {
         continuation_system
     };
-    let continuation_system = format!("{continuation_system}{}", input.work_block);
+    let continuation_context = format!(
+        "{}{}",
+        crate::services::agent_steps::continuation_context(&input.lang, &input.history),
+        input.work_block
+    );
     let mut continuation_messages = vec![
         ("system".to_string(), continuation_system),
-        ("user".to_string(), input.message.clone()),
+        (
+            "user".to_string(),
+            crate::services::agent_steps::with_turn_context(&continuation_context, &input.message),
+        ),
     ];
 
     let think = thinking_label();

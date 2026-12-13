@@ -760,10 +760,10 @@ All of these live in `src/services/agent_steps.rs`.
 ### 5.1 Planning prompt
 
 ```rust
-pub fn build_planning_messages(full_system: &str, user_message: &str) -> Vec<(String, String)> {
+pub fn build_planning_messages(full_system: &str, context: &str, user_message: &str) -> Vec<(String, String)> {
     vec![
         ("system".into(), full_system.to_string()),
-        ("user".into(), user_message.to_string()),
+        ("user".into(), with_turn_context(context, user_message)),
     ]
 }
 ```
@@ -771,16 +771,32 @@ pub fn build_planning_messages(full_system: &str, user_message: &str) -> Vec<(St
 The full system prompt is used **only** for the first model call. It carries the
 whole tool reference, which is why later calls must be slim.
 
+The system prompt holds only what stays the same from turn to turn: persona,
+rules, tool docs, the plugin catalog, family rules and the closing reply
+language. What changes each turn travels in the user message, as a
+`## Context` section before `## The user's message`: the date, time and time
+zone, focus state, location, trip, diary, plugin context lines, the
+correction note, conversation history, the chat's work state, open plugin
+windows, Craft apps, the focus block, the desktop, and a last "Reply in
+{language}." line. An identical system prompt lets a server keep it cached
+(llama.cpp, vLLM, Strata, the prefix caches of cloud APIs) instead of reading
+2-3K tokens again on every turn.
+
+`today_line()` names the zone (`America/New_York, UTC-05:00`, from `TZ` or the
+`/etc/localtime` link): without it a model guessed the user's zone from their
+language and got the time in Tokyo wrong by six hours.
+
 ### 5.2 Continuation prompt
 
 After the first tool, `build_continuation_messages` produces a tiny prompt: a
-system line plus the user message plus one `[Done] …` note per completed step.
+system line, the user message with its context, and one `[Done] …` note per
+completed step.
 
 ```text
-You are {ai_name}. Language: {lang}. Mode: {mode} — answer fully and clearly; be concise for simple questions but give detail when helpful.
-{voice_line}{doc_line}Call exactly ONE tool per turn (raw JSON line, no markdown) or reply in plain language if done.
+You are {ai_name}. Language: {language name}. Mode: {mode} — answer fully and clearly; be concise for simple questions but give detail when helpful.
+{voice_line}{correction_line}{doc_line}Call exactly ONE tool per turn (raw JSON line, no markdown) or reply in plain language if done.
 Format: {"action":"tool_name","params":{...}}
-{plugins_line}{history_line}
+{plugins_line}Time and history: the "## Context" above the user's message.{language_rule}
 ```
 
 - `voice_line` re-applies the spoken-prose rules; the final reply is generated
@@ -789,12 +805,13 @@ Format: {"action":"tool_name","params":{...}}
   sentences, do not restate it" rule.
 - `plugins_line` teaches `show_plugin` (only on an explicit user request) and
   `plugin_activate` from the compact `plugins_hint`; omitted when empty.
-- `history_line` renders earlier turns as `role: content` lines; omitted when
-  empty.
+- `continuation_context` puts the date and time and the earlier turns
+  (`role: content` lines) in the user message's `## Context`, with the chat's
+  work state; the system half has neither, so it is the same on every turn.
 - Completed steps are appended as `("user", "[Done] {note}")` messages.
 
 A unit test (`continuation_omits_full_skill_doc`) pins that the continuation
-system prompt stays under 1000 chars and never repeats `## Tool call format`.
+system prompt stays under 1400 chars and never repeats `## Tool call format`.
 
 ### 5.3 `describe_tool_step`
 

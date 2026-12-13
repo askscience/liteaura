@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- The assistant knows the time zone: the prompt names it next to the
+  time, where a model used to guess it from the user's language and got
+  the time in Tokyo wrong by six hours.
 - The assistant keeps answering in the user's language after English
   search results or history: both prompts now close with the reply
   language by name, where a short message like "Assurdo" used to get an
@@ -18,6 +21,10 @@
 
 ### Changed
 
+- What changes each turn (the time, the desktop, the history) moves out
+  of the assistant's system prompt and into the user's message, under
+  "## Context". The system prompt stays the same from turn to turn, so a
+  local server or a cloud API can keep it cached.
 - The assistant's prompt carries the tool docs as an index: the rules
   whole, one line per tool with an example call, and for each plugin
   when to use it. The full docs arrive the first time a tool is used, or
