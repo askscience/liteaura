@@ -289,14 +289,18 @@ async fn insert_note(
 /// Ask the LLM for a short (three-word) title for a new conversation; falls
 /// back to a truncated copy of the message when the AI is unavailable.
 async fn generate_title(ai: &AiClient, message: &str) -> String {
-    let system = "You title chat conversations. Reply with exactly three words, lowercase, no punctuation, no quotes, no markdown.".to_string();
+    let system = "You write the title of a chat. Reply with the title only: two to four words in the \
+                  language of the message, no punctuation, no quotes, no markdown. Do not answer the message."
+        .to_string();
+    let excerpt: String = message.chars().take(400).collect();
     match ai
-        .chat(
+        .chat_quick(
             vec![
                 ("system".to_string(), system),
-                ("user".to_string(), message.to_string()),
+                ("user".to_string(), format!("Message: {excerpt}\n\nTitle:")),
             ],
             None,
+            16,
         )
         .await
     {
@@ -305,7 +309,7 @@ async fn generate_title(ai: &AiClient, message: &str) -> String {
                 .split_whitespace()
                 .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
                 .filter(|w| !w.is_empty())
-                .take(3)
+                .take(4)
                 .collect();
             if words.is_empty() {
                 title_from(message)

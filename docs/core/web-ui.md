@@ -94,7 +94,7 @@ The shell is split by concern. Grouped:
 | `toolCards.js` | One card per finished tool call, by family (mail, files, calendar…); the `builder` family shows the plugin builder's steps: what was created or edited, the errors of a check or a build with their file and line, the installed plugin with its open arrow. |
 | `pluginConsole.js` | Reports the errors of plugin windows (a module that fails to load, an exception or rejected promise from a file under `/plugins/<name>/`) to `POST /api/plugins/dev/console`, where the plugin builder reads them. |
 | `askCards.js` | The cards the assistant waits on: a question, a plan to approve, a choice between options (`ask` events, answered through `/api/agent/answer`); the same renderer rebuilds them from the stored `ask` rows. |
-| `thinkToggle.js` | Chat head's brain button + voice-bar menu entry: Ollama thinking on/off, gated by the model's capability (`GET /api/ai/thinking`). |
+| `thinkToggle.js` | Chat head's brain button + voice-bar menu entry: reasoning on/off (the same `ai.think` preference as Settings › Assistant › Thinking), gated by the model's capability (`GET /api/ai/thinking`). |
 | `artifacts.js`, `artifactStore.js` | Artifact cards + dock. |
 | `files.js` | `saveOrDownload` / `openWithPlugin` desktop integration. |
 | `api.js`, `auth.js`, `session.js` | Fetch wrapper, auth, session bootstrap. |

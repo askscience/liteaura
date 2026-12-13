@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Chat titles are short and fast: two to four words in the message's
+  language, asked without reasoning and capped at 16 tokens. A title
+  took 10 to 25 s on a local model and sometimes answered the message
+  instead ("mi chiamo claude").
 - The assistant knows the time zone: the prompt names it next to the
   time, where a model used to guess it from the user's language and got
   the time in Tokyo wrong by six hours.

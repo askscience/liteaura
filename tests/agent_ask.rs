@@ -56,7 +56,7 @@ impl Model {
                     // after a turn: it is not part of any script.
                     let titling = body["messages"][0]["content"]
                         .as_str()
-                        .is_some_and(|system| system.starts_with("You title chat conversations"));
+                        .is_some_and(|system| system.starts_with("You write the title of a chat"));
                     if titling {
                         return Json(
                             json!({ "message": { "role": "assistant", "content": "a test chat" } }),

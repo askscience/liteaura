@@ -65,10 +65,36 @@ impl AiClient {
                 };
                 c.chat_ex(messages, model, think).await
             }
-            AiClient::OpenAi(c) => Ok(ChatOutcome {
-                content: c.chat(messages, model).await?,
-                thinking: None,
-            }),
+            AiClient::OpenAi(c) => {
+                c.chat_opts(messages, model, crate::services::openai::ChatOptions { think, max_tokens: None })
+                    .await
+            }
+        }
+    }
+
+    /// A short side call (a title, a label): no reasoning, at most
+    /// `max_tokens` tokens where the provider takes a limit. Reasoning there
+    /// cost a 3-word title 10 to 25 s on a local model, holding the GPU while
+    /// the user typed the next message.
+    pub async fn chat_quick(
+        &self,
+        messages: Vec<(String, String)>,
+        model: Option<&str>,
+        max_tokens: u32,
+    ) -> Result<String, AppError> {
+        match self {
+            AiClient::Ollama(c) => {
+                let think = if c.thinking_support(model).await.supported { Some(false) } else { None };
+                Ok(c.chat_ex(messages, model, think).await?.content)
+            }
+            AiClient::OpenAi(c) => Ok(c
+                .chat_opts(
+                    messages,
+                    model,
+                    crate::services::openai::ChatOptions { think: Some(false), max_tokens: Some(max_tokens) },
+                )
+                .await?
+                .content),
         }
     }
 
@@ -76,7 +102,10 @@ impl AiClient {
     pub async fn thinking_support(&self, model: Option<&str>) -> ThinkingSupport {
         match self {
             AiClient::Ollama(c) => c.thinking_support(model).await,
-            AiClient::OpenAi(_) => ThinkingSupport::default(),
+            // Any OpenAI-compatible model can be asked not to reason; one
+            // that never reasons simply ignores the switch (or refuses it
+            // once, and then gets plain requests).
+            AiClient::OpenAi(_) => ThinkingSupport { supported: true },
         }
     }
 

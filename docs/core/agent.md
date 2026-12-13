@@ -102,7 +102,7 @@ stream itself; the transport modes are the two rows above.
 | `lang` | string? | ISO language code; defaults to `"en"`. Converted to a language name for the prompt, named in its first line and again in a closing "Reply language" rule (planning and continuation prompts alike), so an English history or search result does not pull the reply into English. |
 | `ai_name` | string? | Assistant persona name; defaults to `"Shiny"`. |
 | `ollama_model` | string? | Per-request model override (Ollama only). |
-| `think` | bool? | Ollama's reasoning switch. `true` asks a thinking model for its trace (streamed as `thinking` events, saved with the reply); `false` turns thinking off; omitted leaves the model's default. Downgraded to the default when the model cannot think; ignored by OpenAI. |
+| `think` | bool? | The reasoning switch (the chat's brain button, Settings › Assistant › Thinking). `true` asks for the trace (streamed as `thinking` events, saved with the reply); `false` turns reasoning off; omitted leaves the model's default. On Ollama it is downgraded to the default when the model cannot think. On an OpenAI-compatible endpoint `false` sends `reasoning_effort: "none"` and `chat_template_kwargs.enable_thinking: false`. |
 | `stream` | bool? | Selects SSE vs JSON. |
 | `context` | object? | `{lat, lon, heading}` — live location. |
 | `desktop` | object? | `{active, workspaces:[{index, windows:[]}], workspaces_enabled, focused:[]}`. |
@@ -904,13 +904,25 @@ per-request `ollama_model` overrides the persisted model for Ollama; the OpenAI
 client bakes its model in. `GET /api/ai/models` lists the resolved provider's
 models; `GET /api/ollama/models` reads Ollama's `/api/tags`.
 
-**Thinking.** `AiClient::chat_ex` carries Ollama's `think` switch and returns
-the reply plus its reasoning trace; `AiClient::thinking_support` reads the
-model's capability from Ollama's `/api/show` (cached per model in the SDK
-client). Before a `Some(true)` reaches Ollama it is checked against that
-capability and downgraded to the model default when the model cannot think, so
-the request never fails on it. `GET /api/ai/thinking` exposes the same check to
-the UI, which gates the chat's brain button and the voice-bar menu entry.
+**Thinking.** `AiClient::chat_ex` carries the reasoning switch and returns
+the reply plus its reasoning trace. On Ollama it is the `think` field;
+`AiClient::thinking_support` reads the model's capability from Ollama's
+`/api/show` (cached per model in the SDK client), and a `Some(true)` the model
+cannot honour is downgraded to the model default, so the request never fails on
+it. On an OpenAI-compatible endpoint (`OpenAiClient::chat_opts`) `Some(false)`
+sends `reasoning_effort: "none"` and `chat_template_kwargs: {"enable_thinking":
+false}`; an endpoint that answers 400 or 422 is asked again without them and is
+never sent them again in this process. The trace is read from
+`reasoning_content` or `reasoning`. Servers such as Strata reason at `high`
+unless told otherwise: on the Radeon 5500M that cost 8 to 23 s a call. `GET
+/api/ai/thinking` reports `supported: true` for every OpenAI-compatible model
+and gates the chat's brain button and the voice-bar menu entry for Ollama.
+
+**Side calls.** `AiClient::chat_quick` asks without reasoning and with a token
+cap (OpenAI-compatible; Ollama gets `think: false` when the model can think).
+The chat title uses it: two to four words in the message's language, at most
+16 tokens. With reasoning a 3-word title took 10 to 25 s on a local model and
+held the GPU while the user typed the next message.
 
 ## 9. Skills markdown assembly
 

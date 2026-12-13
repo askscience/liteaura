@@ -1,7 +1,7 @@
 import { apiFetch } from '../api.js';
 import { input, select, toggleRow, revealRegion, disposeMotion, iconButton, row, promptDialog, confirmDialog, toast } from '../../ui/index.js';
 import { t, tp } from '../i18n.js';
-import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, isAiEnabled, setAiEnabled, loadUserPreferences } from '../preferences.js';
+import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, isAiEnabled, setAiEnabled, loadUserPreferences, getThink, setThink } from '../preferences.js';
 import { el, field } from './controls.js';
 
 /**
@@ -225,10 +225,23 @@ export function createAssistantSection({ on, cleanups, resources }) {
     }
     void loadSaved();
 
+    // The same switch as the chat's brain button: off, the model answers
+    // without reasoning first, which on a local model saves seconds a call.
+    const thinkRow = toggleRow({
+      label: t('chat.thinking', null, 'Thinking'),
+      checked: getThink(),
+      onChange: async (checked) => {
+        setThink(checked);
+        await flushPreferencesNow();
+      },
+    });
+    on(window, 'ai:settings', () => thinkRow.toggle.setChecked(getThink(), { silent: true }));
+
     const rest = [
       field(t('settings.assistant.name', null, 'Assistant name'), nameInput),
       nameHint,
       field(t('settings.assistant.savedSetups', null, 'Saved setups'), savedRow, { id: 'settings-ai-saved' }),
+      thinkRow,
       field(t('settings.assistant.provider', null, 'AI provider'), provider, {
         details: providerDetails,
         hint: t('settings.assistant.providerHint', null, 'Ollama runs entirely on this device. An OpenAI-compatible endpoint works with OpenAI, OpenRouter, LM Studio, vLLM and other servers.'),

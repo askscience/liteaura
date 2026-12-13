@@ -19,6 +19,15 @@ struct ChatRequest {
     model: String,
     messages: Vec<ChatMessage>,
     stream: bool,
+    /// `"none"` turns reasoning off on servers that read it (Strata, vLLM,
+    /// llama.cpp, OpenAI's reasoning models). Omitted otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reasoning_effort: Option<&'static str>,
+    /// The same switch for servers that pass it to a Qwen-style chat template.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chat_template_kwargs: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_tokens: Option<u32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -33,8 +42,29 @@ struct ChatChoice {
 
 #[derive(Debug, Deserialize)]
 struct ChatMessageResponse {
-    content: String,
+    #[serde(default)]
+    content: Option<String>,
+    /// The reasoning trace, under the name DeepSeek and vLLM use…
+    #[serde(default)]
+    reasoning_content: Option<String>,
+    /// …or the one llama.cpp, OpenRouter and Strata use.
+    #[serde(default)]
+    reasoning: Option<String>,
 }
+
+/// How one chat call is asked for.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ChatOptions {
+    /// `Some(false)`: no reasoning. `Some(true)` and `None`: the model's own
+    /// default (servers that reason do so unless told not to).
+    pub think: Option<bool>,
+    pub max_tokens: Option<u32>,
+}
+
+/// Endpoints that refused the reasoning switch: they get plain requests from
+/// then on, for the rest of the process.
+static NO_REASONING_FIELDS: std::sync::LazyLock<std::sync::RwLock<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(Default::default);
 
 #[derive(Clone)]
 pub struct OpenAiClient {
@@ -124,50 +154,85 @@ impl OpenAiClient {
         messages: Vec<(String, String)>,
         model: Option<&str>,
     ) -> Result<String, AppError> {
+        Ok(self.chat_opts(messages, model, ChatOptions::default()).await?.content)
+    }
+
+    /// Chat with a reasoning switch and a token limit, returning the reasoning
+    /// trace too when the server sends one. An endpoint that rejects the
+    /// reasoning fields (a 400 or 422, as OpenAI's non-reasoning models do) is
+    /// asked again without them, and is not sent them again.
+    pub async fn chat_opts(
+        &self,
+        messages: Vec<(String, String)>,
+        model: Option<&str>,
+        opts: ChatOptions,
+    ) -> Result<shiny_plugin_sdk::services::ChatOutcome, AppError> {
         let msgs: Vec<ChatMessage> = messages
             .into_iter()
             .map(|(role, content)| ChatMessage { role, content })
             .collect();
+        let refused = NO_REASONING_FIELDS
+            .read()
+            .map(|set| set.contains(&self.base_url))
+            .unwrap_or(false);
+        let mut reasoning_off = opts.think == Some(false) && !refused;
 
-        let body = ChatRequest {
-            model: self.resolve_model(model).to_string(),
-            messages: msgs,
-            stream: false,
-        };
+        loop {
+            let body = ChatRequest {
+                model: self.resolve_model(model).to_string(),
+                messages: msgs.clone(),
+                stream: false,
+                reasoning_effort: reasoning_off.then_some("none"),
+                chat_template_kwargs: reasoning_off.then(|| serde_json::json!({ "enable_thinking": false })),
+                max_tokens: opts.max_tokens,
+            };
 
-        let resp = self
-            .request("POST", "/chat/completions")
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| self.map_request_error("chat", e))?;
+            let resp = self
+                .request("POST", "/chat/completions")
+                .json(&body)
+                .send()
+                .await
+                .map_err(|e| self.map_request_error("chat", e))?;
 
-        if !resp.status().is_success() {
-            let status = resp.status();
-            // Log the upstream body server-side; never echo it to the client
-            // (it is attacker-influenced if the endpoint is compromised and it
-            // would otherwise make the endpoint a read primitive).
-            let detail = resp.text().await.unwrap_or_default();
-            tracing::warn!("OpenAI-compatible chat failed ({status}): {}", detail.trim());
-            return Err(AppError::Internal(format!(
-                "OpenAI-compatible chat failed ({status})"
-            )));
+            if !resp.status().is_success() {
+                let status = resp.status();
+                // Log the upstream body server-side; never echo it to the client
+                // (it is attacker-influenced if the endpoint is compromised and it
+                // would otherwise make the endpoint a read primitive).
+                let detail = resp.text().await.unwrap_or_default();
+                if reasoning_off && matches!(status.as_u16(), 400 | 422) {
+                    tracing::info!(
+                        "OpenAI-compatible endpoint refused the reasoning switch ({status}); asking without it"
+                    );
+                    if let Ok(mut set) = NO_REASONING_FIELDS.write() {
+                        set.insert(self.base_url.clone());
+                    }
+                    reasoning_off = false;
+                    continue;
+                }
+                tracing::warn!("OpenAI-compatible chat failed ({status}): {}", detail.trim());
+                return Err(AppError::Internal(format!(
+                    "OpenAI-compatible chat failed ({status})"
+                )));
+            }
+
+            let data: ChatResponse = resp.json().await.map_err(|e| {
+                AppError::Internal(format!(
+                    "Failed to parse OpenAI-compatible response: {}",
+                    e
+                ))
+            })?;
+
+            let message = data.choices.into_iter().next().map(|c| c.message);
+            let (content, thinking) = match message {
+                Some(m) => (
+                    m.content.unwrap_or_default(),
+                    m.reasoning_content.or(m.reasoning).filter(|t| !t.trim().is_empty()),
+                ),
+                None => (String::new(), None),
+            };
+            return Ok(shiny_plugin_sdk::services::ChatOutcome { content, thinking });
         }
-
-        let data: ChatResponse = resp.json().await.map_err(|e| {
-            AppError::Internal(format!(
-                "Failed to parse OpenAI-compatible response: {}",
-                e
-            ))
-        })?;
-
-        let content = data
-            .choices
-            .into_iter()
-            .next()
-            .map(|c| c.message.content)
-            .unwrap_or_default();
-        Ok(content)
     }
 
     pub async fn generate(
@@ -266,5 +331,73 @@ fn normalize_base_url(url: &str) -> String {
         trimmed.to_string()
     } else {
         format!("{}/v1", trimmed)
+    }
+}
+
+#[cfg(test)]
+mod reasoning_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    /// A one-route server: records each request body, answers 400 to any body
+    /// carrying `reasoning_effort` when `refuse` is set.
+    async fn mock(refuse: bool) -> (String, Arc<Mutex<Vec<serde_json::Value>>>) {
+        let seen: Arc<Mutex<Vec<serde_json::Value>>> = Arc::default();
+        let log = seen.clone();
+        let app = axum::Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(move |axum::Json(body): axum::Json<serde_json::Value>| {
+                let log = log.clone();
+                async move {
+                    let has = body.get("reasoning_effort").is_some();
+                    log.lock().unwrap().push(body);
+                    if refuse && has {
+                        return (axum::http::StatusCode::BAD_REQUEST, axum::Json(serde_json::json!({"error": "unknown field"})));
+                    }
+                    (
+                        axum::http::StatusCode::OK,
+                        axum::Json(serde_json::json!({"choices": [{"message": {"content": "ok", "reasoning_content": "hmm"}}]})),
+                    )
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (format!("http://{addr}/v1"), seen)
+    }
+
+    fn off() -> ChatOptions {
+        ChatOptions { think: Some(false), max_tokens: Some(16) }
+    }
+
+    #[tokio::test]
+    async fn reasoning_off_is_asked_for_and_the_trace_is_read() {
+        let (url, seen) = mock(false).await;
+        let c = OpenAiClient::new(url, String::new(), "m".into());
+        let out = c.chat_opts(vec![("user".into(), "hi".into())], None, off()).await.unwrap();
+        assert_eq!(out.content, "ok");
+        assert_eq!(out.thinking.as_deref(), Some("hmm"));
+        let body = seen.lock().unwrap()[0].clone();
+        assert_eq!(body["reasoning_effort"], "none");
+        assert_eq!(body["chat_template_kwargs"]["enable_thinking"], false);
+        assert_eq!(body["max_tokens"], 16);
+        // The default asks nothing extra.
+        c.chat(vec![("user".into(), "hi".into())], None).await.unwrap();
+        let plain = seen.lock().unwrap()[1].clone();
+        assert!(plain.get("reasoning_effort").is_none() && plain.get("max_tokens").is_none());
+    }
+
+    #[tokio::test]
+    async fn an_endpoint_that_refuses_the_switch_is_asked_again_without_it() {
+        let (url, seen) = mock(true).await;
+        let c = OpenAiClient::new(url, String::new(), "m".into());
+        let out = c.chat_opts(vec![("user".into(), "hi".into())], None, off()).await.unwrap();
+        assert_eq!(out.content, "ok");
+        c.chat_opts(vec![("user".into(), "hi".into())], None, off()).await.unwrap();
+        let bodies = seen.lock().unwrap();
+        assert_eq!(bodies.len(), 3, "refused once, then plain requests only");
+        assert!(bodies[0].get("reasoning_effort").is_some());
+        assert!(bodies[1].get("reasoning_effort").is_none() && bodies[2].get("reasoning_effort").is_none());
     }
 }
