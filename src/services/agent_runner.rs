@@ -455,6 +455,10 @@ where
     let mut focus_plugin: Option<String> = None;
     let mut open_file: Option<Value> = None;
     let mut injected_skills: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    // The planning prompt carries the core tools as an index unless the user
+    // asked for the full docs: then a core tool's full section is handed over
+    // the first time it is used, as a plugin's docs are.
+    let core_index = !crate::services::tool_docs::full_wanted(&state.pool, &traveler.id).await;
     let mut completed_steps: Vec<String> = Vec::new();
     let mut thinking_log = String::new();
     let mut final_reply = String::new();
@@ -1054,6 +1058,39 @@ where
                 {
                     if let Some(name) = outcome.data.get("plugin").and_then(|v| v.as_str()) {
                         wanted.push(name.to_string());
+                    }
+                }
+                // The model asked for a plugin's docs: the same hand-over.
+                if outcome.result == "ok" && outcome.action == "tool_docs" {
+                    if let Some(name) = outcome.data.get("plugin").and_then(|v| v.as_str()) {
+                        if injected_skills.contains(name) {
+                            note.push_str(&format!(
+                                "\nThe {name} docs were already given above in this turn."
+                            ));
+                        } else {
+                            wanted.push(name.to_string());
+                        }
+                    }
+                }
+                // A core tool summarized in the prompt's index: its full
+                // section, once per run, from its first use on. `tool_docs`
+                // already returned it.
+                if core_index && outcome.owner.as_deref().is_none_or(|o| o == "core") {
+                    let core = crate::api::agent::load_core_skill();
+                    if outcome.action == "tool_docs" {
+                        if let Some(name) = outcome.data.get("name").and_then(|v| v.as_str()) {
+                            if let Some(title) = crate::services::tool_docs::core_section_title(&core, name) {
+                                injected_skills.insert(format!("core:{title}"));
+                            }
+                        }
+                    } else if let Some(title) =
+                        crate::services::tool_docs::core_section_title(&core, &outcome.action)
+                    {
+                        if injected_skills.insert(format!("core:{title}")) {
+                            if let Some(section) = crate::services::tool_docs::core_section(&core, &outcome.action) {
+                                note.push_str(&format!("\n\nFull docs of {title}:\n{section}"));
+                            }
+                        }
                     }
                 }
                 let unknown = outcome.result == "error" && is_unknown_action(&outcome.data);

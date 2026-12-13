@@ -27,6 +27,7 @@ and the REST reference in [Chat & agent API](../api/chat-agent.md).
 |---|---|---|
 | HTTP entry points | `src/api/agent.rs` | `AgentRequest` parsing, system-prompt assembly, JSON + SSE handlers, stop handler, turn persistence. |
 | Run loop | `src/services/agent_runner.rs` | `run_agent`: iteration, cancellation, tool execution, artifacts, result assembly. |
+| Tool docs index | `src/services/tool_docs.rs` | The compact `## Tools` block, the full core sections on demand, the `ai.tool_docs` preference. |
 | Prompt shapes & labels | `src/services/agent_steps.rs` | Planning/continuation prompts, `describe_tool_step`, step/done/failed labels, `thinking_label`. |
 | Action parsing & dispatch | `src/services/agent_tools.rs` | `parse_actions`, `strip_action_blocks`, `execute_action`, core built-ins, the focus-mode scope. |
 | Cancellation | `src/services/agent_cancel.rs` | `TurnRegistry`, `CancelHandle`, `StopOutcome`, late-stop annotation. |
@@ -199,9 +200,15 @@ let focused: BTreeSet<String> = body.desktop.as_ref()
 let focus_mode = !focused.is_empty();
 let skill_scope = if focus_mode { &focused } else { &installed };
 
-let plugin_skill = state.plugins.skills_markdown_for(skill_scope);
-let skill = if plugin_skill.trim().is_empty() { core_skill }
-            else { format!("{core_skill}\n\n---\n\n{plugin_skill}") };
+let skill = if tool_docs::full_wanted(&state.pool, &traveler.id).await {
+    // `ai.tool_docs = full`: every doc whole, as before
+    format!("{core_skill}\n\n---\n\n{}", state.plugins.skills_markdown_for(skill_scope))
+} else if focus_mode {
+    // core as an index, the focused plugins' docs whole
+    format!("{}\n\n---\n\n{plugin_skill}\n\n{DOCS_LINE}", tool_docs::compact_core(&core_skill))
+} else {
+    compact_skill(state, &core_skill, skill_scope)   // the index (default)
+};
 
 let plugin_persona = state.plugins.persona_concat_for(&installed);
 let persona = if plugin_persona.trim().is_empty() { "a helpful AI assistant".to_string() }
@@ -218,6 +225,25 @@ let context_lines = state.plugins.context_lines_for(&installed);
   makes focus mode a one-argument change: with nothing focused the scope is the
   whole active set (unchanged behaviour), otherwise it is exactly the focused
   plugins — see [desktop.md § Focus mode](desktop.md#focus-mode).
+- **The tool docs travel as an index** (`src/services/tool_docs.rs`). By
+  default the `## Tools` block is not the whole docs but:
+  - the core skill's rules (`## Tool call format`, `## Reply style`) whole;
+  - one line per core tool section: its first sentence and its first example
+    call (`Desktop control` lists one example per sub-tool);
+  - per active plugin (`## Plugin tools`): its first sentence, a `When:` line
+    (the first sentence of its "When to use" section plus its first "Do not"
+    sentence), and one line per tool it owns: the example call, else the
+    clause of the skill that documents it, else the bare name;
+  - `DOCS_LINE`, which says the full docs arrive on first use and through
+    `tool_docs`.
+
+  The full docs reach the model on demand (§4.5): a plugin's on the first use
+  of any of its tools, a core section on the first use of its tool, either one
+  through `{"action":"tool_docs","params":{"name":"<tool or plugin>"}}`.
+  Focused plugins keep their docs whole. The `ai.tool_docs` preference set to
+  `full` restores the whole docs for that user. Measured on the agent prompt:
+  core only 17.6K → 7.1K characters; with Notes, Tasks, Calendar, Calculator
+  and Clock active 52.9K → 13.6K.
 - `persona_concat_for` joins the active plugins' one-line persona fragments.
 - `context_lines_for` collects active plugins' arbitrary `context` lines
   (e.g. an "Active trip" line) and is rendered as a `## Context` addition.
@@ -545,8 +571,14 @@ For each `ActionOutcome` the runner:
    actually fills the sheet.
 9. **Injects activation skills** — after a successful `plugin_activate` that
    was not already active, the plugin's skills are appended so its tools are
-   usable immediately in the same conversation.
-10. **Pushes the note** into `completed_steps` and emits the short human "done"
+   usable immediately in the same conversation. A `tool_docs` call naming a
+   plugin (or one of its tools) is handed the same docs.
+10. **Injects core sections** — with the index prompt (the default), the first
+    use of a core tool in a run appends its full section of
+    `web/skills/core-assistant.md` (`tool_docs::core_section`): the download
+    rules of `generate_image` arrive when the model first renders an image. A
+    `tool_docs` call naming a core tool returns that section as its result.
+11. **Pushes the note** into `completed_steps` and emits the short human "done"
     line with `ui_done_label`.
 
 ```rust
@@ -791,6 +823,7 @@ Known cores (selected):
 | `slide_read`, `studio_get` (and friends) | title + id + payload |
 | `plugin_activate`/`plugin_deactivate` | activated / already active / error |
 | `list_plugins` | `Plugins:` + `name (active\|inactive) — description` |
+| `tool_docs` | `Full docs of <name>:` + the core section, or `Full docs of plugin <name> follow.` (the runner appends them) |
 | `show_plugin` | `Showing {name}` |
 | `generate_image` | falls through to the JSON payload (`url`, `path`, `seconds`, `hint`) — the model embeds the picture from `url` |
 | `generate_song` | falls through to the JSON payload (`url`, `path`, `duration_secs`, `hint`) — the model links the track from `url`, and the chat lifts it into a player |

@@ -213,10 +213,51 @@ struct CachedCoreSkill {
     text: String,
 }
 
+/// The tool docs as an index: the core skill's rules whole and one line per
+/// core tool, then one short entry per active plugin (what it is, when to use
+/// it, an example call of each tool), then how to read the full docs.
+fn compact_skill(
+    state: &AppState,
+    core_skill: &str,
+    scope: &std::collections::BTreeSet<String>,
+) -> String {
+    use crate::services::tool_docs;
+    let tools = state.plugins.tools();
+    let mut out = tool_docs::compact_core(core_skill);
+    // Core tools registered outside the core skill (no plugin owns them).
+    let loose = tools.skills_markdown_for(&std::collections::BTreeSet::new());
+    for action in tool_docs::example_actions(&loose) {
+        if let Some(example) = tool_docs::action_example(&loose, &action) {
+            out.push_str(&format!("- `{example}`\n"));
+        }
+    }
+    let mut plugins = String::new();
+    for name in scope {
+        let owned = tools.names_owned_by(name);
+        let mut skill = state.plugins.skills_for(name);
+        if skill.trim().is_empty() {
+            // A Craft app has no skill: its MCP tools' docs stand in.
+            skill = tools.skills_markdown_for(&std::collections::BTreeSet::from([name.clone()]));
+        }
+        if owned.is_empty() && skill.trim().is_empty() {
+            continue;
+        }
+        plugins.push_str(&tool_docs::compact_plugin(name, &skill, &owned));
+        plugins.push('\n');
+    }
+    if !plugins.is_empty() {
+        out.push_str("\n---\n\n## Plugin tools\n\n");
+        out.push_str(&plugins);
+    }
+    out.push('\n');
+    out.push_str(tool_docs::DOCS_LINE);
+    out
+}
+
 /// Read the core skill once per file revision. The file is edited live in the
 /// no-build UI, so the cache is keyed by mtime rather than baked at compile
 /// time: an edit is still picked up on the next turn without a restart.
-fn load_core_skill() -> String {
+pub(crate) fn load_core_skill() -> String {
     static CACHE: std::sync::OnceLock<std::sync::Mutex<Option<CachedCoreSkill>>> =
         std::sync::OnceLock::new();
     const PATH: &str = "web/skills/core-assistant.md";
@@ -628,13 +669,30 @@ async fn prepare_agent(
     //
     // In focus mode the scope shrinks to the focused plugins: the AI gets what
     // the work in front of the user needs and nothing else.
+    //
+    // By default the prompt carries the docs as an index (services::tool_docs):
+    // the core rules whole, one line per tool, and per plugin when to use it.
+    // The full docs reach the model the first time it uses a tool, or through
+    // `tool_docs`. Focused plugins keep their full docs: they are few and the
+    // work is about them. `ai.tool_docs = full` restores every doc.
     let core_skill = load_core_skill();
     let skill_scope = if focus_mode { &focused } else { &installed };
-    let plugin_skill = state.plugins.skills_markdown_for(skill_scope);
-    let skill = if plugin_skill.trim().is_empty() {
-        core_skill
+    let skill = if crate::services::tool_docs::full_wanted(&state.pool, &traveler.id).await {
+        let plugin_skill = state.plugins.skills_markdown_for(skill_scope);
+        if plugin_skill.trim().is_empty() {
+            core_skill
+        } else {
+            format!("{core_skill}\n\n---\n\n{plugin_skill}")
+        }
+    } else if focus_mode {
+        let plugin_skill = state.plugins.skills_markdown_for(skill_scope);
+        format!(
+            "{}\n\n---\n\n{plugin_skill}\n\n{}",
+            crate::services::tool_docs::compact_core(&core_skill),
+            crate::services::tool_docs::DOCS_LINE
+        )
     } else {
-        format!("{core_skill}\n\n---\n\n{plugin_skill}")
+        compact_skill(state, &core_skill, skill_scope)
     };
 
     // Persona concat for the active set; fallback to a neutral helpful

@@ -327,6 +327,18 @@ pub fn describe_tool_step(action: &str, result: &str, data: &Value) -> String {
             let n = data.get("deactivated").and_then(|v| v.as_array()).map(|a| a.len()).unwrap_or(0);
             format!("Deactivated {n} plugin(s)")
         }
+        // The docs as text the model reads, not an escaped JSON string; a
+        // plugin's docs are appended by the runner.
+        "tool_docs" => {
+            if let Some(docs) = data.get("docs").and_then(|v| v.as_str()) {
+                let name = data.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+                format!("Full docs of {name}:\n{docs}")
+            } else if let Some(plugin) = data.get("plugin").and_then(|v| v.as_str()) {
+                format!("Full docs of plugin {plugin} follow.")
+            } else {
+                "tool_docs complete".to_string()
+            }
+        }
         "list_plugins" => {
             let lines: Vec<String> = data
                 .get("plugins")

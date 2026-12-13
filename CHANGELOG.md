@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The assistant's prompt carries the tool docs as an index: the rules
+  whole, one line per tool with an example call, and for each plugin
+  when to use it. The full docs arrive the first time a tool is used, or
+  when the model asks for them with the new `tool_docs` action. The
+  prompt shrinks from 17.6K to 7.1K characters with no plugin active and
+  from 52.9K to 13.6K with five, so local models answer much sooner and
+  cloud models cost less. Focused plugins keep their docs whole. The
+  `ai.tool_docs` preference set to `full` brings back the whole docs.
+- The core skill no longer repeats the long-form document rules, which
+  the prompt already states once.
+
 ## [0.5.3] - 2026-12-10
 
 ### Published plugins

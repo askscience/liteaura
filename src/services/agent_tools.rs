@@ -298,6 +298,43 @@ pub async fn execute_action(
                 owner: None,
             }
         }
+        // The full docs of a tool or plugin, when the prompt's index is not
+        // enough. A plugin's docs are handed over by the runner, like after
+        // its first use; a core section comes back here.
+        "tool_docs" => {
+            let name = param_str(params, "name")
+                .or_else(|| param_str(params, "tool"))
+                .or_else(|| param_str(params, "plugin"))
+                .unwrap_or_default();
+            let name = name.trim().to_string();
+            let tools = state.plugins.tools();
+            let owner = state
+                .plugins
+                .list()
+                .iter()
+                .find(|m| m.name == name)
+                .map(|m| m.name.clone())
+                .or_else(|| Some(tools.owner_of(&name)))
+                .filter(|o| !o.is_empty() && o != "core");
+            let data = if let Some(plugin) = owner {
+                json!({ "plugin": plugin })
+            } else if let Some(section) =
+                crate::services::tool_docs::core_section(&crate::api::agent::load_core_skill(), &name)
+            {
+                json!({ "name": name, "docs": section })
+            } else {
+                json!({ "error": format!("no tool or plugin named '{name}'") })
+            };
+            let ok = data.get("error").is_none();
+            ActionOutcome {
+                action: action_key.clone(),
+                result: if ok { "ok" } else { "error" }.into(),
+                data,
+                artifact: None,
+                extra_artifacts: vec![],
+                owner: None,
+            }
+        }
         // ── Desktop control (Hyprland-style window/workspace management) ──
         // These are relay tools: the desktop state lives in the browser per
         // traveler. The server validates the plugin name and passes the intent
@@ -991,6 +1028,7 @@ fn normalize_action_name(raw: &str) -> String {
         | "directions" | "drive_to" | "navigate-to" | "go_to" => "navigate_to".into(),
         "activate_plugin" | "enable_plugin" => "plugin_activate".into(),
         "deactivate_plugin" | "disable_plugin" => "plugin_deactivate".into(),
+        "tool_help" | "docs" | "help" | "read_docs" | "tool_doc" => "tool_docs".into(),
         "plugins" | "list_available_plugins" | "available_plugins" => "list_plugins".into(),
         // Desktop control — the model phrases these loosely; normalize them so
         // "move the radio to a new workspace" never fails as an unknown action.
