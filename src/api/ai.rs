@@ -98,3 +98,52 @@ pub async fn thinking(
         },
     }))
 }
+
+#[derive(serde::Deserialize)]
+pub struct SaveProfile {
+    #[serde(default)]
+    pub name: String,
+}
+
+/// GET /api/ai/profiles — the user's saved AI setups (no keys) and the name
+/// offered for saving the current one.
+pub async fn list_profiles(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let (profiles, suggested) = crate::services::ai_profiles::list(&state.pool, &traveler.id).await?;
+    Ok(Json(serde_json::json!({
+        "success": true,
+        "data": { "profiles": profiles, "suggested_name": suggested },
+    })))
+}
+
+/// POST /api/ai/profiles `{name}` — save the current setup under that name.
+pub async fn save_profile(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+    Json(body): Json<SaveProfile>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let id = crate::services::ai_profiles::save_current(&state.pool, &traveler.id, &body.name).await?;
+    Ok(Json(serde_json::json!({ "success": true, "data": { "id": id } })))
+}
+
+/// POST /api/ai/profiles/:id/apply — make a saved setup the current one.
+pub async fn apply_profile(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    crate::services::ai_profiles::apply(&state.pool, &traveler.id, &id).await?;
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
+}
+
+/// DELETE /api/ai/profiles/:id — forget a saved setup.
+pub async fn delete_profile(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    crate::services::ai_profiles::delete(&state.pool, &traveler.id, &id).await?;
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
+}

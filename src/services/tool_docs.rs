@@ -349,7 +349,7 @@ fn logical_lines(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut current = String::new();
     let mut fenced = false;
-    let mut flush = |current: &mut String, out: &mut Vec<String>| {
+    let flush = |current: &mut String, out: &mut Vec<String>| {
         if !current.trim().is_empty() {
             out.push(std::mem::take(current));
         }

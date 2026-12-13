@@ -186,6 +186,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "015_local_search.sql",
         include_str!("../../migrations/015_local_search.sql"),
     ),
+    (
+        16,
+        "016_ai_profiles.sql",
+        include_str!("../../migrations/016_ai_profiles.sql"),
+    ),
 ];
 
 pub async fn run_migrations(conn: &mut SqliteConnection) -> Result<(), AppError> {

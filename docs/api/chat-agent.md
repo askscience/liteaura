@@ -295,6 +295,19 @@ AI summary. Returns results as `{ success, data: … }`.
 | `GET` | `/api/ai/thinking` | Whether the resolved provider/model can emit a reasoning trace: `{provider, model, supported}`. Gates the chat's brain button and the voice-bar menu. |
 | `GET` | `/api/ollama/models` | Ollama's `/api/tags` list, sorted. |
 
+### Saved setups
+
+Settings › Assistant can keep the current provider, endpoint, API key and
+model under a name and switch back to them later. The server stores them
+in `ai_profiles`; API keys never leave it.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/ai/profiles` | `{profiles, suggested_name}`. Each profile is `{id, name, provider, host, model, has_key, active}`; `active` marks the one matching the current preferences. `suggested_name` is `model · host` (or `model · Ollama`). |
+| `POST` | `/api/ai/profiles` | Body `{name}`. Saves the current AI preferences under that name, replacing a profile with the same name. Returns `{id}`. 400 when an OpenAI-compatible setup has no endpoint. |
+| `POST` | `/api/ai/profiles/:id/apply` | Writes the profile back into the AI preferences (`ai.provider`, `ai.openai_*` or `ai.ollama_model`). |
+| `DELETE` | `/api/ai/profiles/:id` | Removes the profile. 404 if it is not the user's. |
+
 ---
 
 ## Image generation

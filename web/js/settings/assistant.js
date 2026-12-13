@@ -1,7 +1,7 @@
 import { apiFetch } from '../api.js';
-import { input, select, toggleRow, revealRegion, disposeMotion } from '../../ui/index.js';
+import { input, select, toggleRow, revealRegion, disposeMotion, iconButton, row, promptDialog, confirmDialog, toast } from '../../ui/index.js';
 import { t, tp } from '../i18n.js';
-import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, isAiEnabled, setAiEnabled } from '../preferences.js';
+import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, isAiEnabled, setAiEnabled, loadUserPreferences } from '../preferences.js';
 import { el, field } from './controls.js';
 
 /**
@@ -55,10 +55,11 @@ export function createAssistantSection({ on, cleanups, resources }) {
         syncProviderUI();
         await flushPreferencesNow();
         void loadAiModels();
+        void loadSaved();
       },
     });
 
-    const model = select({ onChange: (value) => { setOllamaModel(value); void flushPreferencesNow(); } });
+    const model = select({ onChange: async (value) => { setOllamaModel(value); await flushPreferencesNow(); void loadSaved(); } });
     const modelHint = el('p', 'settings-hint', t('settings.assistant.modelsHint', null, 'Models from your local Ollama server.'));
 
     const baseUrl = input({ value: getOpenAiBaseUrl(), placeholder: 'https://api.openai.com/v1', autocomplete: 'off' });
@@ -131,9 +132,103 @@ export function createAssistantSection({ on, cleanups, resources }) {
     const providerDetails = el('div');
     providerDetails.append(ollamaFields, openaiFields);
 
+    // Saved setups: provider, endpoint, key and model under a name, to switch
+    // without typing them again. The server keeps them (and their keys).
+    let savedList = [];
+    let suggestedName = '';
+    const saved = select({ id: 'settings-ai-saved', onChange: (id) => { if (id) void applySaved(id); syncSavedButtons(); } });
+    const saveSetup = iconButton({
+      icon: 'ui/save',
+      label: t('settings.assistant.saveSetup', null, 'Save this setup'),
+      onClick: () => void saveCurrent(),
+    });
+    const deleteSetup = iconButton({
+      icon: 'ui/trash',
+      label: t('settings.assistant.deleteSetup', null, 'Remove the saved setup'),
+      onClick: () => void deleteSaved(),
+    });
+    const savedRow = row([saved, saveSetup, deleteSetup], { gap: 6, className: 'settings-saved-setups' });
+    saved.style.flex = '1';
+
+    function syncSavedButtons() {
+      deleteSetup.disabled = !saved.select.value;
+    }
+
+    async function loadSaved() {
+      try {
+        const res = await apiFetch('/api/ai/profiles');
+        savedList = res.data?.profiles || [];
+        suggestedName = res.data?.suggested_name || '';
+      } catch (_) {
+        savedList = [];
+      }
+      const active = savedList.find((p) => p.active);
+      saved.setOptions([
+        { value: '', label: savedList.length
+          ? t('settings.assistant.unsavedSetup', null, 'Current setup (not saved)')
+          : t('settings.assistant.noSavedSetups', null, 'No saved setups yet') },
+        ...savedList.map((p) => ({ value: p.id, label: p.name })),
+      ]);
+      saved.select.value = active ? active.id : '';
+      syncSavedButtons();
+    }
+
+    // The fields show what the preferences hold after a setup was applied.
+    function refreshFields() {
+      baseUrl.value = getOpenAiBaseUrl();
+      apiKey.value = getOpenAiApiKey();
+      openaiModel.value = getOpenAiModel();
+      syncProviderUI();
+      window.dispatchEvent(new CustomEvent('ai:settings'));
+      void loadAiModels();
+    }
+
+    async function applySaved(id) {
+      try {
+        await flushPreferencesNow();
+        await apiFetch(`/api/ai/profiles/${encodeURIComponent(id)}/apply`, { method: 'POST' });
+        await loadUserPreferences();
+        refreshFields();
+      } catch (e) {
+        toast(e?.message || t('settings.assistant.setupApplyFailed', null, 'Could not apply the saved setup.'), { type: 'error' });
+      }
+      await loadSaved();
+    }
+
+    async function saveCurrent() {
+      await flushPreferencesNow();
+      await loadSaved();
+      const name = await promptDialog(t('settings.assistant.setupName', null, 'Name of the setup'), suggestedName);
+      if (name == null) return;
+      try {
+        await apiFetch('/api/ai/profiles', { method: 'POST', body: JSON.stringify({ name }) });
+      } catch (e) {
+        toast(e?.message || t('settings.assistant.setupSaveFailed', null, 'Could not save the setup.'), { type: 'error' });
+      }
+      await loadSaved();
+    }
+
+    async function deleteSaved() {
+      const chosen = savedList.find((p) => p.id === saved.select.value);
+      if (!chosen) return;
+      const sure = await confirmDialog(t('settings.assistant.deleteSetupConfirm', { name: chosen.name }, `Remove “${chosen.name}” from the saved setups?`));
+      if (!sure) return;
+      try {
+        await apiFetch(`/api/ai/profiles/${encodeURIComponent(chosen.id)}`, { method: 'DELETE' });
+      } catch (_) { /* the list below shows what is left */ }
+      await loadSaved();
+    }
+
+    // Typing in a field changes which saved setup (if any) is the current one.
+    for (const node of [baseUrl, apiKey, openaiModel]) {
+      on(node, 'change', async () => { await flushPreferencesNow(); void loadSaved(); });
+    }
+    void loadSaved();
+
     const rest = [
       field(t('settings.assistant.name', null, 'Assistant name'), nameInput),
       nameHint,
+      field(t('settings.assistant.savedSetups', null, 'Saved setups'), savedRow, { id: 'settings-ai-saved' }),
       field(t('settings.assistant.provider', null, 'AI provider'), provider, {
         details: providerDetails,
         hint: t('settings.assistant.providerHint', null, 'Ollama runs entirely on this device. An OpenAI-compatible endpoint works with OpenAI, OpenRouter, LM Studio, vLLM and other servers.'),

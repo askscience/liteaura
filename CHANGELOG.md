@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Settings › Assistant keeps saved setups: the save icon stores the
+  current provider, endpoint, API key and model under a name, the list
+  switches back to any of them, the trash icon removes one. Typing a new
+  endpoint no longer loses the old one. Keys stay on the server.
+
 ### Changed
 
 - The assistant's prompt carries the tool docs as an index: the rules
