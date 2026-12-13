@@ -63,6 +63,48 @@ pub async fn recent_history(
     Ok(rows)
 }
 
+/// The conversation's recent turns for the agent, in a window that moves in
+/// steps: at most `max` messages, and once there are more the start jumps
+/// `step` messages at a time instead of one per turn. The history goes to the
+/// model as messages, and a start that moves on every turn would make every
+/// request differ from the one before at its very beginning, so a server could
+/// reuse nothing; this way the start changes once every `step` messages.
+pub async fn recent_history_window(
+    pool: &SqlitePool,
+    conversation_id: &str,
+    max: i64,
+    step: i64,
+) -> Result<Vec<(String, String)>, AppError> {
+    let total: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM chat_messages WHERE conversation_id = ?1 AND role IN ('user', 'assistant', 'system')",
+    )
+    .bind(conversation_id)
+    .fetch_one(pool)
+    .await
+    .map_err(AppError::Database)?;
+    let offset = window_start(total, max, step);
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT role, content FROM chat_messages \
+         WHERE conversation_id = ?1 AND role IN ('user', 'assistant', 'system') \
+         ORDER BY timestamp ASC, rowid ASC LIMIT -1 OFFSET ?2",
+    )
+    .bind(conversation_id)
+    .bind(offset)
+    .fetch_all(pool)
+    .await
+    .map_err(AppError::Database)?;
+    Ok(rows)
+}
+
+/// First message of the window: 0 while everything fits, then a multiple of
+/// `step` that leaves more than `max - step` and at most `max` messages.
+pub fn window_start(total: i64, max: i64, step: i64) -> i64 {
+    if total <= max || step <= 0 {
+        return 0;
+    }
+    ((total - max + step - 1) / step) * step
+}
+
 /// Invisible note written to a conversation when the user stops the assistant.
 ///
 /// It is stored as a `system`-role row: the agent reads every role back into
@@ -335,5 +377,24 @@ fn title_from(message: &str) -> String {
         "New chat".to_string()
     } else {
         title
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::window_start;
+
+    #[test]
+    fn the_history_window_moves_in_steps() {
+        assert_eq!(window_start(12, 40, 20), 0);
+        assert_eq!(window_start(40, 40, 20), 0);
+        // 41 to 60 messages: the start sits at 20 for twenty turns.
+        assert_eq!(window_start(41, 40, 20), 20);
+        assert_eq!(window_start(60, 40, 20), 20);
+        assert_eq!(window_start(61, 40, 20), 40);
+        for total in 41..200 {
+            let kept = total - window_start(total, 40, 20);
+            assert!(kept > 20 && kept <= 40, "{total}: {kept}");
+        }
     }
 }

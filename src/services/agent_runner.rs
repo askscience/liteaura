@@ -9,7 +9,7 @@ use crate::models::Traveler;
 use crate::services::ai::AiClient;
 use crate::services::approval::{ApprovalGate, Authorization};
 use crate::services::agent_steps::{
-    build_continuation_system, build_planning_messages, describe_tool_step,
+    build_planning_messages, describe_tool_step,
     done_label_for_action, failed_label_for_action, messages_char_count, step_label_for_action,
     thinking_label,
 };
@@ -339,12 +339,12 @@ pub struct AgentRunInput {
     /// What changes each turn (time, desktop, history), sent with the user's
     /// message so `system` stays identical and cacheable across turns.
     pub context: String,
-    /// Compact plugin catalog line for continuation prompts (e.g.
-    /// "traveler: Trip tracking…; hello: Demo…"). Empty when no plugins.
-    pub plugins_hint: String,
     /// Earlier turns of this conversation (`(role, content)` pairs), so the
     /// model keeps the thread's context even mid-tool-loop.
     pub history: Vec<(String, String)>,
+    /// The messages this chat's previous turn sent, word for word, when they
+    /// can be sent again (`agent_transcript::resume`); `history` otherwise.
+    pub transcript: Option<Vec<(String, String)>>,
     /// True when the request came from speech (STT) and the reply is spoken
     /// back (TTS) — the reply must then be conversational prose, not markdown.
     pub voice: bool,
@@ -477,32 +477,25 @@ where
     // conversation history are rendered once, then each finished tool appends
     // one `[Done]` line. Re-rendering every earlier step from scratch on each
     // iteration made the prompt copy cost grow quadratically.
-    let planning_messages = build_planning_messages(&input.system, &input.context, &input.message);
-    let continuation_system = build_continuation_system(
-        &input.ai_name,
-        &input.lang,
-        &input.mode,
-        &input.plugins_hint,
-        input.voice,
-        input.correction,
-    );
-    let continuation_system = if input.wearable {
-        format!("{continuation_system}{}", crate::services::agent_steps::WEARABLE_BLOCK)
-    } else {
-        continuation_system
+    // One conversation for the whole turn: the planning prompt, then each
+    // model answer and the `[Done]` notes of its tools, appended. A server
+    // that keeps the previous request cached reads only what was added (on
+    // Strata a step after a tool read 40 tokens in 0.9 s instead of 2,000 in
+    // 15 s when it came with a prompt of its own).
+    let mut continuation_messages = match &input.transcript {
+        Some(earlier) => {
+            let mut messages = vec![("system".to_string(), input.system.clone())];
+            messages.extend(earlier.iter().cloned());
+            messages.push((
+                "user".to_string(),
+                crate::services::agent_steps::with_turn_context(&input.context, &input.message),
+            ));
+            messages
+        }
+        None => build_planning_messages(&input.system, &input.history, &input.context, &input.message),
     };
-    let continuation_context = format!(
-        "{}{}",
-        crate::services::agent_steps::continuation_context(&input.lang, &input.history),
-        input.work_block
-    );
-    let mut continuation_messages = vec![
-        ("system".to_string(), continuation_system),
-        (
-            "user".to_string(),
-            crate::services::agent_steps::with_turn_context(&continuation_context, &input.message),
-        ),
-    ];
+    // The model's last answer, kept with the conversation for the next turn.
+    let mut last_answer = String::new();
 
     let think = thinking_label();
     on_step(&UiText::keyed(think.key, think.text), None);
@@ -538,13 +531,14 @@ where
         let consented = if iteration == 0 { voice_consent.take() } else { None };
         let preapproved = consented.is_some();
         let actions = if let Some(ask) = consented {
+            // The call the user agreed to aloud, written as the model's own.
+            continuation_messages.push((
+                "assistant".to_string(),
+                serde_json::json!({ "action": ask.action, "params": ask.params }).to_string(),
+            ));
             vec![(ask.action, ask.params)]
         } else {
-            let messages = if completed_steps.is_empty() && iteration == 0 {
-                planning_messages.clone()
-            } else {
-                continuation_messages.clone()
-            };
+            let messages = crate::services::agent_steps::alternating(&continuation_messages);
 
             let size = messages_char_count(&messages);
             tracing::debug!("Agent AI call #{iteration}: ~{size} chars");
@@ -583,8 +577,13 @@ where
                 response.chars().take(1200).collect::<String>()
             );
             let actions = parse_actions(&response);
+            if !actions.is_empty() {
+                // The call stays in the conversation, before its `[Done]` notes.
+                continuation_messages.push(("assistant".to_string(), response.trim().to_string()));
+            }
 
             if actions.is_empty() {
+                last_answer = response.trim().to_string();
                 // The model replied in plain language — that IS the final reply
                 // (tool results already reached it via the [Done] step notes).
                 final_reply = strip_action_blocks(&response);
@@ -1231,6 +1230,16 @@ where
     // honest "no reply was produced" rather than a fake "Done.".
     if final_reply.is_empty() && !interrupted {
         final_reply = "Done.".into();
+    }
+
+    if !interrupted && !stuck && !last_answer.is_empty() {
+        crate::services::agent_transcript::save(
+            &input.conversation_id,
+            &crate::services::agent_steps::alternating(&continuation_messages),
+            &last_answer,
+            &input.message,
+            &final_reply,
+        );
     }
 
     Ok(AgentRunResult {

@@ -6,19 +6,59 @@ use serde_json::{json, Value};
 
 pub fn build_planning_messages(
     full_system: &str,
+    history: &[(String, String)],
     context: &str,
     user_message: &str,
 ) -> Vec<(String, String)> {
-    vec![
-        ("system".to_string(), full_system.to_string()),
-        ("user".to_string(), with_turn_context(context, user_message)),
-    ]
+    let mut messages = vec![("system".to_string(), full_system.to_string())];
+    messages.extend(history_messages(history));
+    messages.push(("user".to_string(), with_turn_context(context, user_message)));
+    messages
+}
+
+/// Earlier turns as the conversation they were: user and assistant messages,
+/// not a block of text. A server that keeps the previous request cached then
+/// reads only the new message, and the model tells what was said before from
+/// what is asked now. A stored `system` note (the user stopped a reply) goes
+/// in as a user-side note.
+pub fn history_messages(history: &[(String, String)]) -> Vec<(String, String)> {
+    history
+        .iter()
+        .filter(|(_, content)| !content.trim().is_empty())
+        .map(|(role, content)| match role.as_str() {
+            "assistant" => ("assistant".to_string(), content.trim().to_string()),
+            "user" => ("user".to_string(), content.trim().to_string()),
+            _ => ("user".to_string(), format!("[Note] {}", content.trim())),
+        })
+        .collect()
+}
+
+/// Joins messages of the same role that follow each other (two tool notes in
+/// a row, a note before a message): chat templates such as Gemma's and
+/// Mistral's refuse a conversation whose roles do not alternate. A message
+/// list that only grows keeps the same prefix after this.
+pub fn alternating(messages: &[(String, String)]) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::with_capacity(messages.len());
+    for (role, content) in messages {
+        match out.last_mut() {
+            Some((last, text)) if last == role && role != "system" => {
+                text.push_str("\n\n");
+                text.push_str(content);
+            }
+            _ => out.push((role.clone(), content.clone())),
+        }
+    }
+    // After the system prompt the conversation starts with the user.
+    if out.get(1).is_some_and(|(r, _)| r == "assistant") {
+        out.insert(1, ("user".to_string(), "[Earlier in this conversation]".to_string()));
+    }
+    out
 }
 
 /// The user's turn as the model reads it: this turn's context (the time, the
-/// desktop, the history), then the message under its own heading. Keeping
-/// what changes out of the system prompt lets a server reuse the cached
-/// system prompt from one turn to the next.
+/// desktop, the open windows), then the message under its own heading. What
+/// changes each turn rides with the newest message, so everything before it
+/// stays the same and a server can reuse it.
 pub fn with_turn_context(context: &str, user_message: &str) -> String {
     if context.trim().is_empty() {
         return user_message.to_string();
@@ -101,13 +141,9 @@ pub const WEARABLE_BLOCK: &str = "\n## Wearable face\n\
      your reply: answer in one to three short spoken sentences, no markdown, and say \
      where a file was saved instead of offering to show it.\n";
 
-/// The continuation prompt's system half. It depends only on the conversation
-/// and the active plugin set, so the loop builds it once and appends `[Done]`
-/// notes as tools finish instead of re-rendering every earlier step.
 /// Today's date and the local time, for every prompt the model sees: without
 /// it the model guesses the year from its training data ("November 20" became
-/// an event in 2024). The continuation prompt needs it as much as the first
-/// one — the tool that uses a date usually runs after another tool.
+/// an event in 2024).
 pub fn today_line() -> String {
     let now = chrono::Local::now();
     let zone = local_zone_name();
@@ -194,106 +230,6 @@ pub fn language_rule(lang: &str) -> String {
          is still answered in {name}. Content written into a document follows the \
          user's request.\n"
     )
-}
-
-pub fn build_continuation_system(
-    ai_name: &str,
-    lang: &str,
-    mode: &str,
-    plugins_hint: &str,
-    voice: bool,
-    correction: bool,
-) -> String {
-    let plugins_line = if plugins_hint.is_empty() {
-        format!("{}\n", crate::services::plugin_dev::CAN_BUILD_LINE)
-    } else {
-        format!(
-            "Plugin windows: {plugins_hint}. Call show_plugin only when the user asks to open, \
-             show or focus a plugin's window — do not call it just because you used its tools. \
-             An (inactive) plugin needs {{\"action\":\"plugin_activate\",\"params\":{{\"name\":\"<plugin>\"}}}} \
-             before you can use its tools. {}\n",
-            crate::services::plugin_dev::CAN_BUILD_LINE
-        )
-    };
-    // The final reply after the tools is generated from this prompt, so the
-    // spoken-reply, correction and document-confirmation rules must be repeated
-    // here — the planning system prompt is no longer in the message list.
-    let voice_line = if voice {
-        "Your reply is read aloud by text-to-speech: plain conversational prose only — \
-         no markdown, no bullet or numbered lists, no headings, no emoji. Short natural sentences.\n"
-    } else {
-        ""
-    };
-    let correction_line = correction_block(correction);
-    let doc_line = "If a document, report or other long-form deliverable was created or updated in the \
-                    steps above, confirm it in one or two short sentences (what it is and its title). \
-                    Do NOT restate, summarize or list its contents — the user reads it in its window.\n";
-    format!(
-        "You are {ai_name}. Language: {lang_name}. Mode: {mode} — answer fully and clearly; be concise for simple questions but give detail when helpful.\n\
-         {voice_line}{correction_line}{doc_line}\
-         Call exactly ONE tool per turn (raw JSON line, no markdown) or reply in plain language if done.\n\
-         Format: {{\"action\":\"tool_name\",\"params\":{{...}}}}\n\
-         {plugins_line}\
-         Time and history: the \"## Context\" above the user's message.{language_rule}",
-        lang_name = language_name(lang),
-        language_rule = language_rule(lang),
-    )
-}
-
-/// The continuation prompt's per-turn half, sent with the user's message:
-/// the time and the conversation so far.
-pub fn continuation_context(lang: &str, history: &[(String, String)]) -> String {
-    let history_line = if history.is_empty() {
-        String::new()
-    } else {
-        let lines: Vec<String> = history
-            .iter()
-            .map(|(role, content)| format!("{role}: {content}"))
-            .collect();
-        format!(
-            "\n## Conversation history (remember earlier turns)\n{}\n",
-            lines.join("\n")
-        )
-    };
-    format!(
-        "## Context\n{}{history_line}\nReply in {}.",
-        today_line(),
-        language_name(lang)
-    )
-}
-
-/// After the first tool: tiny system + user request + conversation history +
-/// completed step notes. `plugins_hint` keeps the plugin windows catalog
-/// visible so the model can still call `show_plugin` on later turns.
-/// `history` carries the earlier turns of this conversation so the model never
-/// "forgets" what was being discussed while it is mid-tool-loop.
-/// `voice` re-applies the spoken-reply constraints here because the final reply
-/// after tool calls is generated from THIS prompt, not the planning one — and
-/// `correction` re-applies the "this message corrects the previous request"
-/// framing for the same reason.
-pub fn build_continuation_messages(
-    ai_name: &str,
-    lang: &str,
-    mode: &str,
-    user_message: &str,
-    completed_steps: &[String],
-    plugins_hint: &str,
-    history: &[(String, String)],
-    voice: bool,
-    correction: bool,
-) -> Vec<(String, String)> {
-    let system = build_continuation_system(ai_name, lang, mode, plugins_hint, voice, correction);
-
-    let mut messages = vec![
-        ("system".to_string(), system),
-        ("user".to_string(), with_turn_context(&continuation_context(lang, history), user_message)),
-    ];
-
-    for step in completed_steps {
-        messages.push(("user".to_string(), format!("[Done] {step}")));
-    }
-
-    messages
 }
 
 pub fn describe_tool_step(action: &str, result: &str, data: &Value) -> String {
@@ -949,84 +885,49 @@ pub fn messages_char_count(messages: &[(String, String)]) -> usize {
 #[cfg(test)]
 mod tests {
 
-    #[test]
-    fn the_turn_context_rides_with_the_message_and_names_the_zone() {
-        let today = today_line();
-        assert!(today.contains("UTC"), "{today}");
-        let msgs = build_planning_messages("SYSTEM", "## Context\nnow", "Ciao");
-        assert_eq!(msgs[0].1, "SYSTEM");
-        assert!(msgs[1].1.starts_with("## Context\nnow"));
-        assert!(msgs[1].1.ends_with("## The user's message\nCiao"));
-        assert_eq!(build_planning_messages("S", "  ", "Ciao")[1].1, "Ciao");
-        // The continuation system has no clock and no history: it is the same
-        // on every turn, so a server can keep it cached.
-        let a = build_continuation_system("Laura", "it", "normal", "", false, false);
-        assert!(!a.contains("Today is"));
-        let msgs = build_continuation_messages(
-            "Laura", "it", "normal", "Ciao", &[], "", &[("user".into(), "prima".into())], false, false,
-        );
-        assert_eq!(msgs[0].1, a);
-        assert!(msgs[1].1.contains("user: prima") && msgs[1].1.contains("Today is"));
-    }
-
-    #[test]
-    fn the_reply_language_closes_both_prompts_by_name() {
-        assert!(language_rule("it").contains("Write your reply in Italian"));
-        let cont = build_continuation_system("Laura", "it", "normal", "", false, false);
-        assert!(cont.contains("Language: Italian."));
-        assert!(cont.trim_end().ends_with(language_rule("it").trim_end()));
-    }
-
     use super::*;
     use serde_json::json;
 
     #[test]
-    fn continuation_omits_full_skill_doc() {
-        let msgs = build_continuation_messages(
-            "Shiny",
-            "en",
-            "single",
-            "Plan Rome",
-            &["Step 1".into()],
-            "traveler: Trip tracking",
-            &[],
-            false,
-            false,
-        );
-        // Slim prompt: the full tool reference must NOT be repeated.
-        assert!(!msgs[0].1.contains("## Tool call format"));
-        // The full reference is thousands of characters; the slim prompt
-        // stays well under that, the plugin builder's one line included.
-        assert!(msgs[0].1.len() < 1400, "{}", msgs[0].1.len());
-        assert!(msgs.iter().any(|(_, c)| c.contains("[Done]")));
+    fn the_history_is_a_conversation_and_the_context_rides_with_the_last_message() {
+        let today = today_line();
+        assert!(today.contains("UTC"), "{today}");
+        let history = vec![
+            ("user".to_string(), "Ciao".to_string()),
+            ("assistant".to_string(), "Ciao Ada".to_string()),
+            ("system".to_string(), "stopped".to_string()),
+        ];
+        let msgs = build_planning_messages("SYSTEM", &history, "## Context\nnow", "Che ore sono?");
+        let roles: Vec<&str> = msgs.iter().map(|(r, _)| r.as_str()).collect();
+        assert_eq!(roles, ["system", "user", "assistant", "user", "user"]);
+        assert_eq!(msgs[3].1, "[Note] stopped");
+        assert!(msgs[4].1.starts_with("## Context\nnow") && msgs[4].1.ends_with("## The user's message\nChe ore sono?"));
+        assert_eq!(build_planning_messages("S", &[], "  ", "Ciao")[1].1, "Ciao");
+        // Sent alternating: the note joins the new message.
+        let sent = alternating(&msgs);
+        assert_eq!(sent.len(), 4);
+        assert!(sent[3].1.starts_with("[Note] stopped\n\n## Context"));
     }
 
     #[test]
-    fn continuation_without_plugins_omits_hint() {
-        let msgs = build_continuation_messages("Shiny", "en", "single", "Hi", &[], "", &[], false, false);
-        assert!(!msgs[0].1.contains("Plugin windows"));
+    fn a_growing_conversation_keeps_its_prefix_when_sent() {
+        let mut msgs = build_planning_messages("S", &[], "", "Fai la nota");
+        msgs.push(("assistant".into(), "{\"action\":\"a\"}".into()));
+        msgs.push(("user".into(), "[Done] a".into()));
+        let first = alternating(&msgs);
+        msgs.push(("user".into(), "[Done] b".into()));
+        let second = alternating(&msgs);
+        assert_eq!(first.len(), second.len());
+        assert!(second.last().unwrap().1.starts_with(&first.last().unwrap().1));
+        // A history that starts with the assistant gets a user turn first.
+        let odd = alternating(&[("system".into(), "S".into()), ("assistant".into(), "hi".into())]);
+        assert_eq!(odd[1].0, "user");
     }
 
     #[test]
-    fn every_continuation_says_plugins_can_be_built() {
-        for hint in ["", "word: Word processor"] {
-            let msgs = build_continuation_messages("Shiny", "en", "single", "Hi", &[], hint, &[], false, false);
-            assert!(msgs[0].1.contains("plugin_dev_start"), "{hint:?}: {}", msgs[0].1);
-        }
-    }
-
-    #[test]
-    fn continuation_voice_reply_is_spoken_prose() {
-        let voice = build_continuation_messages("Shiny", "en", "single", "Hi", &[], "", &[], true, false);
-        assert!(voice[0].1.contains("read aloud"), "voice rule missing: {}", voice[0].1);
-        let text = build_continuation_messages("Shiny", "en", "single", "Hi", &[], "", &[], false, false);
-        assert!(!text[0].1.contains("read aloud"), "voice rule leaked into text mode");
-    }
-
-    #[test]
-    fn continuation_always_carries_document_confirmation_rule() {
-        let text = build_continuation_messages("Shiny", "en", "single", "Hi", &[], "", &[], false, false);
-        assert!(text[0].1.contains("Do NOT restate"), "doc rule missing: {}", text[0].1);
+    fn the_reply_language_is_named() {
+        assert!(language_rule("it").contains("Write your reply in Italian"));
+        assert_eq!(language_name("de"), "German");
     }
 
     #[test]
@@ -1035,16 +936,8 @@ mod tests {
         let block = correction_block(true);
         assert!(block.contains("corrects the previous request"));
         assert!(block.contains("Do not repeat"));
-        // It has to ride along in the continuation prompt too: the final reply
-        // after tool calls is generated from that one, not the planning prompt.
-        let corrected = build_continuation_messages(
-            "Shiny", "en", "single", "No, Milano", &[], "", &[], true, true,
-        );
-        assert!(corrected[0].1.contains("corrects the previous request"));
-        let plain = build_continuation_messages(
-            "Shiny", "en", "single", "No, Milano", &[], "", &[], true, false,
-        );
-        assert!(!plain[0].1.contains("corrects the previous request"));
+        // The steps after a tool continue the planning conversation, so the
+        // note (in the turn's context) is still in front of the model.
     }
 
     #[test]
@@ -1230,22 +1123,6 @@ mod tests {
         );
         assert!(step.contains("radio (active)"), "list note: {step}");
         assert!(step.contains("hello (inactive)"), "list note: {step}");
-    }
-
-    #[test]
-    fn continuation_hint_teaches_activation() {
-        let msgs = build_continuation_messages(
-            "Shiny",
-            "en",
-            "single",
-            "Play radio",
-            &[],
-            "radio: Internet radio (inactive)",
-            &[],
-            false,
-            false,
-        );
-        assert!(msgs[0].1.contains("plugin_activate"), "hint should teach activation: {}", msgs[0].1);
     }
 
     #[test]

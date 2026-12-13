@@ -757,61 +757,65 @@ if final_reply.is_empty() && !interrupted {
 
 All of these live in `src/services/agent_steps.rs`.
 
-### 5.1 Planning prompt
+### 5.1 One conversation per chat
 
 ```rust
-pub fn build_planning_messages(full_system: &str, context: &str, user_message: &str) -> Vec<(String, String)> {
-    vec![
-        ("system".into(), full_system.to_string()),
-        ("user".into(), with_turn_context(context, user_message)),
-    ]
-}
+pub fn build_planning_messages(
+    full_system: &str,
+    history: &[(String, String)],
+    context: &str,
+    user_message: &str,
+) -> Vec<(String, String)>
 ```
 
-The full system prompt is used **only** for the first model call. It carries the
-whole tool reference, which is why later calls must be slim.
+A turn is sent as the conversation it is: the system prompt, the earlier turns
+as user and assistant messages, then the new message. Each step of the tool
+loop appends to that same list: the model's answer as an `assistant` message,
+then its `[Done]` notes as `user` messages. There is no separate continuation
+prompt: the step after a tool is the same request with a few messages more.
+`alternating` joins neighbours of the same role before a request goes out
+(Gemma's and Mistral's templates refuse two user messages in a row), and a
+list that only grows keeps its prefix when joined.
 
 The system prompt holds only what stays the same from turn to turn: persona,
 rules, tool docs, the plugin catalog, family rules and the closing reply
-language. What changes each turn travels in the user message, as a
+language. What changes each turn rides with the newest message, as a
 `## Context` section before `## The user's message`: the date, time and time
 zone, focus state, location, trip, diary, plugin context lines, the
-correction note, conversation history, the chat's work state, open plugin
-windows, Craft apps, the focus block, the desktop, and a last "Reply in
-{language}." line. An identical system prompt lets a server keep it cached
-(llama.cpp, vLLM, Strata, the prefix caches of cloud APIs) instead of reading
-2-3K tokens again on every turn.
+correction note, the chat's work state, open plugin windows, Craft apps, the
+focus block, the desktop, and a last "Reply in {language}." line.
+
+**Why.** A server that keeps the previous request cached (Strata, llama.cpp,
+vLLM, the prefix caches of DeepSeek and OpenAI) reads only what was added. On
+the Radeon 5500M with Strata the step after a tool read 40 tokens in 0.9 s,
+where its own short prompt had read 2,000 in 15 s, and the seven-turn
+benchmark went from 359 s to 220 s.
+
+**The transcript** (`src/services/agent_transcript.rs`). The history rebuilt
+from the database is not what was sent: the stored user message has no
+context section, and tool calls and `[Done]` notes are not stored. So the last
+messages a turn sent are kept in memory per chat, with the final answer, and
+the next turn sends them again word for word. They are used only when the
+system prompt is the same (no plugin switched on or off) and the database's
+last two rows are the message and reply they ended with; past 32,000
+characters, after a restart, or on any mismatch the turn starts from the
+history window instead. The window (`chat_memory::recent_history_window`)
+holds at most 40 messages and moves its start 20 at a time, so its beginning
+changes once every 20 messages rather than on every turn. A stored `system`
+note goes in as a `[Note]` on the user side.
 
 `today_line()` names the zone (`America/New_York, UTC-05:00`, from `TZ` or the
 `/etc/localtime` link): without it a model guessed the user's zone from their
 language and got the time in Tokyo wrong by six hours.
 
-### 5.2 Continuation prompt
+### 5.2 Steps after a tool
 
-After the first tool, `build_continuation_messages` produces a tiny prompt: a
-system line, the user message with its context, and one `[Done] …` note per
-completed step.
-
-```text
-You are {ai_name}. Language: {language name}. Mode: {mode} — answer fully and clearly; be concise for simple questions but give detail when helpful.
-{voice_line}{correction_line}{doc_line}Call exactly ONE tool per turn (raw JSON line, no markdown) or reply in plain language if done.
-Format: {"action":"tool_name","params":{...}}
-{plugins_line}Time and history: the "## Context" above the user's message.{language_rule}
-```
-
-- `voice_line` re-applies the spoken-prose rules; the final reply is generated
-  from **this** prompt, not the planning one.
-- `doc_line` always repeats the "confirm a document in one or two short
-  sentences, do not restate it" rule.
-- `plugins_line` teaches `show_plugin` (only on an explicit user request) and
-  `plugin_activate` from the compact `plugins_hint`; omitted when empty.
-- `continuation_context` puts the date and time and the earlier turns
-  (`role: content` lines) in the user message's `## Context`, with the chat's
-  work state; the system half has neither, so it is the same on every turn.
-- Completed steps are appended as `("user", "[Done] {note}")` messages.
-
-A unit test (`continuation_omits_full_skill_doc`) pins that the continuation
-system prompt stays under 1400 chars and never repeats `## Tool call format`.
+- Completed steps are appended as `("user", "[Done] {note}")` messages after
+  the model's own call.
+- The voice, document-confirmation and correction rules are in the system
+  prompt and the turn's context, so they hold for every step.
+- A plugin's full docs arrive in the `[Done]` note of its first use (§4.5); on
+  Strata that note is the one big read of such a step (about 1,500 tokens).
 
 ### 5.3 `describe_tool_step`
 

@@ -776,33 +776,6 @@ async fn prepare_agent(
         )
     };
 
-    // Compact hint for continuation turns: every installed plugin with its
-    // status so the model can still activate/deactivate mid-conversation.
-    //
-    // A usable plugin also names its tools: the continuation prompt has no
-    // tool docs, and a model past its first tool (a web search before the
-    // document) otherwise guesses `word_create_document` for `doc_create`.
-    let registry = state.plugins.tools();
-    let plugins_hint = catalog
-        .iter()
-        .map(|(n, d, a)| {
-            if !*a {
-                return format!("{n}: {d} (inactive)");
-            }
-            let tools = if focus_mode && !focused.contains(n) {
-                Vec::new()
-            } else {
-                registry.names_owned_by(n)
-            };
-            if tools.is_empty() {
-                format!("{n}: {d}")
-            } else {
-                format!("{n}: {d} [tools: {}]", tools.join(", "))
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("; ");
-
     // The Craft apps whose MCP server is up this turn, and which of them act on
     // the open window (live) rather than on a headless engine. Their tools are in
     // the "## Tools" docs like any other plugin's; this block says what they act
@@ -826,7 +799,7 @@ async fn prepare_agent(
         body.conversation_id.as_deref(),
     )
     .await?;
-    let history = crate::services::chat_memory::recent_history(&state.pool, &conversation_id, 40).await?;
+    let history = crate::services::chat_memory::recent_history_window(&state.pool, &conversation_id, 40, 20).await?;
     // "Allow for this chat" is a property of the conversation, not of a single
     // turn: load it before the loop so no prompt is shown for a chat that
     // already consented.
@@ -877,15 +850,6 @@ async fn prepare_agent(
         ),
         None => skill,
     };
-    let history_block = if history.is_empty() {
-        String::new()
-    } else {
-        let lines: Vec<String> = history
-            .iter()
-            .map(|(role, content)| format!("{role}: {}", content.trim()))
-            .collect();
-        format!("\n## Conversation history (remember earlier turns)\n{}\n", lines.join("\n"))
-    };
 
     // How the reply is delivered shapes how it must be written. Voice: the
     // answer is spoken, so it has to be conversational prose with no markdown
@@ -917,9 +881,9 @@ async fn prepare_agent(
          - Always include \"params\". Use {{}} when a tool has no parameters.\n\
          \n\
          ## Tools\n{skill}\n\n\
-         The user's message comes with a \"## Context\" section (the time, the desktop, \
-         the open windows, the conversation so far); the request itself is under \
-         \"## The user's message\".{plugin_catalog_block}{family_block}{language_rule}",
+         The earlier turns of this conversation come before the newest message. That \
+         message starts with a \"## Context\" section (the time, the desktop, the open \
+         windows); the request itself is under \"## The user's message\".{plugin_catalog_block}{family_block}{language_rule}",
         ai_name = ai_name,
         persona = persona,
         lang_name = crate::services::agent_steps::language_name(&lang),
@@ -941,10 +905,12 @@ async fn prepare_agent(
     // turn, 20-30 s on a small GPU, when the time sat in the system prompt).
     let context = format!(
         "## Context\n{today_line}\n{focus_line}User name: {user_first}\n{location_line}\n{trip_line}\nDiary: {diary_line}{context_block}\n\
-         Mode: {mode} — answer fully and clearly.{correction_note}{history_block}{work_block}{plugin_windows_block}{craft_block}{focus_block}{desktop_block}\n\
+         Mode: {mode} — answer fully and clearly.{correction_note}{work_block}{plugin_windows_block}{craft_block}{focus_block}{desktop_block}\n\
          Reply in {lang_name}.",
         lang_name = crate::services::agent_steps::language_name(&lang),
     );
+
+    let transcript = crate::services::agent_transcript::resume(&conversation_id, &system, &history);
 
     Ok(PreparedAgent {
         trip_id: active_trip.as_ref().map(|t| t.id.clone()),
@@ -960,7 +926,7 @@ async fn prepare_agent(
             ai_name,
             system,
             context,
-            plugins_hint,
+            transcript,
             history,
             voice,
             correction,

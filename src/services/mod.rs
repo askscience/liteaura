@@ -32,6 +32,7 @@ pub mod agent_tools;
 pub mod insights;
 pub mod navigation;
 pub mod agent_steps;
+pub mod agent_transcript;
 pub mod agent_runner;
 pub mod agent_cancel;
 pub mod approval;
