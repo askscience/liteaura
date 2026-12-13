@@ -102,6 +102,63 @@ pub fn today_line() -> String {
         .to_string()
 }
 
+/// Human-readable language name for the system prompt — a bare two-letter code
+/// ("it") is easy for a model to ignore, a name ("Italian") is not.
+pub fn language_name(code: &str) -> String {
+    match code.to_lowercase().as_str() {
+        "ar" => "Arabic",
+        "bg" => "Bulgarian",
+        "cs" => "Czech",
+        "da" => "Danish",
+        "de" => "German",
+        "el" => "Greek",
+        "en" => "English",
+        "es" => "Spanish",
+        "et" => "Estonian",
+        "fi" => "Finnish",
+        "fr" => "French",
+        "ga" => "Irish",
+        "hi" => "Hindi",
+        "hr" => "Croatian",
+        "hu" => "Hungarian",
+        "id" => "Indonesian",
+        "it" => "Italian",
+        "ja" => "Japanese",
+        "ko" => "Korean",
+        "lt" => "Lithuanian",
+        "lv" => "Latvian",
+        "mt" => "Maltese",
+        "nl" => "Dutch",
+        "pl" => "Polish",
+        "pt" => "Portuguese",
+        "ro" => "Romanian",
+        "ru" => "Russian",
+        "sk" => "Slovak",
+        "sl" => "Slovenian",
+        "sv" => "Swedish",
+        "tr" => "Turkish",
+        "uk" => "Ukrainian",
+        "vi" => "Vietnamese",
+        "zh" => "Chinese",
+        other => other,
+    }
+    .to_string()
+}
+
+/// Closing rule on the reply language. The opening line names the language
+/// too, but after a long prompt, an English history or English search
+/// results a model drifts: "Assurdo" got an English answer. Repeating the
+/// rule last, where the model reads it right before answering, holds it.
+pub fn language_rule(lang: &str) -> String {
+    let name = language_name(lang);
+    format!(
+        "\n## Reply language\nWrite your reply in {name}, whatever the language of the \
+         history, search results, documents or tool output. A short or one-word message \
+         is still answered in {name}. Content written into a document follows the \
+         user's request.\n"
+    )
+}
+
 pub fn build_continuation_system(
     ai_name: &str,
     lang: &str,
@@ -149,13 +206,15 @@ pub fn build_continuation_system(
                     Do NOT restate, summarize or list its contents — the user reads it in its window.\n";
     let today = today_line();
     format!(
-        "You are {ai_name}. Language: {lang}. Mode: {mode} — answer fully and clearly; be concise for simple questions but give detail when helpful.\n\
+        "You are {ai_name}. Language: {lang_name}. Mode: {mode} — answer fully and clearly; be concise for simple questions but give detail when helpful.\n\
          {today}\n\
          {voice_line}{correction_line}{doc_line}\
          Call exactly ONE tool per turn (raw JSON line, no markdown) or reply in plain language if done.\n\
          Format: {{\"action\":\"tool_name\",\"params\":{{...}}}}\n\
          {plugins_line}\
-         {history_line}"
+         {history_line}{language_rule}",
+        lang_name = language_name(lang),
+        language_rule = language_rule(lang),
     )
 }
 
@@ -847,6 +906,15 @@ pub fn messages_char_count(messages: &[(String, String)]) -> usize {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_reply_language_closes_both_prompts_by_name() {
+        assert!(language_rule("it").contains("Write your reply in Italian"));
+        let cont = build_continuation_system("Laura", "it", "normal", "", &[], false, false);
+        assert!(cont.contains("Language: Italian."));
+        assert!(cont.trim_end().ends_with(language_rule("it").trim_end()));
+    }
+
     use super::*;
     use serde_json::json;
 

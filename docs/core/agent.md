@@ -99,7 +99,7 @@ stream itself; the transport modes are the two rows above.
 |---|---|---|
 | `message` | string (required) | The user's turn. |
 | `mode` | string? | Free-form mode label; defaults to `"single"`. Echoed back in the response and injected into prompts. |
-| `lang` | string? | ISO language code; defaults to `"en"`. Converted to a language name for the prompt. |
+| `lang` | string? | ISO language code; defaults to `"en"`. Converted to a language name for the prompt, named in its first line and again in a closing "Reply language" rule (planning and continuation prompts alike), so an English history or search result does not pull the reply into English. |
 | `ai_name` | string? | Assistant persona name; defaults to `"Shiny"`. |
 | `ollama_model` | string? | Per-request model override (Ollama only). |
 | `think` | bool? | Ollama's reasoning switch. `true` asks a thinking model for its trace (streamed as `thinking` events, saved with the reply); `false` turns thinking off; omitted leaves the model's default. Downgraded to the default when the model cannot think; ignored by OpenAI. |

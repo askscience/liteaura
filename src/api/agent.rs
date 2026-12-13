@@ -290,49 +290,6 @@ fn first_name(full: &str) -> String {
         .to_string()
 }
 
-/// Human-readable language name for the system prompt — a bare two-letter code
-/// ("it") is easy for a model to ignore, a name ("Italian") is not.
-fn language_name(code: &str) -> String {
-    match code.to_lowercase().as_str() {
-        "ar" => "Arabic",
-        "bg" => "Bulgarian",
-        "cs" => "Czech",
-        "da" => "Danish",
-        "de" => "German",
-        "el" => "Greek",
-        "en" => "English",
-        "es" => "Spanish",
-        "et" => "Estonian",
-        "fi" => "Finnish",
-        "fr" => "French",
-        "ga" => "Irish",
-        "hi" => "Hindi",
-        "hr" => "Croatian",
-        "hu" => "Hungarian",
-        "id" => "Indonesian",
-        "it" => "Italian",
-        "ja" => "Japanese",
-        "ko" => "Korean",
-        "lt" => "Lithuanian",
-        "lv" => "Latvian",
-        "mt" => "Maltese",
-        "nl" => "Dutch",
-        "pl" => "Polish",
-        "pt" => "Portuguese",
-        "ro" => "Romanian",
-        "ru" => "Russian",
-        "sk" => "Slovak",
-        "sl" => "Slovenian",
-        "sv" => "Swedish",
-        "tr" => "Turkish",
-        "uk" => "Ukrainian",
-        "vi" => "Vietnamese",
-        "zh" => "Chinese",
-        other => other,
-    }
-    .to_string()
-}
-
 /// "## Desktop" block describing the current workspace layout, so the model
 /// knows where each window lives and can reorganize without creating empty
 /// workspaces.
@@ -961,10 +918,10 @@ async fn prepare_agent(
          \n\
          ## Tools\n{skill}\n\n\
          ## Context\n{today_line}\n{focus_line}User name: {user_first}\n{location_line}\n{trip_line}\nDiary: {diary_line}{context_block}\n\
-         Mode: {mode} — answer fully and clearly.{history_block}{work_block}{plugin_windows_block}{craft_block}{focus_block}{plugin_catalog_block}{desktop_block}{family_block}",
+         Mode: {mode} — answer fully and clearly.{history_block}{work_block}{plugin_windows_block}{craft_block}{focus_block}{plugin_catalog_block}{desktop_block}{family_block}{language_rule}",
         ai_name = ai_name,
         persona = persona,
-        lang_name = language_name(&lang),
+        lang_name = crate::services::agent_steps::language_name(&lang),
         style_lead = style_lead,
         ai_lower = ai_name.to_lowercase(),
         user_first = user_first,
@@ -986,6 +943,7 @@ async fn prepare_agent(
         plugin_catalog_block = plugin_catalog_block,
         desktop_block = desktop_block,
         family_block = family_block,
+        language_rule = crate::services::agent_steps::language_rule(&lang),
     );
 
     Ok(PreparedAgent {

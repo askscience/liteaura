@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The assistant keeps answering in the user's language after English
+  search results or history: both prompts now close with the reply
+  language by name, where a short message like "Assurdo" used to get an
+  English answer.
+
 ### Added
 
 - Settings › Assistant keeps saved setups: the save icon stores the
