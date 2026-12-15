@@ -10,6 +10,17 @@
   month, up to six months, longer) and whether it is the live ISO: no
   identifier, no cookie, nothing about the hardware. It is how the project
   can learn how many people use it, for those who agree.
+- A LiteAura boot menu and boot splash. GRUB shows the brand on the left and
+  the entries on the right, each with an icon: LiteAura first, then the
+  other systems found on the EFI partitions (Windows, Ubuntu, Fedora and
+  other distributions, started through their own loaders), an advanced
+  submenu with every installed kernel, safe graphics and recovery, and the
+  firmware settings when the firmware offers them. With no other system the
+  menu stays hidden and Esc in the first second shows it. The live ISO's menu
+  has the same look. The splash draws the 9 by its stroke inside the aura,
+  then LITEAURA and a thin progress bar; a disk password is asked on the same
+  screen. Installed systems get both with this package update (one
+  initramfs rebuild, once).
 
 ### Fixed
 

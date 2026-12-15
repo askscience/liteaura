@@ -1,30 +1,43 @@
 #!/bin/bash
-# liteaura-update-boot: point /boot/grub/grub.cfg at the newest kernel
-# installed on a system set up by the LiteAura installer.
+# liteaura-update-boot: write /boot/grub/grub.cfg, the boot menu of a system
+# set up by the LiteAura installer.
 #
 # The installer's EFI loader holds only a stub that finds the root partition
 # and reads /boot/grub/grub.cfg, so this file is the boot menu. Kernel
 # packages call this script through /etc/kernel/postinst.d and postrm.d
 # (zz-liteaura-boot, after initramfs-tools has written the initrd): a kernel
 # update from apt (the T2 repository's linux-t2, or Debian's linux-image-amd64)
-# boots on the next start. One entry, no menu, no wait.
+# boots on the next start. The liteaura package runs it too, so a new theme
+# or menu reaches installed systems.
+#
+# The menu: LiteAura first and the default, then the other systems found on
+# the EFI system partitions (Windows, other Linux distributions), an advanced
+# submenu (every installed kernel, safe graphics, recovery) and the firmware
+# settings when the firmware offers them. With no other system the menu stays
+# hidden: Esc during the first second of the boot shows it.
 #
 # /etc/liteaura/boot.conf, written by the installer, says which kernels this
 # machine boots and how:
-#   ROOT_UUID=…        the root filesystem
-#   FLAVOR=t2|generic  T2 kernels (*-t2-*) or the others
-#   CMDLINE="…"        kernel arguments after root=
+#   ROOT_UUID=…              the root filesystem
+#   FLAVOR=t2|generic        T2 kernels (*-t2-*) or the others
+#   CMDLINE="…"              kernel arguments after root=
+#   MENU=auto|show|hide      optional: auto shows the menu only when another
+#                            system is installed
+#   OTHER_SYSTEMS=yes|no     optional: no leaves other systems out
 # Without that file (LiteAura installed as a package on another Debian) the
 # script does nothing: the bootloader is the system's own business.
 set -eu
 
-# LITEAURA_BOOT_ROOT points the script at another tree (tests only).
+# LITEAURA_BOOT_ROOT points the script at another tree, and
+# LITEAURA_BOOT_ESPS lists "UUID=directory" EFI partitions (tests only).
 R=${LITEAURA_BOOT_ROOT:-}
 CONF=$R/etc/liteaura/boot.conf
 [ -r "$CONF" ] || exit 0
 ROOT_UUID=
 FLAVOR=generic
 CMDLINE="rw quiet"
+MENU=auto
+OTHER_SYSTEMS=yes
 # shellcheck disable=SC1090
 . "$CONF"
 [ -n "$ROOT_UUID" ] || { echo "liteaura-update-boot: ROOT_UUID missing in $CONF" >&2; exit 1; }
@@ -42,24 +55,216 @@ for image in "$R"/boot/vmlinuz-*; do
 done
 [ "${#kernels[@]}" -gt 0 ] || { echo "liteaura-update-boot: no $FLAVOR kernel with an initrd in /boot" >&2; exit 1; }
 mapfile -t kernels < <(printf '%s\n' "${kernels[@]}" | sort -V -r)
-
 latest=${kernels[0]}
+
+# ── kernel arguments ────────────────────────────────────────────────────
+# The boot splash: with the LiteAura Plymouth theme installed, "splash"
+# joins the arguments (unless the configuration says nosplash), and the
+# screen becomes the last console, the one Plymouth draws on.
+has_arg() { case " $1 " in *" $2 "*) return 0 ;; esac; return 1; }
+args=$CMDLINE
+if [ -f "$R/usr/share/plymouth/themes/liteaura/liteaura.plymouth" ] && [ -x "$R/usr/sbin/plymouthd" ] \
+    && ! has_arg "$args" splash && ! has_arg "$args" nosplash; then
+    args="$args splash"
+fi
+if has_arg "$args" splash && has_arg "$args" console=tty0; then
+    rest=
+    for word in $args; do [ "$word" = console=tty0 ] || rest="$rest $word"; done
+    args="${rest# } console=tty0"
+fi
+plain=
+for word in $args; do
+    case "$word" in splash | quiet) ;; *) plain="$plain $word" ;; esac
+done
+plain=${plain# }
+
+# ── other systems ───────────────────────────────────────────────────────
+# Each EFI system partition is read for the loaders other systems put in
+# EFI/<vendor>/. GRUB chainloads them: Windows Boot Manager, or another
+# distribution's own shim or GRUB (which shows its own menu). macOS lives on
+# APFS, which GRUB cannot read: on a Mac it starts from the Option-key picker.
+others=()   # "class|name|fs uuid|/EFI/…/loader.efi"
+add_other() {
+    local item
+    for item in "${others[@]}"; do
+        [ "${item#*|*|}" = "${1#*|*|}" ] && return 0
+    done
+    others+=("$1")
+}
+scan_esp() {   # $1 fs uuid, $2 mounted directory
+    local uuid=$1 dir=$2 vendor key loader file name class
+    local efi
+    efi=$(find "$dir" -maxdepth 1 -iname efi -type d -print -quit 2>/dev/null)
+    [ -n "$efi" ] || return 0
+    for vendor in "$efi"/*/; do
+        [ -d "$vendor" ] || continue
+        vendor=${vendor%/}
+        key=$(basename "$vendor" | tr '[:upper:]' '[:lower:]')
+        loader=
+        case "$key" in
+            boot | apple | tools | liteaura) continue ;;
+            microsoft)
+                loader=$(find "$vendor" -maxdepth 2 -ipath '*/boot/bootmgfw.efi' -type f -print -quit 2>/dev/null)
+                ;;
+            *)
+                for file in shimx64.efi grubx64.efi systemd-bootx64.efi; do
+                    loader=$(find "$vendor" -maxdepth 1 -iname "$file" -type f -print -quit 2>/dev/null)
+                    [ -n "$loader" ] && break
+                done
+                ;;
+        esac
+        [ -n "$loader" ] || continue
+        case "$key" in
+            microsoft) class=windows name=Windows ;;
+            debian) class=debian name=Debian ;;
+            ubuntu) class=ubuntu name=Ubuntu ;;
+            fedora) class=fedora name=Fedora ;;
+            opensuse | opensuse-secureboot) class=opensuse name=openSUSE ;;
+            arch | archlinux) class=arch name="Arch Linux" ;;
+            manjaro) class=manjaro name=Manjaro ;;
+            pop | pop_os | pop-os) class=pop name="Pop!_OS" ;;
+            linuxmint | mint) class=mint name="Linux Mint" ;;
+            systemd | grub) class=linux name=Linux ;;
+            *) class=efi name=$(basename "$vendor") ;;
+        esac
+        add_other "$class|$name|$uuid|${loader#"$dir"}"
+    done
+}
+if [ "$OTHER_SYSTEMS" != no ]; then
+    if [ -n "${LITEAURA_BOOT_ESPS:-}" ]; then
+        for pair in $LITEAURA_BOOT_ESPS; do scan_esp "${pair%%=*}" "${pair#*=}"; done
+    elif [ -z "$R" ] && command -v lsblk >/dev/null 2>&1; then
+        # Raw columns: lsblk writes spaces and other odd bytes as \xNN.
+        while read -r dev parttype uuid mountpoint; do
+            [ "${parttype,,}" = c12a7328-f81f-11d2-ba4b-00a0c93ec93b ] || continue
+            [ -n "$uuid" ] || continue
+            if [ -n "$mountpoint" ]; then
+                scan_esp "$uuid" "$(printf '%b' "$mountpoint")"
+            elif [ "$(id -u)" = 0 ]; then
+                mnt=$(mktemp -d)
+                if mount -o ro,nosuid,nodev,noexec "$(printf '%b' "$dev")" "$mnt" 2>/dev/null; then
+                    scan_esp "$uuid" "$mnt"
+                    umount "$mnt" 2>/dev/null || umount -l "$mnt" 2>/dev/null || true
+                fi
+                rmdir "$mnt" 2>/dev/null || true
+            fi
+        done < <(lsblk -r -n -o PATH,PARTTYPE,UUID,MOUNTPOINT 2>/dev/null)
+    fi
+fi
+
+case "$MENU" in
+    show) shown=yes ;;
+    hide) shown=no ;;
+    *) if [ "${#others[@]}" -gt 0 ]; then shown=yes; else shown=no; fi ;;
+esac
+
+# ── theme ───────────────────────────────────────────────────────────────
+theme_src=$R/usr/share/liteaura/boot/grub-theme/liteaura
+theme_dir=$R/boot/grub/themes/liteaura
+themed=no
+if [ -f "$theme_src/theme.txt.in" ]; then
+    version=${LITEAURA_BOOT_VERSION:-}
+    if [ -z "$version" ] && [ -z "$R" ]; then
+        version=$(dpkg-query -W -f '${Version}' liteaura 2>/dev/null || true)
+    fi
+    label=
+    [ -n "$version" ] && label="VERSION ${version%%[-+~]*}"
+    mkdir -p "$theme_dir.new"
+    cp -r "$theme_src"/. "$theme_dir.new"/
+    rm -f "$theme_dir.new/theme.txt.in"
+    sed "s|@VERSION@|$label|" "$theme_src/theme.txt.in" > "$theme_dir.new/theme.txt"
+    rm -rf "$theme_dir.old"
+    [ -d "$theme_dir" ] && mv "$theme_dir" "$theme_dir.old"
+    mv "$theme_dir.new" "$theme_dir"
+    rm -rf "$theme_dir.old"
+    themed=yes
+fi
+
+# ── grub.cfg ────────────────────────────────────────────────────────────
+q() { printf '%s' "$1" | sed "s/'/'\\\\''/g"; }   # inside '…'
+entry() {   # title class kernel args
+    echo "    menuentry '$(q "$1")' --class $2 --class os {"
+    echo "        linux /boot/vmlinuz-$3 root=UUID=$ROOT_UUID $4"
+    echo "        initrd /boot/initrd.img-$3"
+    echo "    }"
+}
+
 out=$R/boot/grub/grub.cfg
 mkdir -p "$R/boot/grub"
 tmp=$(mktemp "$R/boot/grub/grub.cfg.XXXXXX")
 {
     echo "# Written by liteaura-update-boot from /etc/liteaura/boot.conf; do not edit."
-    echo "set timeout=0"
-    echo "set default=0"
     echo "insmod part_gpt"
     echo "insmod ext2"
     echo "insmod search_fs_uuid"
     echo "search --no-floppy --fs-uuid --set=root $ROOT_UUID"
-    echo "menuentry \"LiteAura\" {"
-    echo "    linux /boot/vmlinuz-$latest root=UUID=$ROOT_UUID $CMDLINE"
+    # The installer's loader points GRUB at /boot/grub on the disk for its
+    # modules, where there are none; its memory disk carries all of them.
+    echo "if insmod (memdisk)/boot/grub/x86_64-efi/test.mod; then"
+    echo "    set prefix=(memdisk)/boot/grub"
+    echo "fi"
+    echo "set default=0"
+    if [ "$shown" = yes ]; then
+        echo "set timeout_style=menu"
+        echo "set timeout=5"
+    else
+        echo "set timeout_style=hidden"
+        echo "set timeout=1"
+    fi
+    if [ "$themed" = yes ]; then
+        cat <<'EOF'
+set liteaura_theme=($root)/boot/grub/themes/liteaura
+insmod all_video
+insmod gfxmenu
+insmod png
+if insmod gfxterm; then
+    set gfxmode=1920x1080,1920x1200,1680x1050,1440x900,1280x800,auto
+    set gfxpayload=keep
+    loadfont $liteaura_theme/inter-regular-24.pf2
+    loadfont $liteaura_theme/mono-14.pf2
+    if terminal_output gfxterm; then
+        set theme=$liteaura_theme/theme.txt
+        export theme
+    fi
+fi
+EOF
+    fi
+    echo
+    echo "menuentry 'LiteAura' --class liteaura --class os --id liteaura {"
+    echo "    linux /boot/vmlinuz-$latest root=UUID=$ROOT_UUID $args"
     echo "    initrd /boot/initrd.img-$latest"
     echo "}"
+    for item in "${others[@]}"; do
+        IFS='|' read -r class name uuid loader <<< "$item"
+        echo "menuentry '$(q "$name")' --class $class --class os {"
+        echo "    insmod part_gpt"
+        echo "    insmod fat"
+        echo "    insmod chain"
+        echo "    search --no-floppy --fs-uuid --set=root $uuid"
+        echo "    chainloader '$(q "$loader")'"
+        echo "}"
+    done
+    echo "submenu 'Advanced options for LiteAura' --class advanced {"
+    for version in "${kernels[@]}"; do
+        entry "LiteAura · Linux $version" kernel "$version" "$args"
+    done
+    entry "LiteAura · safe graphics" safe "$latest" "$plain nomodeset"
+    entry "LiteAura · recovery" recovery "$latest" "$plain single"
+    if [ -f "$R/boot/memtest86+x64.efi" ]; then
+        echo "    menuentry 'Memory test' --class memtest {"
+        echo "        insmod chain"
+        echo "        chainloader /boot/memtest86+x64.efi"
+        echo "    }"
+    fi
+    echo "}"
+    echo "if [ \"\$grub_platform\" = efi ]; then"
+    echo "    if fwsetup --is-supported; then"
+    echo "        menuentry 'Firmware settings' --class firmware {"
+    echo "            fwsetup"
+    echo "        }"
+    echo "    fi"
+    echo "fi"
 } > "$tmp"
 chmod 0644 "$tmp"
 mv -f "$tmp" "$out"
-echo "liteaura-update-boot: booting $latest"
+echo "liteaura-update-boot: booting $latest${others[*]:+, ${#others[@]} other system(s) in the menu}"

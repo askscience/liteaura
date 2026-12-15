@@ -1,0 +1,97 @@
+# LiteAura boot menu: brand on the left, entries on the right.
+# liteaura-update-boot writes theme.txt from this file, with @VERSION@
+# replaced by the installed LiteAura version. Images: theme-src/render.mjs.
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#0b0a10"
+terminal-font: "Noto Sans Mono Regular 14"
+terminal-left: "8%"
+terminal-top: "10%"
+terminal-width: "84%"
+terminal-height: "80%"
+terminal-border: "0"
+
++ image {
+    left = 6%
+    top = 50%-210
+    width = 520
+    height = 330
+    file = "brand.png"
+}
+
++ label {
+    left = 6%+2
+    top = 50%+140
+    width = 520
+    height = 20
+    font = "Noto Sans Mono Regular 14"
+    color = "#8a8898"
+    text = "@VERSION@"
+}
+
++ label {
+    left = 46%+28
+    top = 50%-262
+    width = 600
+    height = 20
+    font = "Noto Sans Mono Regular 14"
+    color = "#6e6c7a"
+    text = "START"
+}
+
+# Every row has an empty box (item_*) as large as the selection box
+# (select_*), so the selected row does not move.
++ boot_menu {
+    left = 46%
+    top = 50%-226
+    width = 46%
+    height = 456
+    item_font = "Inter Regular 24"
+    selected_item_font = "Inter Regular 24"
+    item_color = "#a3a2ad"
+    selected_item_color = "#ffffff"
+    item_height = 56
+    item_padding = 0
+    item_spacing = 20
+    icon_width = 44
+    icon_height = 44
+    item_icon_space = 22
+    item_pixmap_style = "item_*.png"
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = true
+    scrollbar_width = 4
+    scrollbar_frame = "scroll_*.png"
+    scrollbar_thumb = "thumb_*.png"
+}
+
++ label {
+    id = "__timeout__"
+    left = 46%+28
+    top = 50%+262
+    width = 600
+    height = 20
+    font = "Noto Sans Mono Regular 14"
+    color = "#8a8898"
+    text = "ENTER TO START · %d S"
+}
+
++ progress_bar {
+    id = "__timeout__"
+    left = 46%+28
+    top = 50%+279
+    width = 222
+    height = 28
+    show_text = false
+    bar_style = "bar_*.png"
+    highlight_style = "barfill_*.png"
+}
+
++ label {
+    left = 46%+28
+    top = 100%-64
+    width = 46%
+    height = 20
+    font = "Noto Sans Mono Regular 14"
+    color = "#5c5a68"
+    text = "↑ ↓ CHOOSE · ENTER START · E EDIT · C CONSOLE"
+}

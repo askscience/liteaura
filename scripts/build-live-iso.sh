@@ -362,6 +362,19 @@ EOF
     fi
 }
 
+stage_boot_theme() {
+    # The LiteAura splash in the T2 live initrd and on every installed system
+    # (the installer's mkinitramfs reads this setting). The marker tells the
+    # package's postinst the choice is made.
+    if [ -f "$ROOTFS/usr/share/plymouth/themes/liteaura/liteaura.plymouth" ] \
+        && [ -x "$ROOTFS/usr/sbin/plymouth-set-default-theme" ]; then
+        in_root /usr/sbin/plymouth-set-default-theme liteaura || die "could not set the boot splash"
+        install -d "$ROOTFS/var/lib/liteaura"
+        : > "$ROOTFS/var/lib/liteaura/boot-splash"
+        log "boot splash: liteaura"
+    fi
+}
+
 verify_package() {
     local status
     status=$(in_root dpkg-query -W -f='${Status}' liteaura 2>/dev/null || true)
@@ -676,6 +689,12 @@ assemble_boot() {
     install -m 0644 "$BUILD/initrd-t2.img" "$ISO_STAGE/live/initrd-t2.img"
     install -m 0644 "$ROOTFS/boot/vmlinuz-$T2_KVER" "$ISO_STAGE/live/vmlinuz-t2"
     install -m 0644 "$REPO/scripts/live/grub.cfg" "$ISO_STAGE/boot/grub/grub.cfg"
+    # The boot menu's theme, as installed systems show it.
+    install -d "$ISO_STAGE/boot/grub/themes"
+    cp -r "$REPO/packaging/boot/grub-theme/liteaura" "$ISO_STAGE/boot/grub/themes/"
+    sed "s|@VERSION@|VERSION ${PKG_VERSION%%[-+~]*} · LIVE|" "$REPO/packaging/boot/grub-theme/liteaura/theme.txt.in" \
+        > "$ISO_STAGE/boot/grub/themes/liteaura/theme.txt"
+    rm -f "$ISO_STAGE/boot/grub/themes/liteaura/theme.txt.in"
     [ -f "$ISO_BASE/.disk/info" ] && install -m 0644 "$ISO_BASE/.disk/info" "$ISO_STAGE/.disk/info" || true
 
     log "building squashfs (root-owned entries)"
@@ -727,6 +746,7 @@ stage_overlay
 verify_audio_runtime
 remove_xfce
 verify_package
+stage_boot_theme
 build_t2_initrd
 assemble_boot
 build_iso

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=LiteAura
+Description=The 9 drawn by its stroke in the aura, LITEAURA and a progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/liteaura
+ScriptFile=/usr/share/plymouth/themes/liteaura/liteaura.script

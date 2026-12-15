@@ -102,6 +102,13 @@ install -m 0755 "$REPO/packaging/boot/liteaura-update-boot" "$PKG/usr/sbin/litea
 install -d "$PKG/etc/kernel/postinst.d" "$PKG/etc/kernel/postrm.d"
 install -m 0755 "$REPO/packaging/boot/zz-liteaura-boot" "$PKG/etc/kernel/postinst.d/zz-liteaura-boot"
 install -m 0755 "$REPO/packaging/boot/zz-liteaura-boot" "$PKG/etc/kernel/postrm.d/zz-liteaura-boot"
+# Boot themes (packaging/boot/theme-src renders them): the GRUB menu, which
+# liteaura-update-boot copies to /boot/grub/themes, and the Plymouth splash.
+install -d "$PKG/usr/share/liteaura/boot/grub-theme" "$PKG/usr/share/plymouth/themes"
+cp -r "$REPO/packaging/boot/grub-theme/liteaura" "$PKG/usr/share/liteaura/boot/grub-theme/"
+cp -r "$REPO/packaging/boot/plymouth/liteaura" "$PKG/usr/share/plymouth/themes/"
+find "$PKG/usr/share/liteaura/boot" "$PKG/usr/share/plymouth/themes/liteaura" -type d -exec chmod 0755 {} +
+find "$PKG/usr/share/liteaura/boot" "$PKG/usr/share/plymouth/themes/liteaura" -type f -exec chmod 0644 {} +
 printf '%s\n' /etc/pam.d/shiny /etc/geoclue/conf.d/50-liteaura.conf \
     /etc/kernel/postinst.d/zz-liteaura-boot /etc/kernel/postrm.d/zz-liteaura-boot > "$PKG/DEBIAN/conffiles"
 
@@ -216,7 +223,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: LiteAura <noreply@localhost>
 Depends: libc6, libgcc-s1, libstdc++6, libsqlite3-0, libbz2-1.0, libgtk-3-0t64, libqt6core6t64, libqt6gui6, libqt6widgets6, libqt6quick6, libqt6quickwidgets6, libqt6webenginecore6, libqt6webenginecore6-bin, libqt6webenginequick6, libqt6webengine6-data, libqt6webchannel6, libqt6webchannelquick6, libqt6network6, libqt6qml6, libqt6qmlmodels6, libqt6qmlworkerscript6, libqt6quickcontrols2-6, libqt6quicktemplates2-6, libqt6opengl6, libqt6positioning6, libqt6positioning6-plugins, libqt6svg6, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-effects, qml6-module-qtwebengine, qml6-module-qtwebchannel, libnss3, libnspr4, libasound2t64, libx11-6, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxrandr2, libxtst6, libdbus-1-3, libfontconfig1, libfreetype6, libexpat1, libpng16-16t64, libwebp7, libwebpdemux2, libharfbuzz0b, libdrm2, libxkbcommon0, x11-xkb-utils, x11-xserver-utils, libxcb1, libsnappy1v5, libminizip1t64, libgbm1, libevent-2.1-7t64, libopus0, libjpeg62-turbo, libzstd1, zlib1g, libpam0g, passwd, fonts-roboto-unhinted, ca-certificates, curl, gpgv, parted, e2fsprogs, dosfstools, python3-venv
-Recommends: xinit, xserver-xorg, matchbox-window-manager, x11-xserver-utils, udisks2, gcc, libc6-dev, cups, cups-client, cups-filters, ipp-usb, avahi-daemon, libnss-mdns, libsane1, sane-utils, sane-airscan
+Recommends: plymouth, xinit, xserver-xorg, matchbox-window-manager, x11-xserver-utils, udisks2, gcc, libc6-dev, cups, cups-client, cups-filters, ipp-usb, avahi-daemon, libnss-mdns, libsane1, sane-utils, sane-airscan
 Suggests: geoclue-2.0
 Description: LiteAura AI desktop shell and server
  The LiteAura kiosk shell, the Shiny local server, the baseline plugins and the
@@ -252,6 +259,20 @@ if [ "$1" = configure ]; then
             systemctl start shiny-users.socket >/dev/null 2>&1 || true
         fi
     fi
+fi
+# Boot look on a system set up by the LiteAura installer (boot.conf): the
+# splash becomes LiteAura's once (the marker keeps a later choice), and the
+# menu is written again so a new theme or version label reaches /boot.
+if [ "$1" = configure ] && [ -f /etc/liteaura/boot.conf ]; then
+    if [ ! -e /var/lib/liteaura/boot-splash ] && command -v plymouth-set-default-theme >/dev/null 2>&1 \
+        && [ -f /usr/share/plymouth/themes/liteaura/liteaura.plymouth ]; then
+        mkdir -p /var/lib/liteaura
+        if plymouth-set-default-theme liteaura >/dev/null 2>&1; then
+            touch /var/lib/liteaura/boot-splash
+            update-initramfs -u -k all >/dev/null 2>&1 || true
+        fi
+    fi
+    /usr/sbin/liteaura-update-boot >/dev/null 2>&1 || true
 fi
 # Family settings: the weekly refresh of the web category lists. It does
 # nothing until an account is a child.

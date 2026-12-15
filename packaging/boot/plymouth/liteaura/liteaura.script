@@ -1,0 +1,200 @@
+// LiteAura boot splash: two aura blobs drift and breathe, the 9 is drawn by
+// its stroke and fills in, LITEAURA settles its spacing, a thin bar follows
+// the boot. Images: packaging/boot/theme-src/render.mjs (sizes for a
+// 1080-line screen, scaled to this one).
+
+Window.SetBackgroundTopColor(0.027, 0.027, 0.043);
+Window.SetBackgroundBottomColor(0.027, 0.027, 0.043);
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+X0 = Window.GetX();
+Y0 = Window.GetY();
+s = Math.Clamp(H / 1080, 0.6, 1.6);
+cx = X0 + W / 2;
+cy = Y0 + H * 0.46;
+
+fun load(name) {
+    local.img = Image(name);
+    return local.img.Scale(Math.Int(local.img.GetWidth() * s), Math.Int(local.img.GetHeight() * s));
+}
+fun ease(t) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    local.u = 1 - t;
+    return 1 - local.u * local.u * local.u;
+}
+fun place(sprite, x, y) {   // centre the sprite's image on x, y
+    sprite.SetX(Math.Int(x - sprite.GetImage().GetWidth() / 2));
+    sprite.SetY(Math.Int(y - sprite.GetImage().GetHeight() / 2));
+}
+
+violet = Sprite(load("aura-violet.png"));
+violet.SetZ(1);
+violet.SetOpacity(0);
+blue = Sprite(load("aura-blue.png"));
+blue.SetZ(2);
+blue.SetOpacity(0);
+
+STROKES = 40;
+i = 0;
+while (i < STROKES) {
+    stroke_img[i] = load("stroke-" + i + ".png");
+    i = i + 1;
+}
+stroke = Sprite(stroke_img[0]);
+stroke.SetZ(11);
+stroke.SetOpacity(0);
+place(stroke, cx, cy);
+logo = Sprite(load("logo.png"));
+logo.SetZ(10);
+logo.SetOpacity(0);
+place(logo, cx, cy);
+
+WORDS = 12;
+i = 0;
+while (i < WORDS) {
+    word_img[i] = load("word-" + i + ".png");
+    i = i + 1;
+}
+word = Sprite(word_img[0]);
+word.SetZ(10);
+word.SetOpacity(0);
+word_y = Y0 + H / 2 + 122 * s;
+place(word, cx, word_y);
+
+bar_y = Y0 + H / 2 + 181 * s;
+track = Sprite(load("bar-track.png"));
+track.SetZ(10);
+track.SetOpacity(0);
+place(track, cx, bar_y);
+fill_src = Image("bar-fill.png");
+bar_w = Math.Int(220 * s);
+bar_h = Math.Max(1, Math.Int(2 * s));
+fill = Sprite();
+fill.SetZ(11);
+fill.SetX(Math.Int(cx - bar_w / 2));
+fill.SetY(track.GetY());
+progress_target = 0;
+progress_shown = 0;
+progress_px = -1;
+
+// Shutdown and reboot show the finished picture at once, without the bar.
+mode = Plymouth.GetMode();
+still = (mode == "shutdown" || mode == "reboot");
+frame = 0;
+if (still) frame = 200;
+asking = 0;
+
+fun refresh() {
+    global.frame = global.frame + 1;
+    local.t = global.frame / 50;
+
+    local.a = local.t * 0.9;
+    local.k = 0.6 + 0.4 * ease((local.t - 0.2) / 2.5);
+    local.br = 0.88 + 0.12 * Math.Sin(local.t * 1.6);
+    local.fade = ease(local.t / 0.8);
+    place(violet, cx + (-90 * local.k + 60 * Math.Cos(local.a)) * s, cy + (-40 * local.k + 50 * Math.Sin(local.a)) * s);
+    place(blue, cx + (90 * local.k + 60 * Math.Cos(local.a + 2.6)) * s, cy + (60 * local.k + 50 * Math.Sin(local.a + 2.6)) * s);
+    violet.SetOpacity(local.fade * local.br);
+    blue.SetOpacity(local.fade * (1.76 - local.br));
+
+    local.p = Math.Clamp((local.t - 0.25) / 1.7, 0, 1);
+    stroke.SetImage(stroke_img[Math.Int(local.p * (STROKES - 1))]);
+    stroke.SetOpacity((local.t > 0.25) * (1 - ease((local.t - 2.1) / 0.6)));
+    logo.SetOpacity(ease((local.t - 1.8) / 0.6));
+
+    if (!global.asking) {
+        local.w = Math.Clamp((local.t - 2.1) / 0.8, 0, 1);
+        word.SetImage(word_img[Math.Int(local.w * (WORDS - 1))]);
+        place(word, cx, word_y);
+        word.SetOpacity(ease(local.w));
+        if (!still) {
+            local.b = ease((local.t - 2.6) / 0.5);
+            track.SetOpacity(local.b);
+            fill.SetOpacity(local.b);
+        }
+    }
+
+    // The bar never runs back, and eases toward what systemd reports.
+    global.progress_shown = global.progress_shown + (global.progress_target - global.progress_shown) * 0.08;
+    local.px = Math.Int(bar_w * global.progress_shown);
+    if (local.px != global.progress_px && local.px > 0) {
+        global.progress_px = local.px;
+        fill.SetImage(fill_src.Scale(local.px, bar_h));
+    }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+fun progress(duration, value) {
+    if (value > global.progress_target) global.progress_target = value;
+}
+Plymouth.SetBootProgressFunction(progress);
+
+// ── disk password ───────────────────────────────────────────────────────
+field = Sprite(load("field.png"));
+field.SetZ(20);
+field.SetOpacity(0);
+place(field, cx, bar_y + 6 * s);
+lock = Sprite(load("lock.png"));
+lock.SetZ(21);
+lock.SetOpacity(0);
+place(lock, cx, word_y - 4 * s);
+bullet_img = load("bullet.png");
+prompt = Sprite();
+prompt.SetZ(21);
+
+fun show_password(text, count) {
+    global.asking = 1;
+    word.SetOpacity(0);
+    track.SetOpacity(0);
+    fill.SetOpacity(0);
+    field.SetOpacity(1);
+    lock.SetOpacity(1);
+    local.label = Image.Text(text, 0.93, 0.94, 0.96, 0.75);
+    if (local.label) {
+        prompt.SetImage(local.label);
+        place(prompt, cx, bar_y - 40 * s);
+        prompt.SetOpacity(1);
+        lock.SetOpacity(0);
+    }
+    local.gap = 16 * s;
+    local.shown = Math.Min(count, 16);
+    local.left = cx - (local.shown - 1) * local.gap / 2;
+    local.n = 0;
+    while (local.n < 16) {
+        if (!global.bullets[local.n]) {
+            global.bullets[local.n] = Sprite(bullet_img);
+            global.bullets[local.n].SetZ(22);
+        }
+        place(global.bullets[local.n], local.left + local.n * local.gap, field.GetY() + field.GetImage().GetHeight() / 2);
+        global.bullets[local.n].SetOpacity(local.n < local.shown);
+        local.n = local.n + 1;
+    }
+}
+Plymouth.SetDisplayPasswordFunction(show_password);
+
+fun show_normal() {
+    global.asking = 0;
+    field.SetOpacity(0);
+    lock.SetOpacity(0);
+    prompt.SetOpacity(0);
+    local.n = 0;
+    while (local.n < 16) {
+        if (global.bullets[local.n]) global.bullets[local.n].SetOpacity(0);
+        local.n = local.n + 1;
+    }
+}
+Plymouth.SetDisplayNormalFunction(show_normal);
+
+// ── messages (fsck and the like), when a text renderer is installed ────
+message = Sprite();
+message.SetZ(30);
+fun show_message(text) {
+    local.img = Image.Text(text, 0.93, 0.94, 0.96, 0.6);
+    if (local.img) {
+        message.SetImage(local.img);
+        place(message, cx, Y0 + H - 60 * s);
+    }
+}
+Plymouth.SetMessageFunction(show_message);

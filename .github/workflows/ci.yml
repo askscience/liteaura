@@ -52,6 +52,8 @@ jobs:
         run: scripts/test-web.sh
       - name: Plugin catalogue script tests
         run: python3 scripts/test-plugin-catalog.py
+      - name: Boot menu script tests
+        run: packaging/boot/tests/test-update-boot.sh
 
   kiosk:
     runs-on: ubuntu-latest
