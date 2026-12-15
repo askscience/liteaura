@@ -1,83 +1,83 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "changes": {
     "bg": [
-      "В детски акаунт разчистването на файлове носи трофей"
+      "Търсенето стига по-бързо до вашите папки и пропуска скритите папки и папките за компилация"
     ],
     "cs": [
-      "Na dětském účtu se za úklid souborů získává trofej"
+      "Hledání se dříve dostane k vašim složkám a přeskočí skryté složky a složky sestavení"
     ],
     "da": [
-      "På en børnekonto giver oprydning i filer et trofæ"
+      "Søgning når hurtigere dine mapper og springer skjulte mapper og build-mapper over"
     ],
     "de": [
-      "Auf einem Kinderkonto zählt das Aufräumen von Dateien für eine Trophäe"
+      "Die Suche erreicht Ihre Ordner schneller und überspringt versteckte und Build-Ordner"
     ],
     "el": [
-      "Σε παιδικό λογαριασμό, το καθάρισμα αρχείων μετράει για τρόπαιο"
+      "Η αναζήτηση φτάνει νωρίτερα στους φακέλους σας και παραλείπει κρυφούς φακέλους και φακέλους μεταγλώττισης"
     ],
     "en": [
-      "On a child's account, clearing out files counts for a trophy"
+      "Search reaches your folders sooner and skips hidden and build folders"
     ],
     "es": [
-      "En una cuenta infantil, hacer limpieza de archivos cuenta para un trofeo"
+      "La búsqueda llega antes a tus carpetas y omite las ocultas y las de compilación"
     ],
     "et": [
-      "Lapse kontol annab failide koristamine auhinna"
+      "Otsing jõuab su kaustadeni varem ja jätab peidetud ning ehituskaustad vahele"
     ],
     "fi": [
-      "Lapsen tilillä tiedostojen siivoaminen tuo palkinnon"
+      "Haku ehtii kansioihisi nopeammin ja ohittaa piilotetut ja käännöskansiot"
     ],
     "fr": [
-      "Sur un compte enfant, faire le tri dans ses fichiers compte pour un trophée"
+      "La recherche atteint vos dossiers plus tôt et ignore les dossiers cachés et de compilation"
     ],
     "ga": [
-      "Ar chuntas linbh, tuilleann comhaid a ghlanadh amach trófaí"
+      "Sroicheann an cuardach d'fhillteáin níos luaithe agus scipeálann sé fillteáin fholaithe agus tógála"
     ],
     "hr": [
-      "Na dječjem računu čišćenje datoteka donosi trofej"
+      "Pretraga ranije stiže do vaših mapa i preskače skrivene mape i mape izgradnje"
     ],
     "hu": [
-      "Gyerekfiókban a fájlok kiselejtezése trófeát ér"
+      "A keresés hamarabb eléri a mappáidat, és kihagyja a rejtett és a fordítási mappákat"
     ],
     "it": [
-      "Su un account per bambini, fare pulizia tra i file vale un trofeo"
+      "La ricerca arriva prima alle tue cartelle e salta quelle nascoste e di compilazione"
     ],
     "lt": [
-      "Vaiko paskyroje už failų tvarkymą gaunamas trofėjus"
+      "Paieška greičiau pasiekia jūsų aplankus ir praleidžia paslėptus bei kompiliavimo aplankus"
     ],
     "lv": [
-      "Bērna kontā par failu sakopšanu var nopelnīt trofeju"
+      "Meklēšana ātrāk sasniedz tavas mapes un izlaiž slēptās un būvēšanas mapes"
     ],
     "mt": [
-      "Fuq kont ta' tifel jew tifla, it-tindif tal-fajls jgħodd għal trofew"
+      "Il-tfittxija tasal qabel fil-folders tiegħek u taqbeż il-folders moħbija u tal-bini"
     ],
     "nl": [
-      "Op een kinderaccount telt bestanden opruimen mee voor een trofee"
+      "Zoeken bereikt je mappen eerder en slaat verborgen en build-mappen over"
     ],
     "pl": [
-      "Na koncie dziecka porządki w plikach liczą się do trofeum"
+      "Wyszukiwanie szybciej dociera do Twoich folderów i pomija foldery ukryte oraz kompilacji"
     ],
     "pt": [
-      "Numa conta de criança, arrumar ficheiros conta para um troféu"
+      "A pesquisa chega mais cedo às suas pastas e ignora as ocultas e as de compilação"
     ],
     "ro": [
-      "Pe un cont de copil, curățenia printre fișiere contează pentru un trofeu"
+      "Căutarea ajunge mai repede la folderele tale și sare peste cele ascunse și de compilare"
     ],
     "ru": [
-      "В детском аккаунте за уборку в файлах можно получить награду"
+      "Поиск быстрее добирается до ваших папок и пропускает скрытые папки и папки сборки"
     ],
     "sk": [
-      "Na detskom účte sa za upratanie súborov získava trofej"
+      "Vyhľadávanie sa skôr dostane k vašim priečinkom a preskočí skryté priečinky a priečinky zostavenia"
     ],
     "sl": [
-      "Na otroškem računu pospravljanje datotek prinese trofejo"
+      "Iskanje prej doseže vaše mape in preskoči skrite mape ter mape gradnje"
     ],
     "sv": [
-      "På ett barnkonto ger rensning bland filer en trofé"
+      "Sökningen når dina mappar tidigare och hoppar över dolda mappar och byggmappar"
     ],
     "uk": [
-      "У дитячому обліковому записі за прибирання у файлах можна отримати нагороду"
+      "Пошук швидше дістається ваших тек і пропускає приховані теки та теки збирання"
     ]
   }
 }

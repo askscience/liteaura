@@ -1,5 +1,5 @@
 name = "installer"
-version = "0.1.4"
+version = "0.1.5"
 api_level = 1
 entry_symbol = "shiny_plugin_entry"
 description = "Install LiteAura to a disk from the live session"

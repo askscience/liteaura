@@ -92,4 +92,10 @@ await page.waitForTimeout(2500);
 await page.mouse.move(1430, 890);
 await page.screenshot({ path: OUT + '1-editor.jpg', type: 'jpeg', quality: 82 });
 log('saved', OUT + '1-editor.jpg');
+// The Media panel: what the project holds, ready to drag onto a track.
+await page.click('.capture-ed-tabs button:has-text("Media")');
+await page.waitForTimeout(1500);
+await page.mouse.move(1430, 890);
+await page.screenshot({ path: OUT + '3-media.jpg', type: 'jpeg', quality: 82 });
+log('saved', OUT + '3-media.jpg');
 await browser.close();

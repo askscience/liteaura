@@ -86,8 +86,56 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The local assistant engine (Strata for RDNA1 Radeons, docs/core/local-ai.md)
+  # ships as its own package in the same APT repository. Its build takes long
+  # and only changes with packaging/strata or the script, so the finished
+  # .deb is cached on their hash.
+  build-strata:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - name: Install checkout prerequisites
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git zstd
+
+      - uses: actions/checkout@v4
+
+      - name: Restore the Strata package
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: strata-out
+          key: strata-rdna1-${{ hashFiles('packaging/strata/**', 'scripts/build-strata-deb.sh') }}
+
+      - name: Install HIP build dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build rsync python3 patch binutils dpkg-dev \
+            clang-17 lld-17 llvm-17 hipcc rocm-device-libs-17 \
+            libamdhip64-dev libamd-comgr-dev libhsa-runtime-dev \
+            libhipblas-dev librocblas-dev libzstd-dev zlib1g-dev
+
+      - name: Build the Strata package
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          LITEAURA_DEB_OUT: ${{ github.workspace }}/strata-out
+          LITEAURA_STRATA_BUILD: ${{ runner.temp }}/strata
+        run: ./scripts/build-strata-deb.sh
+
+      - name: Upload the Strata package
+        uses: actions/upload-artifact@v4
+        with:
+          name: liteaura-strata-deb
+          path: strata-out/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
-    needs: build
+    needs: [build, build-strata]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -103,6 +151,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: liteaura-deb
+          path: deb-out/out
+
+      # build-apt-repo.sh picks the newest liteaura-strata-rdna1 .deb from
+      # the same directory.
+      - uses: actions/download-artifact@v4
+        with:
+          name: liteaura-strata-deb
           path: deb-out/out
 
       - name: Import signing key
@@ -145,6 +200,8 @@ jobs:
           version="${{ needs.build.outputs.version }}"
           tag="${GITHUB_REF_NAME}"
           shopt -s nullglob
+          # SHA256SUMS from build-deb.sh predates the Strata package.
+          ( cd deb-out/out && sha256sum *.deb gokapi-*-source.tar.gz > SHA256SUMS )
           # Gokapi's Corresponding Source rides on the same Release as the
           # .deb that bundles its binaries (AGPL-3.0 §6(d)).
           files=(deb-out/out/*.deb deb-out/out/gokapi-*-source.tar.gz deb-out/out/SHA256SUMS)

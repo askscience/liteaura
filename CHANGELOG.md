@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-15
+
+### Published plugins
+
+Capture 0.2.5 (needs server 0.5.4) is a video editor: ripple, roll, slip
+and slide edits, several video and audio tracks, transitions, effects
+with keyframes, a Media panel and a preview rendered by the export
+engine. Files 0.2.2 finds documents in a real home folder.
+
 ### Fixed
 
 - The lock screen takes the password again after a lock over a Browser
@@ -37,6 +46,10 @@
   resumable; files already on disk are reused) and converts it. The engine
   starts when the assistant first needs it and frees RAM and VRAM after an
   idle time the user picks. The installer offers it on such machines.
+- The Strata engine package is built by GitHub Actions on a release tag,
+  next to the LiteAura one (Debian 13, its ROCm packages, cached on
+  `packaging/strata` and the build script), and published in the same apt
+  repository and on the GitHub Release.
 - Capture's editor has a Media panel: imported files wait there with a
   thumbnail, length and use count, and drag onto any video or audio track
   (overwrite, Ctrl to insert) or below the last track for new ones. Files

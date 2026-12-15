@@ -16,7 +16,8 @@ engine package).
 ## Pieces
 
 - **The engine package** `liteaura-strata-rdna1`, in LiteAura's apt
-  repository (`build-apt-repo.sh` publishes the newest one it finds). Built
+  repository (`build-apt-repo.sh` publishes the newest one it finds; a
+  release tag builds it in GitHub Actions next to the LiteAura package). Built
   from a pinned Strata commit (`packaging/strata/STRATA_COMMIT`) with the
   patches HIP 5.7 and RDNA1 need (`packaging/strata/patches/`), against
   Debian's ROCm packages, for gfx1010 with an AVX2 baseline. It installs

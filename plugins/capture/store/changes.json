@@ -1,83 +1,187 @@
 {
-  "version": "0.2.4",
+  "version": "0.2.5",
   "changes": {
     "bg": [
-      "Известието „Видеото е експортирано“ показва файла във Files"
+      "Пълноценен видеоредактор: ripple, roll, slip и slide монтаж, няколко видео и аудио писти, 19 прехода",
+      "Прегледът се рендерира от същия двигател като експорта, така че виждате крайното видео",
+      "Ефекти с ключови кадри: движение, изрязване, цвят и LUT, размазване, зелен екран, стабилизиране",
+      "Панел Медия: плъзнете клипове на всяка писта или под последната, за да добавите писти",
+      "Звук: нормализиране на силата, намаляване на шума и автоматично заглушаване под гласа"
     ],
     "cs": [
-      "Oznámení „Video exportováno“ ukáže soubor ve Files"
+      "Plnohodnotný videoeditor: střihy ripple, roll, slip a slide, více video a zvukových stop, 19 přechodů",
+      "Náhled vykresluje stejný engine jako export, takže vidíte výsledné video",
+      "Efekty s klíčovými snímky: pohyb, oříznutí, barvy a LUT, rozmazání, zelené plátno, stabilizace",
+      "Panel Média: přetáhněte klipy na libovolnou stopu, nebo pod poslední pro přidání stop",
+      "Zvuk: normalizace hlasitosti, potlačení šumu a automatické ztlumení pod hlasem"
     ],
     "da": [
-      "Notifikationen “Video eksporteret” viser filen i Files"
+      "En komplet videoeditor: ripple-, roll-, slip- og slide-redigering, flere video- og lydspor, 19 overgange",
+      "Forhåndsvisningen laves af samme motor som eksporten, så du ser den færdige video",
+      "Effekter med keyframes: bevægelse, beskæring, farve og LUT, sløring, green screen, stabilisering",
+      "Et Medier-panel: træk klip til ethvert spor, eller under det sidste for at tilføje spor",
+      "Lyd: lydstyrkenormalisering, støjreduktion og automatisk ducking under stemmen"
     ],
     "de": [
-      "Die Benachrichtigung „Video exportiert“ zeigt die Datei in Files"
+      "Ein vollständiger Videoeditor: Ripple-, Roll-, Slip- und Slide-Schnitte, mehrere Video- und Audiospuren, 19 Übergänge",
+      "Die Vorschau rendert dieselbe Engine wie der Export: Sie sehen das fertige Video",
+      "Effekte mit Keyframes: Bewegung, Zuschnitt, Farbe und LUTs, Weichzeichner, Greenscreen, Stabilisierung",
+      "Ein Medienbereich: Clips auf jede Spur ziehen oder unter die letzte, um Spuren hinzuzufügen",
+      "Audio: Lautheitsnormalisierung, Rauschunterdrückung und automatisches Ducking unter der Stimme"
     ],
     "el": [
-      "Η ειδοποίηση «Το βίντεο εξήχθη» δείχνει το αρχείο στο Files"
+      "Πλήρης επεξεργαστής βίντεο: μοντάζ ripple, roll, slip και slide, πολλά κανάλια βίντεο και ήχου, 19 μεταβάσεις",
+      "Η προεπισκόπηση αποδίδεται από την ίδια μηχανή με την εξαγωγή, οπότε βλέπετε το τελικό βίντεο",
+      "Εφέ με καρέ-κλειδιά: κίνηση, περικοπή, χρώμα και LUT, θόλωση, πράσινη οθόνη, σταθεροποίηση",
+      "Πίνακας Πολυμέσα: σύρετε κλιπ σε οποιοδήποτε κανάλι ή κάτω από το τελευταίο για νέα κανάλια",
+      "Ήχος: κανονικοποίηση έντασης, μείωση θορύβου και αυτόματη χαμήλωση κάτω από τη φωνή"
     ],
     "en": [
-      "The “Video exported” notification shows the file in Files"
+      "A full video editor: ripple, roll, slip and slide edits, multiple video and audio tracks, 19 transitions",
+      "The preview is rendered by the same engine as the export, so you see the final video",
+      "Effects with keyframes: motion, crop, colour and LUTs, blur, green screen, stabilisation",
+      "A Media panel: drag clips onto any track, or below the last one to add tracks",
+      "Audio: loudness normalisation, noise reduction and automatic ducking under the voice"
     ],
     "es": [
-      "La notificación «Vídeo exportado» muestra el archivo en Files"
+      "Un editor de vídeo completo: ediciones ripple, roll, slip y slide, varias pistas de vídeo y audio, 19 transiciones",
+      "La vista previa la genera el mismo motor que la exportación: ves el vídeo final",
+      "Efectos con fotogramas clave: movimiento, recorte, color y LUT, desenfoque, pantalla verde, estabilización",
+      "Un panel Medios: arrastra clips a cualquier pista, o debajo de la última para añadir pistas",
+      "Audio: normalización de volumen, reducción de ruido y ducking automático bajo la voz"
     ],
     "et": [
-      "Teavitus „Video eksporditud“ näitab faili Filesis"
+      "Täielik videoredaktor: ripple-, roll-, slip- ja slide-montaaž, mitu video- ja helirada, 19 üleminekut",
+      "Eelvaadet renderdab sama mootor mis eksporti, nii et näed lõplikku videot",
+      "Efektid võtmekaadritega: liikumine, kärpimine, värv ja LUT-id, hägu, roheline ekraan, stabiliseerimine",
+      "Meedia paneel: lohista klipid mis tahes rajale või viimase alla, et radu lisada",
+      "Heli: valjuse normaliseerimine, müra vähendamine ja automaatne ducking hääle all"
     ],
     "fi": [
-      "Ilmoitus ”Video viety” näyttää tiedoston Filesissa"
+      "Täysi videoeditori: ripple-, roll-, slip- ja slide-muokkaus, useita video- ja ääniraitoja, 19 siirtymää",
+      "Esikatselu tehdään samalla moottorilla kuin vienti, joten näet lopullisen videon",
+      "Efektit avainkuvilla: liike, rajaus, väri ja LUT:t, sumennus, vihreä tausta, vakautus",
+      "Media-paneeli: vedä leikkeitä mille tahansa raidalle tai viimeisen alle uusia raitoja varten",
+      "Ääni: äänenvoimakkuuden normalisointi, kohinanvaimennus ja automaattinen duckaus puheen alla"
     ],
     "fr": [
-      "La notification « Vidéo exportée » montre le fichier dans Files"
+      "Un vrai éditeur vidéo : montages ripple, roll, slip et slide, plusieurs pistes vidéo et audio, 19 transitions",
+      "L'aperçu est rendu par le même moteur que l'export : vous voyez la vidéo finale",
+      "Effets avec images clés : mouvement, recadrage, couleur et LUT, flou, fond vert, stabilisation",
+      "Un panneau Médias : glissez les clips sur n'importe quelle piste, ou sous la dernière pour en ajouter",
+      "Audio : normalisation du volume, réduction du bruit et ducking automatique sous la voix"
     ],
     "ga": [
-      "Taispeánann an fógra “Físeán easpórtáilte” an comhad in Files"
+      "Eagarthóir físe iomlán: eagarthóireacht ripple, roll, slip agus slide, roinnt rianta físe agus fuaime, 19 trasdul",
+      "Déanann an t-inneall céanna leis an easpórtáil an réamhamharc, mar sin feiceann tú an físeán deiridh",
+      "Maisíochtaí le príomhfhrámaí: gluaiseacht, bearradh, dath agus LUTanna, doiléiriú, scáileán glas, cobhsú",
+      "Painéal Meán: tarraing gearrthóga chuig aon rian, nó faoin gceann deireanach chun rianta a chur leis",
+      "Fuaim: normalú airde, laghdú torainn agus ísliú uathoibríoch faoin nguth"
     ],
     "hr": [
-      "Obavijest „Video izvezen” prikazuje datoteku u Filesu"
+      "Potpuni uređivač videa: ripple, roll, slip i slide montaža, više video i audio traka, 19 prijelaza",
+      "Pregled iscrtava isti mehanizam kao izvoz, pa vidite konačni video",
+      "Efekti s ključnim sličicama: pokret, obrezivanje, boja i LUT, zamućenje, zeleni zaslon, stabilizacija",
+      "Ploča Mediji: povucite isječke na bilo koju traku ili ispod zadnje za nove trake",
+      "Zvuk: normalizacija glasnoće, smanjenje šuma i automatsko utišavanje ispod glasa"
     ],
     "hu": [
-      "A „Videó exportálva” értesítés megmutatja a fájlt a Filesban"
+      "Teljes videószerkesztő: ripple, roll, slip és slide vágás, több videó- és hangsáv, 19 áttűnés",
+      "Az előnézetet ugyanaz a motor készíti, mint az exportot, így a végleges videót látod",
+      "Effektek kulcskockákkal: mozgás, vágás, szín és LUT, elmosás, zöld háttér, stabilizálás",
+      "Média panel: húzd a klipeket bármelyik sávra, vagy az utolsó alá új sávokhoz",
+      "Hang: hangerő-normalizálás, zajcsökkentés és automatikus halkítás a beszéd alatt"
     ],
     "it": [
-      "La notifica “Video esportato” mostra il file in Files"
+      "Un vero editor video: ripple, roll, slip e slide, più tracce video e audio, 19 transizioni",
+      "L'anteprima è generata dallo stesso motore dell'esportazione: vedi il video finale",
+      "Effetti con keyframe: movimento, ritaglio, colore e LUT, sfocatura, green screen, stabilizzazione",
+      "Un pannello Media: trascina le clip su qualsiasi traccia, o sotto l'ultima per aggiungerne",
+      "Audio: normalizzazione del volume, riduzione del rumore e ducking automatico sotto la voce"
     ],
     "lt": [
-      "Pranešimas „Vaizdo įrašas eksportuotas“ parodo failą Files"
+      "Pilnas vaizdo redaktorius: ripple, roll, slip ir slide redagavimas, keli vaizdo ir garso takeliai, 19 perėjimų",
+      "Peržiūrą sukuria tas pats variklis kaip ir eksportą, todėl matote galutinį vaizdo įrašą",
+      "Efektai su raktiniais kadrais: judesys, apkarpymas, spalva ir LUT, suliejimas, žalias ekranas, stabilizavimas",
+      "Medijos skydelis: tempkite klipus į bet kurį takelį arba po paskutiniu, kad pridėtumėte takelių",
+      "Garsas: garsumo normalizavimas, triukšmo mažinimas ir automatinis prislopinimas po balsu"
     ],
     "lv": [
-      "Paziņojums “Video eksportēts” parāda failu Files"
+      "Pilnvērtīgs video redaktors: ripple, roll, slip un slide rediģēšana, vairāki video un audio celiņi, 19 pārejas",
+      "Priekšskatījumu renderē tas pats dzinējs, kas eksportu, tāpēc redzi gala video",
+      "Efekti ar atslēgkadriem: kustība, apgriešana, krāsa un LUT, aizmiglošana, zaļais ekrāns, stabilizācija",
+      "Mediju panelis: velc klipus uz jebkuru celiņu vai zem pēdējā, lai pievienotu celiņus",
+      "Audio: skaļuma normalizācija, trokšņu samazināšana un automātiska klusināšana zem balss"
     ],
     "mt": [
-      "In-notifika “Vidjo esportat” turi l-fajl f’Files"
+      "Editur tal-vidjo sħiħ: editjar ripple, roll, slip u slide, diversi binarji tal-vidjo u tal-awdjo, 19-il tranżizzjoni",
+      "Il-preview issir mill-istess magna tal-esportazzjoni, allura tara l-vidjo finali",
+      "Effetti b'keyframes: moviment, qtugħ, kulur u LUTs, ċpar, green screen, stabilizzazzjoni",
+      "Pannell tal-Midja: kaxkar il-clips fuq kwalunkwe binarju, jew taħt l-aħħar wieħed biex iżżid binarji",
+      "Awdjo: normalizzazzjoni tal-volum, tnaqqis tal-istorbju u tbaxxija awtomatika taħt il-vuċi"
     ],
     "nl": [
-      "De melding ‘Video geëxporteerd’ toont het bestand in Files"
+      "Een volledige video-editor: ripple-, roll-, slip- en slide-bewerkingen, meerdere video- en audiosporen, 19 overgangen",
+      "De voorvertoning komt uit dezelfde engine als de export: je ziet de uiteindelijke video",
+      "Effecten met keyframes: beweging, bijsnijden, kleur en LUT's, vervaging, green screen, stabilisatie",
+      "Een Media-paneel: sleep clips naar elk spoor, of onder het laatste om sporen toe te voegen",
+      "Audio: luidheidsnormalisatie, ruisonderdrukking en automatische ducking onder de stem"
     ],
     "pl": [
-      "Powiadomienie „Wideo wyeksportowane” pokazuje plik w Files"
+      "Pełny edytor wideo: edycja ripple, roll, slip i slide, wiele ścieżek wideo i audio, 19 przejść",
+      "Podgląd renderuje ten sam silnik co eksport, więc widzisz końcowe wideo",
+      "Efekty z klatkami kluczowymi: ruch, kadrowanie, kolor i LUT, rozmycie, green screen, stabilizacja",
+      "Panel Multimedia: przeciągaj klipy na dowolną ścieżkę lub pod ostatnią, aby dodać ścieżki",
+      "Dźwięk: normalizacja głośności, redukcja szumów i automatyczne wyciszanie pod głosem"
     ],
     "pt": [
-      "A notificação “Vídeo exportado” mostra o ficheiro no Files"
+      "Um editor de vídeo completo: edições ripple, roll, slip e slide, várias faixas de vídeo e áudio, 19 transições",
+      "A pré-visualização é gerada pelo mesmo motor da exportação: vê o vídeo final",
+      "Efeitos com keyframes: movimento, recorte, cor e LUT, desfoque, ecrã verde, estabilização",
+      "Um painel Multimédia: arraste clipes para qualquer faixa, ou abaixo da última para adicionar faixas",
+      "Áudio: normalização de volume, redução de ruído e ducking automático sob a voz"
     ],
     "ro": [
-      "Notificarea „Video exportat” arată fișierul în Files"
+      "Un editor video complet: editări ripple, roll, slip și slide, mai multe piste video și audio, 19 tranziții",
+      "Previzualizarea este redată de același motor ca exportul, deci vezi videoclipul final",
+      "Efecte cu cadre cheie: mișcare, decupare, culoare și LUT, estompare, ecran verde, stabilizare",
+      "Un panou Media: trage clipuri pe orice pistă sau sub ultima pentru a adăuga piste",
+      "Audio: normalizarea volumului, reducerea zgomotului și atenuare automată sub voce"
     ],
     "ru": [
-      "Уведомление «Видео экспортировано» показывает файл в Files"
+      "Полноценный видеоредактор: монтаж ripple, roll, slip и slide, несколько видео- и аудиодорожек, 19 переходов",
+      "Предпросмотр рендерит тот же движок, что и экспорт, поэтому вы видите итоговое видео",
+      "Эффекты с ключевыми кадрами: движение, обрезка, цвет и LUT, размытие, хромакей, стабилизация",
+      "Панель «Медиа»: перетаскивайте клипы на любую дорожку или под последнюю, чтобы добавить дорожки",
+      "Звук: нормализация громкости, шумоподавление и автоматическое приглушение под голосом"
     ],
     "sk": [
-      "Upozornenie „Video exportované“ ukáže súbor vo Files"
+      "Plnohodnotný videoeditor: strihy ripple, roll, slip a slide, viac video a zvukových stôp, 19 prechodov",
+      "Náhľad vykresľuje rovnaký engine ako export, takže vidíte výsledné video",
+      "Efekty s kľúčovými snímkami: pohyb, orezanie, farby a LUT, rozmazanie, zelené plátno, stabilizácia",
+      "Panel Médiá: presuňte klipy na ľubovoľnú stopu alebo pod poslednú na pridanie stôp",
+      "Zvuk: normalizácia hlasitosti, potlačenie šumu a automatické stlmenie pod hlasom"
     ],
     "sl": [
-      "Obvestilo »Video izvožen« pokaže datoteko v Files"
+      "Polnovreden urejevalnik videa: urejanje ripple, roll, slip in slide, več video in zvočnih sledi, 19 prehodov",
+      "Predogled izriše isti pogon kot izvoz, zato vidite končni video",
+      "Učinki s ključnimi sličicami: gibanje, obrezovanje, barve in LUT, zameglitev, zeleno platno, stabilizacija",
+      "Plošča Mediji: povlecite posnetke na katero koli sled ali pod zadnjo za nove sledi",
+      "Zvok: normalizacija glasnosti, odstranjevanje šuma in samodejno utišanje pod glasom"
     ],
     "sv": [
-      "Aviseringen ”Video exporterad” visar filen i Files"
+      "En komplett videoredigerare: ripple-, roll-, slip- och slide-redigering, flera video- och ljudspår, 19 övergångar",
+      "Förhandsvisningen renderas av samma motor som exporten, så du ser den färdiga videon",
+      "Effekter med nyckelrutor: rörelse, beskärning, färg och LUT, oskärpa, green screen, stabilisering",
+      "En Media-panel: dra klipp till valfritt spår, eller under det sista för att lägga till spår",
+      "Ljud: ljudnivånormalisering, brusreducering och automatisk ducking under rösten"
     ],
     "uk": [
-      "Сповіщення «Відео експортовано» показує файл у Files"
+      "Повноцінний відеоредактор: монтаж ripple, roll, slip і slide, кілька відео- та аудіодоріжок, 19 переходів",
+      "Попередній перегляд рендерить той самий рушій, що й експорт, тож ви бачите кінцеве відео",
+      "Ефекти з ключовими кадрами: рух, обрізання, колір і LUT, розмиття, хромакей, стабілізація",
+      "Панель «Медіа»: перетягуйте кліпи на будь-яку доріжку або під останню, щоб додати доріжки",
+      "Звук: нормалізація гучності, шумозаглушення та автоматичне приглушення під голосом"
     ]
   }
 }

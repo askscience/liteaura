@@ -15,6 +15,11 @@ from Hugging Face, converts it and starts the engine on demand.
   SDWA dp4a body in `hip_compat/dp4a_rdna1.hpp` that makes prompt reading
   about six times faster).
 - Build: `scripts/build-strata-deb.sh` (clone, patch, build, package).
+  A release tag builds it in GitHub Actions too (`build-strata` in
+  `.github/workflows/publish.yml`, Debian 13 with its ROCm packages), next
+  to the LiteAura package; the .deb is cached on the hash of this folder
+  and the script, so it is rebuilt only when one of them changes. It lands
+  in the same apt repository and on the GitHub Release.
 
 Settings that matter on this hardware and that LiteAura writes into the
 engine config: `--prefill 512` (auto picks 1536, 2.4x slower on gfx1012;
