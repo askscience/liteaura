@@ -67,9 +67,11 @@ The live ISO's menu (`scripts/live/grub.cfg`) uses the same theme, copied by
 ## The splash
 
 [`packaging/boot/plymouth/liteaura`](../../packaging/boot/plymouth/liteaura)
-is a Plymouth script theme: two aura blobs drift and breathe, the 9 is drawn
-by its stroke and fills in, LITEAURA settles its letter spacing and a thin bar
-follows the boot progress. A disk password is asked on the same screen (lock,
+is a Plymouth script theme: on a still aura the 9 is drawn by its stroke and
+fills in, LITEAURA settles its letter spacing and a thin bar follows the boot
+progress, all in about 1.3 s (the login screen often takes over soon after).
+Plymouth draws in software, so only small sprites change: a moving,
+screen-sized aura stuttered on a 3072×1920 panel. A disk password is asked on the same screen (lock,
 field, dots). Shutdown and reboot show the finished picture without the bar.
 The images are sized for a 1080-line screen and scaled to the real one.
 

@@ -166,10 +166,15 @@ async function plymouth() {
     for (const f of safeList(PLY)) if (f.endsWith('.png')) rmSync(join(PLY, f));
     mkdirSync(PLY, { recursive: true });
 
-    const blob = (rgba) => `<style>.b{position:absolute;left:220px;top:220px;width:760px;height:760px;border-radius:50%;
-filter:blur(70px);background:radial-gradient(circle,${rgba},transparent 62%)}</style><div class=b></div>`;
-    await shot(join(PLY, 'aura-violet.png'), 1200, 1200, blob('rgba(150,110,255,.75)'));
-    await shot(join(PLY, 'aura-blue.png'), 1200, 1200, blob('rgba(110,200,255,.55)'));
+    // The aura is one still image: Plymouth draws in software, and moving
+    // or fading screen-sized sprites every frame made the splash stutter.
+    // Both blobs sit where the mockup's drift starts; the canvas centre is
+    // the logo's centre.
+    await shot(join(PLY, 'aura.png'), 1600, 1400, `<style>
+.b{position:absolute;width:760px;height:760px;border-radius:50%;filter:blur(70px)}
+.v{left:${800 - 380 - 30}px;top:${700 - 380 - 40}px;background:radial-gradient(circle,rgba(150,110,255,.75),transparent 62%)}
+.u{left:${800 - 380 + 38}px;top:${700 - 380 + 86}px;background:radial-gradient(circle,rgba(110,200,255,.55),transparent 62%)}
+</style><div class="b v"></div><div class="b u"></div>`);
 
     // The 9, 190 px tall, in a 160×220 frame so the stroke never clips.
     const frame = (inner) => `<style>svg{position:absolute;left:14px;top:15px;width:132px;height:190px;overflow:visible}</style>${inner}`;

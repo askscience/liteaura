@@ -1,4 +1,4 @@
-// LiteAura boot splash: two aura blobs drift and breathe, the 9 is drawn by
+// LiteAura boot splash: the aura (still), the 9 drawn by
 // its stroke and fills in, LITEAURA settles its spacing, a thin bar follows
 // the boot. Images: packaging/boot/theme-src/render.mjs (sizes for a
 // 1080-line screen, scaled to this one).
@@ -29,12 +29,11 @@ fun place(sprite, x, y) {   // centre the sprite's image on x, y
     sprite.SetY(Math.Int(y - sprite.GetImage().GetHeight() / 2));
 }
 
-violet = Sprite(load("aura-violet.png"));
-violet.SetZ(1);
-violet.SetOpacity(0);
-blue = Sprite(load("aura-blue.png"));
-blue.SetZ(2);
-blue.SetOpacity(0);
+// One still aura: redrawing screen-sized sprites every frame is what made
+// a software-drawn splash stutter, so only small sprites move.
+aura = Sprite(load("aura.png"));
+aura.SetZ(1);
+place(aura, cx, cy);
 
 STROKES = 40;
 i = 0;
@@ -44,7 +43,6 @@ while (i < STROKES) {
 }
 stroke = Sprite(stroke_img[0]);
 stroke.SetZ(11);
-stroke.SetOpacity(0);
 place(stroke, cx, cy);
 logo = Sprite(load("logo.png"));
 logo.SetZ(10);
@@ -61,7 +59,7 @@ word = Sprite(word_img[0]);
 word.SetZ(10);
 word.SetOpacity(0);
 word_y = Y0 + H / 2 + 122 * s;
-place(word, cx, word_y);
+place(word, cx, word_y);   // every word frame has the same size
 
 bar_y = Y0 + H / 2 + 181 * s;
 track = Sprite(load("bar-track.png"));
@@ -86,33 +84,46 @@ frame = 0;
 if (still) frame = 200;
 asking = 0;
 
+// Sprites change only when their value does: an unchanged sprite costs no
+// redraw. The whole entrance takes about 1.3 s, since the login screen often
+// replaces the splash soon after.
+fun set_opacity(sprite, key, value) {
+    if (global.last[key] != value) {
+        global.last[key] = value;
+        sprite.SetOpacity(value);
+    }
+}
+fun set_image(sprite, key, images, index) {
+    if (global.last[key] != index) {
+        global.last[key] = index;
+        sprite.SetImage(images[index]);
+    }
+}
+last["stroke"] = 0;
+last["stroke_o"] = -1;
+last["logo_o"] = -1;
+last["word"] = 0;
+last["word_o"] = -1;
+last["track_o"] = -1;
+last["fill_o"] = -1;
+
 fun refresh() {
     global.frame = global.frame + 1;
     local.t = global.frame / 50;
 
-    local.a = local.t * 0.9;
-    local.k = 0.6 + 0.4 * ease((local.t - 0.2) / 2.5);
-    local.br = 0.88 + 0.12 * Math.Sin(local.t * 1.6);
-    local.fade = ease(local.t / 0.8);
-    place(violet, cx + (-90 * local.k + 60 * Math.Cos(local.a)) * s, cy + (-40 * local.k + 50 * Math.Sin(local.a)) * s);
-    place(blue, cx + (90 * local.k + 60 * Math.Cos(local.a + 2.6)) * s, cy + (60 * local.k + 50 * Math.Sin(local.a + 2.6)) * s);
-    violet.SetOpacity(local.fade * local.br);
-    blue.SetOpacity(local.fade * (1.76 - local.br));
-
-    local.p = Math.Clamp((local.t - 0.25) / 1.7, 0, 1);
-    stroke.SetImage(stroke_img[Math.Int(local.p * (STROKES - 1))]);
-    stroke.SetOpacity((local.t > 0.25) * (1 - ease((local.t - 2.1) / 0.6)));
-    logo.SetOpacity(ease((local.t - 1.8) / 0.6));
+    local.p = Math.Clamp((local.t - 0.05) / 0.7, 0, 1);
+    set_image(stroke, "stroke", stroke_img, Math.Int(local.p * (STROKES - 1)));
+    set_opacity(stroke, "stroke_o", Math.Int(20 * (1 - ease((local.t - 0.8) / 0.3))) / 20);
+    set_opacity(logo, "logo_o", Math.Int(20 * ease((local.t - 0.6) / 0.3)) / 20);
 
     if (!global.asking) {
-        local.w = Math.Clamp((local.t - 2.1) / 0.8, 0, 1);
-        word.SetImage(word_img[Math.Int(local.w * (WORDS - 1))]);
-        place(word, cx, word_y);
-        word.SetOpacity(ease(local.w));
+        local.w = Math.Clamp((local.t - 0.8) / 0.4, 0, 1);
+        set_image(word, "word", word_img, Math.Int(local.w * (WORDS - 1)));
+        set_opacity(word, "word_o", Math.Int(20 * ease(local.w)) / 20);
         if (!still) {
-            local.b = ease((local.t - 2.6) / 0.5);
-            track.SetOpacity(local.b);
-            fill.SetOpacity(local.b);
+            local.b = Math.Int(20 * ease((local.t - 1.0) / 0.3)) / 20;
+            set_opacity(track, "track_o", local.b);
+            set_opacity(fill, "fill_o", local.b);
         }
     }
 
