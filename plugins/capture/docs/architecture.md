@@ -211,3 +211,37 @@ xvfb-run -n 99 -s "-screen 0 1920x1080x24 -noreset" \
 auto|x264|vaapi`, `--cfr`, `--cbr KBPS`, `--crf N`, `--no-damage`,
 `--no-cursor`, `--threads N` (conversion bands). Use `-noreset` with Xvfb: an
 X server with no clients resets itself and drops the next connection.
+
+## Editor preview from the export graph (measured 2026-12-15)
+
+`examples/preview_bench.rs` renders 2 s chunks through `export::build`, the
+graph the export uses, to size a preview that shows exactly what the export
+will be. MacBook Pro i9-9980HK, Intel iHD 25.2.3 (renderD128), ffmpeg 7.1,
+Strata off, `nice 5`. Median of 3 runs, wall ms / CPU ms over all cores:
+
+| 2 s chunk at 6 s | today, x264 | today, VA-API | 960 px canvas | 960 px + proxy | 0.1 s chunk | 1 frame |
+|---|---|---|---|---|---|---|
+| one 1080p clip | 367 / 2567 | 371 / 2321 | 311 / 1805 | 144 / 320 | 94 / 127 | 92 / 114 |
+| one 4K vertical clip | 2242 / 28280 | 2064 / 21607 | 1487 / 17404 | 184 / 875 | 115 / 307 | 105 / 283 |
+| screen + round bubble + captions | 673 / 4057 | 665 / 3927 | 545 / 3275 | 255 / 698 | 152 / 271 | 148 / 258 |
+| speed 2× + fades | 404 / 2830 | 391 / 2456 | 330 / 1805 | 139 / 384 | 95 / 129 | 98 / 126 |
+
+- "today" composes at the project's size and scales at the end; "960 px
+  canvas" composes at the preview's size (every rect is a fraction of the
+  canvas, so only the canvas changes).
+- Proxies (960 px long side, keyframe every 10 frames, audio copied): CPU
+  decode and scale, VA-API encode, 25× real time for 1080p, 6× for 4K. VA-API
+  decode was slower (10.1 s against 6.0 s for 151 s of 1080p): this driver
+  has no VPP scaling for these profiles (`scale_vaapi` fails), so frames come
+  back to the CPU anyway.
+- A stream copy of a proxy chunk (smart rendering) takes 61 ms.
+
+What the numbers decided:
+
+- **Proxies plus a preview-sized canvas** make a 2 s chunk 8 to 14× faster
+  than real time and cut CPU by 5 to 30×; a 4K source goes from 2.1 s to
+  0.18 s a chunk. Both stay in the ffmpeg engine of the export.
+- **About 90 ms of every run is fixed** (process start, graph, seeks): a
+  single exact frame costs 92 to 148 ms. Good enough for scrubbing at a few
+  frames a second; a persistent in-process engine (libav) would be the only
+  way below that, and is not needed for playback.
