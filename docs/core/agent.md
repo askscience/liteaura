@@ -440,6 +440,12 @@ Key behaviours:
   not to search the disk. `tests/skills_contract.rs` checks that every plugin
   with tools hands over a skill naming all of them, and that its examples call
   real tools.
+- Besides the taught `{"action", "params"}` JSON, `parse_actions` reads the
+  markup forms models fall back to: DeepSeek DSML, `<invoke name="x">`, Hermes
+  `<tool_call>{"name", "arguments"}</tool_call>` and the Qwen XML form
+  `<function=x><parameter=k>v</parameter></function>` (Qwen4 on Strata, which
+  leaves it as text because shiny declares no OpenAI `tools`).
+  `strip_action_blocks` hides all of them from the chat.
 - `MAX_TOOL_STEPS = 40` caps how many model round-trips one turn may take.
 - A prompt over 200 000 characters logs a warning but still proceeds ("slim
   context" is a debugging aid, not a hard cap).

@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- Qwen4 on Strata calls tools again: its XML form
+  `<function=file_search><parameter=query>…` runs as a tool call, where
+  it used to show up in the chat as text and the turn ended.
 - Chat titles are short and fast: two to four words in the message's
   language, asked without reasoning and capped at 16 tokens. A title
   took 10 to 25 s on a local model and sometimes answered the message

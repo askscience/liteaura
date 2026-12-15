@@ -594,7 +594,7 @@ where
                     // If the whole response was (malformed) JSON, don't leak the
                     // raw tool call into the chat — fall back to a neutral ack.
                     let markup = trimmed.starts_with('<')
-                        && (trimmed.contains("DSML") || trimmed.contains("invoke") || trimmed.contains("tool_call"));
+                        && (trimmed.contains("DSML") || trimmed.contains("invoke") || trimmed.contains("tool_call") || trimmed.contains("<function="));
                     final_reply = if trimmed.starts_with('{') || trimmed.starts_with('[') || markup {
                         "Done.".into()
                     } else {

@@ -1116,6 +1116,44 @@ fn canonical_markup(text: &str) -> String {
         rest = if is_dsml { trimmed[4..].trim_start_matches(is_sep) } else { after };
     }
     out.push_str(rest);
+    qwen_xml_to_invoke(&out)
+}
+
+/// Rewrite the Qwen XML call form (`<function=name><parameter=key>v</parameter>
+/// </function>`, Qwen3-Coder / Qwen4) into `<invoke name="name"><parameter
+/// name="key">`. Strata leaves it as text when the request declares no tools,
+/// which is how shiny calls it.
+fn qwen_xml_to_invoke(text: &str) -> String {
+    let lower = text.to_ascii_lowercase();
+    if !lower.contains("<function=") {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + 32);
+    let mut i = 0;
+    while let Some(lt) = lower[i..].find('<').map(|l| i + l) {
+        out.push_str(&text[i..lt]);
+        let after = &lower[lt + 1..];
+        let opener = ["function=", "parameter="].into_iter().find(|p| after.starts_with(p));
+        if let Some(prefix) = opener {
+            let start = lt + 1 + prefix.len();
+            if let Some(gt) = lower[start..].find(['>', '\n']).map(|g| start + g) {
+                if lower.as_bytes()[gt] == b'>' {
+                    let name = text[start..gt].trim().trim_matches(|c| c == '"' || c == '\'');
+                    let tag = if prefix == "function=" { "invoke" } else { "parameter" };
+                    out.push_str(&format!("<{tag} name=\"{name}\">"));
+                    i = gt + 1;
+                    continue;
+                }
+            }
+        } else if after.starts_with("/function>") {
+            out.push_str("</invoke>");
+            i = lt + "</function>".len();
+            continue;
+        }
+        out.push('<');
+        i = lt + 1;
+    }
+    out.push_str(&text[i..]);
     out
 }
 
@@ -1477,6 +1515,31 @@ mod markup_tests {
         let text = "<tool_call>{\"name\":\"x\",\"arguments\":{\"a\":1}}</tool_call>";
         assert_eq!(parse_actions(text), vec![("x".into(), json!({"a": 1}))]);
         assert_eq!(strip_action_blocks(text), "");
+    }
+
+    #[test]
+    fn qwen_xml_tool_call() {
+        // What Qwen4 on Strata wrote on 2026-12-14 when shiny printed it instead.
+        let text = "Lasciami cercare in tutti i file, Ivan.<tool_call>\n<function=file_search>\n<parameter=query>\nscacchi\n</parameter>\n</function>\n</tool_call>";
+        assert_eq!(parse_actions(text), vec![("file_search".into(), json!({"query": "scacchi"}))]);
+        assert_eq!(strip_action_blocks(text), "Lasciami cercare in tutti i file, Ivan.");
+
+        let ask = "Ok.<tool_call>\n<function=ask_user>\n<parameter=question>\nCosa intendi?\n</parameter>\n<parameter=options>\n[\"Sì\", \"No\"]\n</parameter>\n</function>\n</tool_call>";
+        assert_eq!(
+            parse_actions(ask),
+            vec![("ask_user".into(), json!({"question": "Cosa intendi?", "options": ["Sì", "No"]}))]
+        );
+
+        let two = "<function=a><parameter=x>1</parameter></function><function=b></function>";
+        assert_eq!(parse_actions(two), vec![("a".into(), json!({"x": 1})), ("b".into(), json!({}))]);
+    }
+
+    #[test]
+    fn text_about_functions_is_not_a_call() {
+        let text = "In C, x<function y. Write <function=name> to call.";
+        // No closing `>` on the first; the second is a call with no params by design.
+        assert_eq!(parse_actions("x<function y"), vec![]);
+        assert!(strip_action_blocks(text).starts_with("In C, x<function y."));
     }
 
     #[test]
