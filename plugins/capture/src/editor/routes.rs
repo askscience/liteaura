@@ -14,7 +14,7 @@ use shiny_plugin_sdk::routes::{bridged_route, ok, user_id, RouteHandler};
 
 use super::export::{self, Preset};
 use super::project::{self, Project};
-use crate::routes::{home, param, take_json};
+use crate::routes::{home, param, query, take_json};
 
 fn not_found() -> AppError {
     AppError::NotFound("project not found".into())
@@ -286,6 +286,9 @@ pub fn delete() -> RouteHandler {
 struct ExportBody {
     preset: Option<String>,
     options: Option<Preset>,
+    /// Only `[from, to)` of the timeline (the In and Out points).
+    from: Option<f64>,
+    to: Option<f64>,
 }
 
 pub fn export() -> RouteHandler {
@@ -301,6 +304,11 @@ pub fn export() -> RouteHandler {
         let preset = b
             .options
             .unwrap_or_else(|| Preset::named(b.preset.as_deref().unwrap_or("source")));
+        let mut preset = preset;
+        if b.from.is_some() || b.to.is_some() {
+            preset.from = b.from.or(preset.from);
+            preset.to = b.to.or(preset.to);
+        }
         let job = export::start(h, p, preset);
         Ok(ok(json!({ "job": job })))
     })
@@ -405,5 +413,77 @@ pub fn transcribe() -> RouteHandler {
             out.push(json!({ "media": m.id, "state": super::transcribe::state(&m.path) }));
         }
         Ok(ok(json!(out)))
+    })
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct PreviewQuery {
+    t: f64,
+    w: u32,
+    ahead: Option<f64>,
+    full: bool,
+    codec: String,
+}
+
+/// The preview plan: every piece with its key and state; renders the
+/// pieces around `t` (nearest first) at `w` pixels wide.
+pub fn preview_plan() -> RouteHandler {
+    bridged_route(move |req: Request| async move {
+        user_id(&req)?;
+        let h = home(&req);
+        let id = param(&req, "id")?;
+        let q: PreviewQuery = query(&req)?;
+        let p = project::load(&h, &id).ok_or_else(not_found)?;
+        let plan = tokio::task::spawn_blocking(move || {
+            super::preview::plan(&p, q.t.max(0.0), q.w.clamp(160, 3840), q.ahead.unwrap_or(30.0).clamp(2.0, 600.0), super::preview::Codec::parse(&q.codec), true)
+        })
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+        Ok(ok(json!(plan)))
+    })
+}
+
+/// A rendered piece (`<key>.mp4` or `<key>.wav`). The name is the hash of
+/// what it shows, so it never changes and can be cached for good.
+pub fn preview_piece() -> RouteHandler {
+    bridged_route(move |req: Request| async move {
+        user_id(&req)?;
+        let name = param(&req, "name")?;
+        let (key, ext) = name.split_once('.').ok_or_else(not_found)?;
+        let f = super::preview::piece_file(key, ext).ok_or_else(not_found)?;
+        let body = tokio::task::spawn_blocking(move || std::fs::read(f))
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))?
+            .map_err(|_| not_found())?;
+        Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, match ext { "mp4" => "video/mp4", "webm" => "video/webm", _ => "audio/wav" })
+            .header(header::CACHE_CONTROL, "private, max-age=31536000, immutable")
+            .body(Body::from(body))
+            .map_err(|e| AppError::Internal(e.to_string()))
+    })
+}
+
+/// One exact frame of the timeline as JPEG, from the export's graph.
+pub fn preview_frame() -> RouteHandler {
+    bridged_route(move |req: Request| async move {
+        user_id(&req)?;
+        let h = home(&req);
+        let id = param(&req, "id")?;
+        let q: PreviewQuery = query(&req)?;
+        let p = project::load(&h, &id).ok_or_else(not_found)?;
+        let jpg = tokio::task::spawn_blocking(move || {
+            super::preview::frame(&p, q.t.max(0.0), q.w.clamp(160, 3840), q.full)
+        })
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+        Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "image/jpeg")
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(Body::from(jpg))
+            .map_err(|e| AppError::Internal(e.to_string()))
     })
 }

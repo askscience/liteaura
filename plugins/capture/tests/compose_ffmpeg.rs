@@ -112,6 +112,9 @@ fn every_feature_renders_the_right_number_of_frames() {
     ops(&mut p, json!([
         {"op": "set_fx", "clip": v, "brightness": 0.1, "contrast": 1.2, "saturation": 0.5, "gamma": 1.1, "temperature": 4000, "blur": 1, "sharpen": 1, "vignette": 0.5, "crop_l": 0.1, "flip_h": true, "rotate": 5},
         {"op": "set_keys", "clip": v, "prop": "opacity", "keys": [[0, 0.2], [2, 1]]},
+        // A Ken Burns move with colour on a clip that ends in a transition
+        // (the keyed scale changes the frame size: it must come last).
+        {"op": "set_keys", "clip": v, "prop": "scale", "keys": [[0, 1], [4, 1.2]]},
         {"op": "set_keys", "clip": v, "prop": "volume", "keys": [[0, 0], [1, 1]]},
         {"op": "add_clip", "media": "m2", "track": "v2", "at": 1, "in": 0, "out": 5, "rect": {"x": 0.6, "y": 0.5, "w": 0.35, "h": 0.4}, "radius": 1, "volume": 0},
         {"op": "add_clip", "media": "m3", "track": "v2", "at": 7, "out": 3},

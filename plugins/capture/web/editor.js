@@ -1,12 +1,14 @@
 import {
   element as h, toolbar, toolButton, button, menuSurface, menuItem,
-  segmented, slider, toggleRow, field, input, textarea, select, icon, emptyState, spinner, toast,
-  notify, timeline, secondsScale, drawWaveform, formatTimecode, tabStrip, tab,
+  segmented, toggleRow, field, input, textarea, icon, emptyState, spinner, toast,
+  notify, timeline, secondsScale, drawWaveform, formatTimecode, tabStrip, tab, snapTime, promptDialog,
 } from '../../ui/index.js';
 import { apiFetch } from '../../js/api.js';
 import { t } from '../../js/i18n.js';
 import { askInChat } from '../../js/textInput.js';
 import { pickPaths } from '../../js/filePicker.js';
+import { previewPlayer } from './preview.js';
+import { renderClipInspector } from './inspector.js';
 
 /**
  * capture/editor.js — the video editor.
@@ -16,35 +18,53 @@ import { pickPaths } from '../../js/filePicker.js';
  * the assistant always edit the same document. The window polls the
  * revision and reloads when the assistant saved something.
  *
- * The preview composes the timeline in the page: one <video> per visible
- * clip kept in sync with a master clock, HTML graphics in sandboxed
- * iframes seeked to the same time, captions as text. The export (server)
- * is the exact render; the preview is for judging the edit.
+ * The preview is rendered by the server with the export's own graph
+ * (`preview.js` only plays the pieces), so what it shows is what the export
+ * writes. The timeline has the cutting tools of a video editor: selection,
+ * razor, ripple and roll edits, slip and slide, snapping, linked picture and
+ * sound, In and Out points and the J/K/L keys.
  */
 
 let root = null;
 let project = null;
 let tl = null;
+let player = null;
 let stageEl = null;
-let stageInner = null;
-let captionEl = null;
+let statusEl = null;
 let timeEl = null;
+let rangeEl = null;
 let playBtn = null;
 let sideEl = null;
 let sideTab = 'inspect';
 let titleInput = null;
-let playing = false;
-let clock = { t: 0, at: 0, from: 0 };
-let raf = 0;
+let clock = { t: 0 };
 let pollTimer = 0;
 let selectedId = null;
 let summary = null;
-const players = new Map();   // clip id -> <video>|<audio>
-const frames = new Map();    // overlay id -> <iframe>
 const peaksCache = new Map();
 let busy = false;
+let lastRev = null;
+let tool = 'select';
+let snapOn = true;
+let altDown = false;
+let inPt = null;
+let outPt = null;
+let clipboard = [];
+let reverseTimer = 0;
+let sideTimer = 0;
+const toolBtns = new Map();
+let snapBtn = null;
 
 const OVERLAY_TRACK_KINDS = new Set(['overlay', 'captions']);
+const TRANS_KINDS = ['dissolve', 'dip_black', 'dip_white', 'wipe_left', 'wipe_right', 'wipe_up', 'wipe_down', 'slide_left', 'slide_right', 'slide_up', 'slide_down', 'push_left', 'push_right', 'circle_open', 'circle_close', 'zoom_in', 'radial', 'pixelize', 'blur'];
+const TOOLS = [
+  ['select', 'ui/cursor', 'v', () => t('plugin.capture.tool.select', null, 'Selection (V)')],
+  ['razor', 'ui/scissors', 'c', () => t('plugin.capture.tool.razor', null, 'Razor (C): click to cut, Shift cuts every track')],
+  ['ripple', 'ui/ripple', 'b', () => t('plugin.capture.tool.ripple', null, 'Ripple edit (B): trim and move what follows')],
+  ['roll', 'ui/roll', 'n', () => t('plugin.capture.tool.roll', null, 'Rolling edit (N): move a cut between two clips')],
+  ['slip', 'ui/slip', 'y', () => t('plugin.capture.tool.slip', null, 'Slip (Y): change what a clip shows, not where')],
+  ['slide', 'ui/slide', 'u', () => t('plugin.capture.tool.slide', null, 'Slide (U): move a clip between its neighbours')],
+];
 
 /* ── server ─────────────────────────────────────────────────── */
 
@@ -71,6 +91,7 @@ async function send(body) {
       toast(t('plugin.capture.editor.reloaded', null, 'The project changed (the assistant edited it). Reloaded.'), { type: 'info' });
     } else {
       toast(e.message || String(e), { type: 'error' });
+      render();
     }
     return null;
   } finally {
@@ -78,7 +99,7 @@ async function send(body) {
   }
 }
 
-const ops = (list) => send({ ops: list });
+const ops = (list) => (list.length ? send({ ops: list }) : null);
 
 function startPolling() {
   stopPolling();
@@ -106,8 +127,9 @@ function stopPolling() {
 
 const media = (id) => project?.media?.find((m) => m.id === id);
 const track = (id) => project?.tracks?.find((x) => x.id === id);
-const clipLen = (c) => Math.max(0, (c.out - c.in) / c.speed);
-const mediaUrl = (m) => `/api/capture/media?path=${encodeURIComponent(m.path)}`;
+const clipOf = (id) => project?.clips?.find((x) => x.id === id);
+const clipLen = (c) => (c.hold > 0 ? c.hold : Math.max(0, (c.out - c.in) / c.speed));
+const fps = () => project?.fps || 30;
 
 /** The timeline's length, as the engine computes it (`Project::duration`,
  *  sent with every project). */
@@ -115,20 +137,28 @@ function duration() {
   return Number(project?.duration) || 0;
 }
 
+/** Clips moving with `id`: its linked partners (unless Alt is held). */
+function linked(id) {
+  const c = clipOf(id);
+  if (!c?.link || altDown) return [];
+  return project.clips.filter((x) => x.link === c.link && x.id !== id).map((x) => x.id);
+}
+
 function itemsFromProject() {
   const items = [];
   for (const c of project.clips) {
     const m = media(c.media);
     const tr = track(c.track);
+    const marks = `${c.reverse ? ' ⟲' : ''}${c.hold > 0 ? ' ❄' : ''}${c.speed !== 1 ? ` · ${c.speed}×` : ''}`;
     items.push({
       id: c.id, track: c.track, start: c.at, end: c.at + clipLen(c),
-      label: `${m?.label || ''}${c.speed !== 1 ? ` · ${c.speed}×` : ''}`,
-      className: `capture-clip capture-clip--${tr?.kind || 'video'}`,
-      ghost: c.ghost, version: project.revision, kind: 'clip',
+      label: `${m?.label || ''}${marks}`,
+      className: `capture-clip capture-clip--${tr?.kind || 'video'}${c.link && project.clips.some((x) => x.link === c.link && x.id !== c.id) ? ' is-linked' : ''}`,
+      ghost: c.ghost, version: `${project.revision}`, kind: 'clip', locked: !!tr?.locked,
     });
   }
   for (const o of project.overlays) {
-    items.push({ id: o.id, track: o.track, start: o.at, end: o.at + o.dur, label: o.name || t('plugin.capture.editor.graphic', null, 'Graphic'), className: 'capture-clip capture-clip--overlay', ghost: o.ghost, kind: 'overlay' });
+    items.push({ id: o.id, track: o.track, start: o.at, end: o.at + o.dur, label: o.name || t('plugin.capture.editor.graphic', null, 'Graphic'), className: 'capture-clip capture-clip--overlay', ghost: o.ghost, kind: 'overlay', locked: !!track(o.track)?.locked });
   }
   const capTrack = project.tracks.find((x) => x.kind === 'captions')?.id;
   if (capTrack) {
@@ -145,6 +175,17 @@ function cutMarks() {
     }
   }
   for (const m of project?.markers || []) out.push({ t: m.t, label: m.label });
+  for (const x of project?.transitions || []) {
+    const a = clipOf(x.a);
+    if (!a || x.kind === 'crossfade') continue;
+    const cut = a.at + clipLen(a);
+    out.push({ t: cut - x.dur / 2, end: cut + x.dur / 2, className: 'is-transition', label: t(`plugin.capture.trans.${x.kind}`, null, x.kind.replace(/_/g, ' ')) });
+  }
+  if (inPt != null || outPt != null) {
+    const a = inPt ?? 0;
+    const b = outPt ?? duration();
+    if (b > a) out.push({ t: a, end: b, className: 'is-range', label: t('plugin.capture.editor.range', null, 'In – Out') });
+  }
   return out;
 }
 
@@ -159,7 +200,7 @@ async function peaksFor(m, trackIdx) {
 function renderItem(body, item, { width }) {
   body.textContent = '';
   if (item.kind !== 'clip') return;
-  const c = project.clips.find((x) => x.id === item.id);
+  const c = clipOf(item.id);
   const m = c && media(c.media);
   if (!m) return;
   const tr = track(c.track);
@@ -182,67 +223,93 @@ function renderItem(body, item, { width }) {
     body.appendChild(strip);
     if (width < 40) strip.style.opacity = '0.5';
   }
+  // Keyframes as diamonds along the clip.
+  const len = clipLen(c);
+  if (len > 0) {
+    for (const k of c.keys || []) {
+      const d = h('span', 'capture-key');
+      d.style.left = `${(k.t / len) * 100}%`;
+      d.title = `${k.prop} ${Number(k.v).toFixed(2)}`;
+      body.appendChild(d);
+    }
+  }
 }
 
 /* ── timeline ───────────────────────────────────────────────── */
 
+/** Where edges snap: the playhead, every clip edge but the moving ones,
+ *  markers and the In and Out points. */
+function snapPoints(exclude) {
+  const pts = [clock.t, 0];
+  const skip = new Set(exclude || []);
+  for (const c of project?.clips || []) {
+    if (skip.has(c.id)) continue;
+    pts.push(c.at, c.at + clipLen(c));
+  }
+  for (const o of project?.overlays || []) if (!skip.has(o.id)) pts.push(o.at, o.at + o.dur);
+  for (const m of project?.markers || []) pts.push(m.t);
+  if (inPt != null) pts.push(inPt);
+  if (outPt != null) pts.push(outPt);
+  return pts;
+}
+
+function groupOf(id) {
+  const ids = new Set(tl?.selected || []);
+  ids.add(id);
+  for (const x of [...ids]) for (const l of linked(x)) ids.add(l);
+  ids.delete(id);
+  return [...ids];
+}
+
 function buildTimeline() {
   tl = timeline({
     className: 'capture-timeline',
-    zoom: 40, minZoom: 1, maxZoom: 600,
+    zoom: 40, minZoom: 1, maxZoom: 600, headWidth: window.matchMedia?.('(max-width: 700px)').matches ? 120 : 190,
     makeScale: (z) => secondsScale({ pps: z }),
     tracks: [],
     items: [],
     renderItem,
     markers: cutMarks,
-    renderHead: (tr) => {
-      const box = h('div', 'capture-track-head');
-      box.appendChild(icon(tr.kind === 'audio' ? 'ui/volume' : tr.kind === 'overlay' ? 'ui/magic-wand' : tr.kind === 'captions' ? 'ui/type' : 'ui/video', { size: 14 }));
-      box.appendChild(h('span', 'capture-track-name', tr.label));
-      if (tr.kind !== 'captions' && tr.kind !== 'overlay') {
-        const mute = toolButton(tr.kind === 'audio' ? (tr.muted ? 'ui/mic-off' : 'ui/mic') : (tr.hidden ? 'ui/incognito' : 'ui/eye'),
-          tr.kind === 'audio' ? t('plugin.capture.editor.mute', null, 'Mute') : t('plugin.capture.editor.hide', null, 'Hide'),
-          () => ops([{ op: 'set_track', track: tr.id, ...(tr.kind === 'audio' ? { muted: !tr.muted } : { hidden: !tr.hidden }) }]));
-        box.appendChild(mute);
-      }
-      return box;
+    renderHead: (tr) => trackHead(tr),
+    mode: () => (tool === 'razor' || tool === 'slip' || tool === 'slide' ? tool : 'select'),
+    groupOf,
+    snap: (tt, it) => {
+      if (!snapOn) return tt;
+      const ex = it ? [it.id, ...groupOf(it.id)] : [];
+      return snapTime(tt, snapPoints(ex), 8 / (tl?.zoom || 40));
     },
     onSelect: (id) => { selectedId = id; if (id) sideTab = 'inspect'; renderSide(); },
     onSeek: (tt) => seek(tt),
     canDrop: (item, trackId) => {
       const from = track(item.track)?.kind;
-      const to = track(trackId)?.kind;
-      return from === to;
+      const to = track(trackId);
+      return from === to?.kind && !to?.locked;
     },
     minStart: (item, d) => {
       if (item.kind !== 'clip') return 0;
-      const c = project.clips.find((x) => x.id === item.id);
-      return Math.max(0, d.start - c.in / c.speed);
+      const c = clipOf(item.id);
+      if (c.hold > 0 || media(c.media)?.kind === 'image') return 0;
+      return Math.max(0, d.start - (c.reverse ? (media(c.media).duration - c.out) : c.in) / c.speed);
     },
     maxEnd: (item, d) => {
       if (item.kind !== 'clip') return Infinity;
-      const c = project.clips.find((x) => x.id === item.id);
+      const c = clipOf(item.id);
       const m = media(c.media);
-      if (!m || m.kind === 'image') return Infinity;
-      return d.start + (m.duration - c.in) / c.speed;
+      if (!m || m.kind === 'image' || c.hold > 0) return Infinity;
+      return d.start + ((c.reverse ? c.out : m.duration - c.in)) / c.speed;
     },
-    onMove: (id, { start, track: tr }) => {
-      const item = itemsFromProject().find((x) => x.id === id);
-      if (item?.kind === 'clip') ops([{ op: 'move_clip', clip: id, at: start, track: tr }]);
-      else if (item?.kind === 'overlay') ops([{ op: 'update_overlay', id, at: start }]);
-      else if (item?.kind === 'caption') moveCaption(id, start);
+    onMove: (id, { start, track: tr, delta, group }) => moveItems(id, start, tr, delta, group),
+    onTrim: (id, info) => trimItem(id, info),
+    onRazor: (id, tt, e) => {
+      if (e?.shiftKey) ops([{ op: 'razor', t: tt }]);
+      else if (clipOf(id)) ops([{ op: 'split_clip', clip: id, t: tt, ...(altDown ? { alone: true } : {}) }]);
     },
-    onTrim: (id, { start, end, edge, from }) => {
-      const item = itemsFromProject().find((x) => x.id === id);
-      if (item?.kind === 'clip') {
-        const c = project.clips.find((x) => x.id === id);
-        if (edge === 'start') ops([{ op: 'trim_clip', clip: id, at: start, in: c.in + (start - from.start) * c.speed }]);
-        else ops([{ op: 'trim_clip', clip: id, out: c.in + (end - c.at) * c.speed }]);
-      } else if (item?.kind === 'overlay') {
-        ops([{ op: 'update_overlay', id, at: start, dur: end - start }]);
-      } else if (item?.kind === 'caption') {
-        ops([{ op: 'update_caption', id, at: start, dur: end - start }]);
-      }
+    onSlip: (id, { delta }) => {
+      const c = clipOf(id);
+      if (c && Math.abs(delta) > 1e-3) ops([{ op: 'slip', clip: id, delta: -delta * c.speed }]);
+    },
+    onSlide: (id, { delta }) => {
+      if (clipOf(id) && Math.abs(delta) > 1e-3) ops([{ op: 'slide', clip: id, delta }]);
     },
     contextMenu: (id, e) => clipMenu(id, e),
     onKey: (e) => onKey(e),
@@ -250,20 +317,90 @@ function buildTimeline() {
   return tl.el;
 }
 
-function moveCaption(id, at) {
-  ops([{ op: 'update_caption', id, at }]);
+function moveItems(id, start, trackId, delta, group) {
+  const list = [];
+  const seen = new Set();
+  const add = (iid, at, extra = {}) => {
+    const c = clipOf(iid);
+    if (c) {
+      const k = c.link && !altDown ? c.link : c.id;
+      if (seen.has(k)) return;
+      seen.add(k);
+      list.push({ op: 'move_clip', clip: iid, at, ...extra, ...(altDown ? { alone: true } : {}) });
+      return;
+    }
+    const o = project.overlays.find((x) => x.id === iid);
+    if (o) { list.push({ op: 'update_overlay', id: iid, at }); return; }
+    const cap = project.captions.find((x) => x.id === iid);
+    if (cap) list.push({ op: 'update_caption', id: iid, at });
+  };
+  const c = clipOf(id);
+  add(id, start, c && trackId !== c.track ? { track: trackId } : {});
+  for (const g of group || []) {
+    const gc = clipOf(g);
+    const base = gc ? gc.at : (project.overlays.find((x) => x.id === g)?.at ?? project.captions.find((x) => x.id === g)?.at);
+    if (base != null) add(g, Math.max(0, base + delta));
+  }
+  ops(list);
 }
 
-function clipMenu(id, e) {
-  const surface = menuSurface({ className: 'capture-menu', onEscape: () => surface.remove() });
-  const add = (label, fn, disabled = false) => surface.appendChild(menuItem({ label, disabled, onClick: () => { surface.remove(); fn(); } }));
-  const item = itemsFromProject().find((x) => x.id === id);
-  if (item?.kind === 'clip') {
-    add(t('plugin.capture.editor.split', null, 'Split at the playhead'), () => splitAtPlayhead(id));
-    add(t('plugin.capture.editor.speed2', null, 'Speed 2×'), () => ops([{ op: 'set_clip', clip: id, speed: 2 }]));
-    add(t('plugin.capture.editor.speed1', null, 'Normal speed'), () => ops([{ op: 'set_clip', clip: id, speed: 1 }]));
+function trimItem(id, { start, end, edge, from }) {
+  const c = clipOf(id);
+  if (c) {
+    const alone = altDown ? { alone: true } : {};
+    if (tool === 'ripple') {
+      ops([{ op: 'ripple_trim', clip: id, edge: edge === 'start' ? 'in' : 'out', t: edge === 'start' ? start : end, ...alone }]);
+    } else if (tool === 'roll') {
+      if (edge === 'end') ops([{ op: 'roll', clip: id, t: end, ...alone }]);
+      else {
+        const prev = project.clips.find((x) => x.track === c.track && !x.ghost && Math.abs(x.at + clipLen(x) - c.at) < 0.02);
+        if (prev) ops([{ op: 'roll', clip: prev.id, t: start, ...alone }]);
+        else render();
+      }
+    } else if (edge === 'start') {
+      ops([{ op: 'trim_clip', clip: id, at: start, in: c.in + (start - from.start) * c.speed, ...alone }]);
+    } else {
+      ops([{ op: 'trim_clip', clip: id, out: c.in + (end - c.at) * c.speed, ...alone }]);
+    }
+    return;
   }
-  add(t('plugin.capture.editor.delete', null, 'Delete'), () => deleteItem(id));
+  if (project.overlays.some((x) => x.id === id)) ops([{ op: 'update_overlay', id, at: start, dur: end - start }]);
+  else ops([{ op: 'update_caption', id, at: start, dur: end - start }]);
+}
+
+function trackHead(tr) {
+  const box = h('div', 'capture-track-head');
+  box.appendChild(icon(tr.kind === 'audio' ? 'ui/volume' : tr.kind === 'overlay' ? 'ui/magic-wand' : tr.kind === 'captions' ? 'ui/type' : 'ui/video', { size: 14 }));
+  const name = h('span', 'capture-track-name', tr.label);
+  name.title = t('plugin.capture.track.rename', null, 'Double-click to rename');
+  name.addEventListener('dblclick', async () => {
+    const v = await promptDialog(t('plugin.capture.track.name', null, 'Track name'), tr.label);
+    if (v && v.trim()) ops([{ op: 'set_track', track: tr.id, name: v.trim() }]);
+  });
+  box.appendChild(name);
+  const flag = (ic, label, on, patch) => {
+    const b = toolButton(ic, label, () => ops([{ op: 'set_track', track: tr.id, ...patch }]));
+    b.setAttribute('aria-pressed', String(!!on));
+    b.classList.toggle('is-on', !!on);
+    box.appendChild(b);
+  };
+  if (tr.kind === 'audio') {
+    flag(tr.muted ? 'ui/mic-off' : 'ui/volume', t('plugin.capture.editor.mute', null, 'Mute'), tr.muted, { muted: !tr.muted });
+    flag('hud/headphones', t('plugin.capture.track.solo', null, 'Solo'), tr.solo, { solo: !tr.solo });
+  } else if (tr.kind !== 'captions') {
+    flag(tr.hidden ? 'ui/incognito' : 'ui/eye', t('plugin.capture.editor.hide', null, 'Hide'), tr.hidden, { hidden: !tr.hidden });
+  }
+  if (tr.kind !== 'captions') flag(tr.locked ? 'ui/lock' : 'ui/unlock', t('plugin.capture.track.lock', null, 'Lock'), tr.locked, { locked: !tr.locked });
+  box.addEventListener('contextmenu', (e) => { e.preventDefault(); trackMenu(tr, e); });
+  return box;
+}
+
+function popMenu(e, entries) {
+  const surface = menuSurface({ className: 'capture-menu', onEscape: () => surface.remove() });
+  for (const en of entries) {
+    if (!en) continue;
+    surface.appendChild(menuItem({ label: en[0], disabled: !!en[2], onClick: () => { surface.remove(); en[1](); } }));
+  }
   surface.classList.remove('hidden');
   document.body.appendChild(surface);
   surface.style.left = `${e.clientX}px`;
@@ -274,54 +411,203 @@ function clipMenu(id, e) {
   }, true));
 }
 
-function deleteItem(id) {
+function trackMenu(tr, e) {
+  const idx = project.tracks.findIndex((x) => x.id === tr.id);
+  popMenu(e, [
+    [t('plugin.capture.track.addVideo', null, 'Add a video track'), () => ops([{ op: 'add_track', kind: 'video' }])],
+    [t('plugin.capture.track.addAudio', null, 'Add an audio track'), () => ops([{ op: 'add_track', kind: 'audio' }])],
+    [t('plugin.capture.track.up', null, 'Move up'), () => ops([{ op: 'move_track', track: tr.id, index: idx - 1 }]), idx <= 0],
+    [t('plugin.capture.track.down', null, 'Move down'), () => ops([{ op: 'move_track', track: tr.id, index: idx + 1 }]), idx >= project.tracks.length - 1],
+    tr.kind !== 'captions' ? [t('plugin.capture.track.delete', null, 'Delete the track'), () => ops([{ op: 'delete_track', track: tr.id }])] : null,
+  ]);
+}
+
+function clipMenu(id, e) {
   const item = itemsFromProject().find((x) => x.id === id);
-  if (!item) return;
-  if (item.kind === 'clip') ops([{ op: 'delete_clip', clip: id }]);
-  else if (item.kind === 'overlay') ops([{ op: 'delete_overlay', id }]);
-  else ops([{ op: 'delete_caption', id }]);
+  if (item?.kind !== 'clip') {
+    popMenu(e, [[t('plugin.capture.editor.delete', null, 'Delete'), () => deleteItem(id)]]);
+    return;
+  }
+  const c = clipOf(id);
+  const sel = (tl?.selected || []).filter((x) => clipOf(x));
+  const many = sel.length > 1 ? sel : [id];
+  const isLinked = linked(id).length > 0 || (c.link && project.clips.some((x) => x.link === c.link && x.id !== id));
+  const video = track(c.track)?.kind === 'video';
+  popMenu(e, [
+    [t('plugin.capture.editor.split', null, 'Split at the playhead'), () => splitAtPlayhead(id)],
+    [t('plugin.capture.menu.rippleDelete', null, 'Ripple delete'), () => ops([{ op: 'ripple_delete', clips: many }])],
+    isLinked
+      ? [t('plugin.capture.insp.unlink', null, 'Unlink picture and sound'), () => ops([{ op: 'unlink', clips: many }])]
+      : (many.length > 1 ? [t('plugin.capture.menu.link', null, 'Link'), () => ops([{ op: 'link', clips: many }])] : null),
+    c.hold <= 0 ? [c.reverse ? t('plugin.capture.menu.forward', null, 'Play forwards') : t('plugin.capture.insp.reverse', null, 'Play backwards'), () => ops([{ op: 'set_clip', clip: id, reverse: !c.reverse }])] : null,
+    video && c.hold <= 0 ? [t('plugin.capture.insp.freezeAdd', null, 'Freeze frame at the playhead'), () => ops([{ op: 'freeze_frame', clip: id, t: clock.t, dur: 2 }])] : null,
+    video ? [t('plugin.capture.menu.transition', null, 'Dissolve at the nearest cut'), () => transitionNear(id)] : null,
+    [t('plugin.capture.insp.normalize', null, 'Normalize loudness'), () => ops([{ op: 'normalize', clips: many }])],
+    [t('plugin.capture.insp.duplicate', null, 'Duplicate'), () => ops([{ op: 'duplicate', clips: many }])],
+    [t('plugin.capture.editor.speed2', null, 'Speed 2×'), () => ops([{ op: 'set_clip', clip: id, speed: 2 }])],
+    [t('plugin.capture.editor.speed1', null, 'Normal speed'), () => ops([{ op: 'set_clip', clip: id, speed: 1 }])],
+    [t('plugin.capture.editor.delete', null, 'Delete'), () => deleteItem(id)],
+  ]);
+}
+
+/** A default transition on the cut of `id` nearest the playhead. */
+function transitionNear(id) {
+  let c = id ? clipOf(id) : null;
+  if (!c) {
+    // The clip under the playhead on the top video track.
+    const vids = project.tracks.filter((x) => x.kind === 'video' && !x.locked).map((x) => x.id).reverse();
+    for (const tid of vids) {
+      c = project.clips.find((x) => x.track === tid && !x.ghost && clock.t >= x.at - 0.5 && clock.t <= x.at + clipLen(x) + 0.5);
+      if (c) break;
+    }
+  }
+  if (!c) return;
+  // The nearer edge that has a clip on the other side.
+  const near = (x) => project.clips.some((o) => o.track === c.track && o.id !== c.id && !o.ghost && Math.abs(x - (x === c.at ? o.at + clipLen(o) : o.at)) < 0.02);
+  const edges = [['in', c.at], ['out', c.at + clipLen(c)]]
+    .filter(([, x]) => near(x))
+    .sort((a, b) => Math.abs(clock.t - a[1]) - Math.abs(clock.t - b[1]));
+  if (!edges.length) {
+    toast(t('plugin.capture.editor.noCut', null, 'No cut next to this clip'), { type: 'info' });
+    return;
+  }
+  ops([{ op: 'add_transition', clip: c.id, edge: edges[0][0], kind: 'dissolve', dur: 1 }]);
+}
+
+function deleteItem(id) {
+  const ids = (tl?.selected?.length ? tl.selected : [id]).filter(Boolean);
+  if (id && !ids.includes(id)) ids.push(id);
+  const list = [];
+  const clips = ids.filter((x) => clipOf(x));
+  if (clips.length) list.push({ op: 'delete_clip', clips });
+  for (const x of ids) {
+    if (project.overlays.some((o) => o.id === x)) list.push({ op: 'delete_overlay', id: x });
+    else if (project.captions.some((c) => c.id === x)) list.push({ op: 'delete_caption', id: x });
+  }
+  ops(list);
   selectedId = null;
+  tl?.select([]);
 }
 
 function splitAtPlayhead(id) {
   const target = id || selectedId;
   const list = target ? [target] : project.clips.filter((c) => clock.t > c.at && clock.t < c.at + clipLen(c)).map((c) => c.id);
   const valid = list.filter((cid) => {
-    const c = project.clips.find((x) => x.id === cid);
+    const c = clipOf(cid);
     return c && clock.t > c.at + 0.05 && clock.t < c.at + clipLen(c) - 0.05;
   });
   if (!valid.length) return;
-  ops(valid.map((cid) => ({ op: 'split_clip', clip: cid, t: clock.t })));
+  // Linked partners split with their clip: one operation per link.
+  const seen = new Set();
+  const once = valid.filter((cid) => { const k = clipOf(cid).link || cid; if (seen.has(k)) return false; seen.add(k); return true; });
+  ops(once.map((cid) => ({ op: 'split_clip', clip: cid, t: clock.t })));
+}
+
+/** Edit points (clip starts and ends) for Up and Down. */
+function editPoints() {
+  const s = new Set([0, duration()]);
+  for (const c of project?.clips || []) { s.add(+c.at.toFixed(4)); s.add(+(c.at + clipLen(c)).toFixed(4)); }
+  return [...s].sort((a, b) => a - b);
+}
+
+function setTool(next) {
+  tool = next;
+  for (const [id, b] of toolBtns) { b.setAttribute('aria-pressed', String(id === tool)); b.classList.toggle('is-on', id === tool); }
+  tl?.el.setAttribute('data-tool', tool);
+}
+
+function reverseShuttle() {
+  // J: back through the timeline at real speed, frame by frame.
+  if (reverseTimer) return;
+  player?.pause();
+  let last = performance.now();
+  reverseTimer = setInterval(() => {
+    const now = performance.now();
+    const at = clock.t - (now - last) / 1000;
+    last = now;
+    if (at <= 0) { stopShuttle(); seek(0); return; }
+    seek(at);
+  }, 100);
+}
+
+function stopShuttle() {
+  clearInterval(reverseTimer);
+  reverseTimer = 0;
+}
+
+function copySelection() {
+  clipboard = (tl?.selected || []).filter((x) => clipOf(x));
 }
 
 function onKey(e) {
   if (e.target.closest('input, textarea, [contenteditable]')) return;
-  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
-  else if (e.key === 's' && !e.ctrlKey) { e.preventDefault(); splitAtPlayhead(); }
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) { e.preventDefault(); deleteItem(selectedId); }
-  else if (e.key === 'ArrowLeft') { e.preventDefault(); seek(clock.t - (e.shiftKey ? 5 : 1 / (project?.fps || 30))); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); seek(clock.t + (e.shiftKey ? 5 : 1 / (project?.fps || 30))); }
-  else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); }
+  const k = e.key.toLowerCase();
+  const mod = e.ctrlKey || e.metaKey;
+  if (k === ' ') { e.preventDefault(); stopShuttle(); player?.toggle(); }
+  else if (k === 'k' && mod) { e.preventDefault(); ops([{ op: 'razor', t: clock.t }]); }
+  else if (k === 'k') { e.preventDefault(); stopShuttle(); player?.pause(); }
+  else if (k === 'l' && !mod) { e.preventDefault(); stopShuttle(); player?.play(); }
+  else if (k === 'j' && !mod) { e.preventDefault(); reverseShuttle(); }
+  else if (k === 'i' && !mod) { e.preventDefault(); inPt = clock.t; if (outPt != null && outPt <= inPt) outPt = null; renderRange(); }
+  else if (k === 'o' && !mod) { e.preventDefault(); outPt = clock.t; if (inPt != null && inPt >= outPt) inPt = null; renderRange(); }
+  else if (k === 'x' && e.altKey) { e.preventDefault(); inPt = null; outPt = null; renderRange(); }
+  else if (k === 's' && !mod) { e.preventDefault(); splitAtPlayhead(); }
+  else if (k === 'c' && mod) { e.preventDefault(); copySelection(); }
+  else if (k === 'v' && mod) { e.preventDefault(); if (clipboard.length) ops([{ op: 'duplicate', clips: clipboard, at: clock.t }]); }
+  else if (k === 'd' && mod) { e.preventDefault(); transitionNear(selectedId); }
+  else if (k === 'z' && mod) { e.preventDefault(); undo(); }
+  else if (!mod && !e.altKey && TOOLS.some((x) => x[2] === k)) { e.preventDefault(); setTool(TOOLS.find((x) => x[2] === k)[0]); }
+  else if (k === 'delete' || k === 'backspace') {
+    const sel = tl?.selected || [];
+    if (!sel.length) return;
+    e.preventDefault();
+    if (e.shiftKey) ops([{ op: 'ripple_delete', clips: sel.filter((x) => clipOf(x)) }]);
+    else deleteItem(sel[0]);
+  }
+  else if (k === 'arrowleft') { e.preventDefault(); seek(clock.t - (e.shiftKey ? 5 : 1 / fps())); }
+  else if (k === 'arrowright') { e.preventDefault(); seek(clock.t + (e.shiftKey ? 5 : 1 / fps())); }
+  else if (k === 'arrowup') { e.preventDefault(); const p = editPoints().filter((x) => x < clock.t - 1e-3).pop(); if (p != null) seek(p); }
+  else if (k === 'arrowdown') { e.preventDefault(); const p = editPoints().find((x) => x > clock.t + 1e-3); if (p != null) seek(p); }
+  else if (k === 'home') { e.preventDefault(); seek(0); }
+  else if (k === 'end') { e.preventDefault(); seek(duration()); }
 }
 
-/* ── preview player ─────────────────────────────────────────── */
+function trackAlt(e) {
+  altDown = e.altKey;
+  if (e.type === 'keyup' && e.key.toLowerCase() === 'j') stopShuttle();
+}
+
+/* ── preview ────────────────────────────────────────────────── */
 
 function buildStage() {
   const wrap = h('section', 'capture-ed-stage');
   stageEl = h('div', 'capture-ed-canvas');
-  stageInner = h('div', 'capture-ed-canvas-inner');
-  captionEl = h('div', 'capture-ed-caption');
-  stageEl.append(stageInner, captionEl);
+  statusEl = h('div', 'capture-pv-status');
+  statusEl.hidden = true;
+  stageEl.append(statusEl);
   const transport = h('div', 'capture-ed-transport');
-  playBtn = toolButton('ui/play', t('plugin.capture.editor.play', null, 'Play'), () => togglePlay());
+  playBtn = toolButton('ui/play', t('plugin.capture.editor.play', null, 'Play'), () => { stopShuttle(); player?.toggle(); });
   timeEl = h('span', 'capture-ed-time', '0:00.0');
+  rangeEl = h('span', 'capture-ed-range');
   const fit = toolButton('ui/expand', t('plugin.capture.editor.fit', null, 'Fit the timeline'), () => tl?.zoomToFit());
-  const back = toolButton('ui/rotate-left', t('plugin.capture.editor.start', null, 'Back to the start'), () => seek(0));
-  transport.append(back, playBtn, timeEl, h('span', 'capture-bar-spacer'), fit);
+  const prev = toolButton('ui/skip-previous', t('plugin.capture.editor.prevEdit', null, 'Previous edit (Up)'), () => { const p = editPoints().filter((x) => x < clock.t - 1e-3).pop(); if (p != null) seek(p); });
+  const next = toolButton('ui/skip-next', t('plugin.capture.editor.nextEdit', null, 'Next edit (Down)'), () => { const p = editPoints().find((x) => x > clock.t + 1e-3); if (p != null) seek(p); });
+  const markIn = toolButton('ui/ramp-left', t('plugin.capture.editor.markIn', null, 'Mark In (I)'), () => { inPt = clock.t; if (outPt != null && outPt <= inPt) outPt = null; renderRange(); });
+  const markOut = toolButton('ui/ramp-right', t('plugin.capture.editor.markOut', null, 'Mark Out (O)'), () => { outPt = clock.t; if (inPt != null && inPt >= outPt) inPt = null; renderRange(); });
+  transport.append(prev, playBtn, next, timeEl, markIn, markOut, rangeEl, h('span', 'capture-bar-spacer'), fit);
   wrap.append(stageEl, transport);
-  const ro = new ResizeObserver(() => fitStage());
+  const ro = new ResizeObserver(() => { fitStage(); player?.resized(); });
   ro.observe(wrap);
   return wrap;
+}
+
+function renderRange() {
+  if (!rangeEl) return;
+  rangeEl.textContent = '';
+  if (inPt == null && outPt == null) { tl?.render(); return; }
+  rangeEl.append(h('span', '', `${formatTimecode(inPt ?? 0, 1)} – ${formatTimecode(outPt ?? duration(), 1)}`),
+    toolButton('ui/close', t('plugin.capture.editor.clearRange', null, 'Clear In and Out (Alt+X)'), () => { inPt = null; outPt = null; renderRange(); }));
+  tl?.render();
 }
 
 function fitStage() {
@@ -335,160 +621,34 @@ function fitStage() {
   if (hh > ah) { hh = ah; w = hh * ratio; }
   stageEl.style.width = `${Math.round(w)}px`;
   stageEl.style.height = `${Math.round(hh)}px`;
-  stageEl.style.setProperty('--stage-scale', String(w / project.width));
 }
 
-function rectStyle(el, r) {
-  el.style.left = `${r.x * 100}%`;
-  el.style.top = `${r.y * 100}%`;
-  el.style.width = `${r.w * 100}%`;
-  el.style.height = `${r.h * 100}%`;
+function onTime(tt) {
+  clock.t = tt;
+  tl?.setPlayhead(tt, { follow: !!player?.playing });
+  if (timeEl) timeEl.textContent = formatTimecode(tt, 1);
+  // The inspector's key diamonds depend on the playhead.
+  if (!player?.playing && selectedId && sideTab === 'inspect') {
+    clearTimeout(sideTimer);
+    sideTimer = setTimeout(() => { if (!sideEl?.contains(document.activeElement)) renderSide(); }, 250);
+  }
 }
 
-function syncPlayers(tt, hard = false) {
-  if (!project) return;
-  const live = new Set();
-  const order = new Map(project.tracks.map((x, i) => [x.id, i]));
-  const audioMedia = new Set();
-  for (const c of project.clips) {
-    if (c.ghost) continue;
-    const tr = track(c.track);
-    const m = media(c.media);
-    if (!m || !tr) continue;
-    const active = tt >= c.at && tt < c.at + clipLen(c);
-    if (!active) continue;
-    const isAudio = tr.kind === 'audio';
-    if (isAudio) {
-      // One player per media for sound in the preview: a recording's mic and
-      // desktop tracks play as its mix (the export uses each track exactly).
-      if (audioMedia.has(c.media) || tr.muted || !c.volume) continue;
-      audioMedia.add(c.media);
-    } else if (tr.hidden) continue;
-    live.add(c.id);
-    let el = players.get(c.id);
-    if (!el) {
-      el = document.createElement(isAudio ? 'audio' : (m.kind === 'image' ? 'img' : 'video'));
-      el.className = `capture-ed-layer${isAudio ? ' is-audio' : ''}`;
-      if (el.tagName !== 'IMG') { el.preload = 'auto'; el.playsInline = true; }
-      el.src = mediaUrl(m);
-      players.set(c.id, el);
-      stageInner.appendChild(el);
-    }
-    if (!isAudio) {
-      rectStyle(el, c.rect || { x: 0, y: 0, w: 1, h: 1 });
-      el.style.zIndex = String(10 + (order.get(c.track) || 0));
-      el.style.opacity = String(c.opacity ?? 1);
-      el.style.borderRadius = c.radius ? `${(c.radius * Math.min(c.rect.w * project.width, c.rect.h * project.height) / 2) * Number(getComputedStyle(stageEl).getPropertyValue('--stage-scale') || 1)}px` : '';
-    }
-    if (el.tagName === 'IMG') continue;
-    const want = c.in + (tt - c.at) * c.speed;
-    el.muted = isAudio ? false : !(c.volume > 0) || tr.muted;
-    el.volume = Math.min(1, Math.max(0, (c.volume ?? 1) * (tr.volume ?? 1)));
-    el.playbackRate = c.speed;
-    if (hard || Math.abs((el.currentTime || 0) - want) > (playing ? 0.3 : 0.04)) {
-      try { el.currentTime = want; } catch (_) { /* not ready */ }
-    }
-    if (playing && el.paused) el.play().catch(() => {});
-    if (!playing && !el.paused) el.pause();
+let lastError = '';
+function onState(s) {
+  if (!playBtn) return;
+  playBtn.querySelector('.ui-icon')?.replaceWith(icon(s.playing ? 'ui/pause' : 'ui/play', { size: 16 }));
+  statusEl.hidden = !(s.playing && s.waiting);
+  statusEl.textContent = '';
+  if (!statusEl.hidden) statusEl.append(spinner(), h('span', '', t('plugin.capture.preview.rendering', null, 'Rendering…')));
+  if (s.error && s.error !== lastError) {
+    lastError = s.error;
+    toast(t('plugin.capture.preview.failed', { error: s.error }, `Preview: ${s.error}`), { type: 'error', duration: 7000 });
   }
-  for (const [id, el] of players) {
-    if (!live.has(id)) {
-      if (el.pause) el.pause();
-      el.remove();
-      players.delete(id);
-    }
-  }
-  // Graphics.
-  const liveO = new Set();
-  for (const o of project.overlays) {
-    if (o.ghost && !selectedId) continue;
-    if (tt < o.at || tt >= o.at + o.dur) continue;
-    liveO.add(o.id);
-    let f = frames.get(o.id);
-    const src = `/api/capture/overlay/${encodeURIComponent(project.id)}/${encodeURIComponent(o.id)}?r=${project.revision}`;
-    if (!f || f.dataset.src !== src) {
-      f?.remove();
-      f = document.createElement('iframe');
-      f.className = 'capture-ed-overlay';
-      f.setAttribute('sandbox', 'allow-scripts');
-      f.setAttribute('scrolling', 'no');
-      f.dataset.src = src;
-      f.src = src;
-      f.addEventListener('load', () => post(f, playing ? 'play' : 'seek', clock.t - o.at));
-      frames.set(o.id, f);
-      stageInner.appendChild(f);
-    }
-    rectStyle(f, o.rect);
-    f.style.zIndex = '200';
-    f.style.opacity = String(o.opacity ?? 1);
-    const w = o.rect.w * project.width;
-    const s = Number(getComputedStyle(stageEl).getPropertyValue('--stage-scale') || 1);
-    f.style.width = `${w}px`;
-    f.style.height = `${o.rect.h * project.height}px`;
-    f.style.transform = `scale(${s})`;
-    if (hard || !playing) post(f, 'seek', tt - o.at);
-  }
-  for (const [id, f] of frames) if (!liveO.has(id)) { f.remove(); frames.delete(id); }
-  // Captions.
-  const cap = project.captions.find((c) => tt >= c.at && tt < c.at + c.dur);
-  captionEl.textContent = cap?.text || '';
-  captionEl.hidden = !cap;
-}
-
-function post(frame, kind, tt) {
-  try { frame.contentWindow?.postMessage({ capture: kind, t: Math.max(0, tt) }, '*'); } catch (_) { /* noop */ }
 }
 
 function seek(tt) {
-  clock.t = Math.max(0, Math.min(tt, duration() || 0));
-  clock.from = clock.t;
-  clock.at = performance.now();
-  tl?.setPlayhead(clock.t, { follow: playing });
-  if (timeEl) timeEl.textContent = formatTimecode(clock.t, 1);
-  syncPlayers(clock.t, true);
-  if (playing) for (const [id, f] of frames) {
-    const o = project.overlays.find((x) => x.id === id);
-    if (o) post(f, 'play', clock.t - o.at);
-  }
-}
-
-function togglePlay() {
-  if (playing) pause(); else play();
-}
-
-function play() {
-  if (!project || playing) return;
-  if (clock.t >= duration() - 0.05) clock.t = 0;
-  playing = true;
-  clock.from = clock.t;
-  clock.at = performance.now();
-  playBtn.querySelector('.ui-icon')?.replaceWith(icon('ui/pause', { size: 16 }));
-  syncPlayers(clock.t, true);
-  for (const [id, f] of frames) {
-    const o = project.overlays.find((x) => x.id === id);
-    if (o) post(f, 'play', clock.t - o.at);
-  }
-  const loop = () => {
-    if (!playing) return;
-    clock.t = clock.from + (performance.now() - clock.at) / 1000;
-    if (clock.t >= duration()) { pause(); seek(duration()); return; }
-    tl?.setPlayhead(clock.t, { follow: true });
-    timeEl.textContent = formatTimecode(clock.t, 1);
-    syncPlayers(clock.t);
-    raf = requestAnimationFrame(loop);
-  };
-  raf = requestAnimationFrame(loop);
-}
-
-function pause() {
-  playing = false;
-  cancelAnimationFrame(raf);
-  playBtn?.querySelector('.ui-icon')?.replaceWith(icon('ui/play', { size: 16 }));
-  for (const el of players.values()) el.pause?.();
-  for (const [id, f] of frames) {
-    const o = project?.overlays.find((x) => x.id === id);
-    if (o) post(f, 'seek', clock.t - o.at);
-  }
+  player?.seek(tt);
 }
 
 /* ── side panel: inspector, text, AI ────────────────────────── */
@@ -500,6 +660,7 @@ function buildSide() {
 
 function renderSide() {
   if (!sideEl || !project) return;
+  const scroll = sideEl.querySelector('.capture-ed-side-body')?.scrollTop || 0;
   sideEl.textContent = '';
   const strip = tabStrip({ label: t('plugin.capture.editor.panels', null, 'Panels'), className: 'capture-ed-tabs', windowBar: false });
   for (const [id, label] of [['inspect', t('plugin.capture.editor.inspect', null, 'Clip')], ['text', t('plugin.capture.editor.text', null, 'Text')], ['ai', t('plugin.capture.editor.ai', null, 'AI')]]) {
@@ -512,16 +673,7 @@ function renderSide() {
   if (sideTab === 'inspect') renderInspector(body);
   else if (sideTab === 'text') renderText(body);
   else renderAI(body);
-}
-
-function num(label, value, { min = 0, max = 1, step = 0.01, fmt = (v) => v, onChange }) {
-  const s = slider({ min, max, step, value, onInput: (v) => { out.textContent = fmt(v); } });
-  s.addEventListener('change', () => onChange(Number(s.value)));
-  s.setAttribute('aria-label', label);
-  const out = h('span', 'capture-num-out', fmt(value));
-  const row = h('div', 'capture-num');
-  row.append(s, out);
-  return field({ label, control: row });
+  if (sideTab === 'inspect') body.scrollTop = scroll;
 }
 
 function renderInspector(body) {
@@ -531,58 +683,7 @@ function renderInspector(body) {
     return;
   }
   if (item.kind === 'clip') {
-    const c = project.clips.find((x) => x.id === item.id);
-    const tr = track(c.track);
-    body.append(h('h3', 'capture-ed-h', media(c.media)?.label || ''));
-    const speeds = [0.25, 0.5, 1, 1.5, 2, 4, 8];
-    const sp = segmented({
-      label: t('plugin.capture.editor.speed', null, 'Speed'),
-      value: String(speeds.includes(c.speed) ? c.speed : 1),
-      options: speeds.map((v) => ({ value: String(v), label: `${v}×` })),
-      onChange: (v) => ops([{ op: 'set_clip', clip: c.id, speed: Number(v) }]),
-    });
-    body.append(field({ label: t('plugin.capture.editor.speed', null, 'Speed'), control: sp }));
-    body.append(num(t('plugin.capture.editor.volume', null, 'Volume'), c.volume, { max: 2, fmt: (v) => `${Math.round(v * 100)}%`, onChange: (v) => ops([{ op: 'set_clip', clip: c.id, volume: v }]) }));
-    body.append(num(t('plugin.capture.editor.fadeIn', null, 'Fade in'), c.fade_in, { max: 5, step: 0.1, fmt: (v) => `${Number(v).toFixed(1)} s`, onChange: (v) => ops([{ op: 'set_clip', clip: c.id, fade_in: v }]) }));
-    body.append(num(t('plugin.capture.editor.fadeOut', null, 'Fade out'), c.fade_out, { max: 5, step: 0.1, fmt: (v) => `${Number(v).toFixed(1)} s`, onChange: (v) => ops([{ op: 'set_clip', clip: c.id, fade_out: v }]) }));
-    if (tr?.kind === 'video') {
-      const presets = {
-        full: { x: 0, y: 0, w: 1, h: 1 },
-        br: { x: 0.74, y: 0.66, w: 0.22, h: 0.22 * (project.width / project.height) },
-        bl: { x: 0.04, y: 0.66, w: 0.22, h: 0.22 * (project.width / project.height) },
-        left: { x: 0, y: 0, w: 0.5, h: 1 },
-        right: { x: 0.5, y: 0, w: 0.5, h: 1 },
-      };
-      const pl = segmented({
-        label: t('plugin.capture.editor.place', null, 'Placement'),
-        value: Object.entries(presets).find(([, r]) => Math.abs(r.x - c.rect.x) < 0.01 && Math.abs(r.w - c.rect.w) < 0.01)?.[0] || '',
-        options: [
-          { value: 'full', label: t('plugin.capture.editor.full', null, 'Full') },
-          { value: 'br', label: t('plugin.capture.editor.cornerR', null, 'Corner ↘') },
-          { value: 'bl', label: t('plugin.capture.editor.cornerL', null, 'Corner ↙') },
-          { value: 'left', label: t('plugin.capture.editor.half', null, 'Half') },
-        ],
-        onChange: (v) => ops([{ op: 'set_clip', clip: c.id, rect: presets[v], ...(v === 'br' || v === 'bl' ? { radius: 1 } : {}) }]),
-      });
-      body.append(field({ label: t('plugin.capture.editor.place', null, 'Placement'), control: pl }));
-      body.append(num(t('plugin.capture.editor.radius', null, 'Corner roundness'), c.radius, { fmt: (v) => `${Math.round(v * 100)}%`, onChange: (v) => ops([{ op: 'set_clip', clip: c.id, radius: v }]) }));
-      body.append(num(t('plugin.capture.editor.opacity', null, 'Opacity'), c.opacity, { fmt: (v) => `${Math.round(v * 100)}%`, onChange: (v) => ops([{ op: 'set_clip', clip: c.id, opacity: v }]) }));
-    }
-    const m = media(c.media);
-    if (tr?.kind === 'audio' && (m?.tracks?.length || 0) > 1) {
-      const sel = select({
-        options: m.tracks.map((name, i) => ({ value: String(i), label: t(`plugin.capture.editor.track.${name}`, null, name) })),
-        value: String(c.audio_track),
-        onChange: (v) => ops([{ op: 'set_clip', clip: c.id, audio_track: Number(v) }]),
-      });
-      body.append(field({ label: t('plugin.capture.editor.source', null, 'Sound source'), control: sel }));
-    }
-    const actions = h('div', 'capture-ed-actions');
-    actions.append(
-      button({ icon: 'ui/scissors', label: t('plugin.capture.editor.split', null, 'Split at the playhead'), variant: 'ghost', size: 'sm', onClick: () => splitAtPlayhead(c.id) }),
-      button({ icon: 'ui/trash', label: t('plugin.capture.editor.delete', null, 'Delete'), variant: 'ghost', size: 'sm', onClick: () => deleteItem(c.id) }),
-    );
-    body.append(actions);
+    renderClipInspector(body, { project, clip: clipOf(item.id), t: clock.t, ops, split: splitAtPlayhead, remove: deleteItem, kinds: TRANS_KINDS });
   } else if (item.kind === 'overlay') {
     const o = project.overlays.find((x) => x.id === item.id);
     const name = input({ value: o.name || '' });
@@ -747,6 +848,9 @@ function addCaption() {
 
 function exportMenu(anchor) {
   const surface = menuSurface({ className: 'capture-menu', onEscape: () => surface.remove() });
+  if (inPt != null || outPt != null) {
+    surface.appendChild(menuItem({ label: t('plugin.capture.export.range', { from: formatTimecode(inPt ?? 0, 1), to: formatTimecode(outPt ?? duration(), 1) }, `Only In – Out: ${formatTimecode(inPt ?? 0, 1)} – ${formatTimecode(outPt ?? duration(), 1)}`), disabled: true, onClick: () => {} }));
+  }
   const presets = [['source', t('plugin.capture.export.source', null, 'Same as the project')], ['1080p', '1080p'], ['720p', '720p'], ['vertical', t('plugin.capture.export.vertical', null, 'Vertical 9:16 (Shorts, Reels)')], ['square', t('plugin.capture.export.square', null, 'Square 1:1')], ['gif', 'GIF']];
   for (const [id, label] of presets) {
     surface.appendChild(menuItem({ label, onClick: () => { surface.remove(); runExport(id); } }));
@@ -764,7 +868,7 @@ function exportMenu(anchor) {
 
 async function runExport(preset) {
   try {
-    const r = await apiFetch(`/api/capture/projects/${encodeURIComponent(project.id)}/export`, { method: 'POST', body: JSON.stringify({ preset }) });
+    const r = await apiFetch(`/api/capture/projects/${encodeURIComponent(project.id)}/export`, { method: 'POST', body: JSON.stringify({ preset, ...(inPt != null ? { from: inPt } : {}), ...(outPt != null ? { to: outPt } : {}) }) });
     const job = r?.data?.job;
     if (!job) return;
     const note = toast(t('plugin.capture.export.started', null, 'Exporting…'), { duration: 3000 });
@@ -802,16 +906,33 @@ function buildBar() {
   titleInput.setAttribute('aria-label', t('plugin.capture.editor.title', null, 'Project title'));
   titleInput.addEventListener('change', () => ops([{ op: 'set_project', title: titleInput.value.trim() || project.title }]));
   exportBtn = button({ icon: 'ui/download', label: t('plugin.capture.export.label', null, 'Export'), size: 'sm', onClick: (e) => exportMenu(e.currentTarget) });
+  const tools = h('div', 'capture-ed-tools');
+  tools.setAttribute('role', 'group');
+  tools.setAttribute('aria-label', t('plugin.capture.tool.label', null, 'Tools'));
+  for (const [id, ic, , label] of TOOLS) {
+    const b = toolButton(ic, label(), () => setTool(id));
+    toolBtns.set(id, b);
+    tools.appendChild(b);
+  }
+  snapBtn = toolButton('ui/magnet', t('plugin.capture.tool.snap', null, 'Snapping'), () => {
+    snapOn = !snapOn;
+    snapBtn.setAttribute('aria-pressed', String(snapOn));
+    snapBtn.classList.toggle('is-on', snapOn);
+  });
+  snapBtn.setAttribute('aria-pressed', 'true');
+  snapBtn.classList.add('is-on');
+  tools.appendChild(snapBtn);
   const bar = toolbar([
     titleInput,
     toolButton('ui/undo', t('plugin.capture.editor.undo', null, 'Undo'), undo),
-    toolButton('ui/scissors', t('plugin.capture.editor.split', null, 'Split at the playhead'), () => splitAtPlayhead()),
     toolButton('ui/plus', t('plugin.capture.editor.import', null, 'Add media'), importMedia),
     toolButton('ui/type', t('plugin.capture.editor.addCaption', null, 'Add a caption'), addCaption),
+    tools,
     toolButton('ui/magic-wand', t('plugin.capture.editor.ai', null, 'AI'), () => { sideTab = 'ai'; renderSide(); }),
     h('span', 'capture-bar-spacer'),
     exportBtn,
   ], { className: 'capture-ed-bar', label: t('plugin.capture.editor.label', null, 'Editor') });
+  setTool(tool);
   return bar;
 }
 
@@ -826,11 +947,14 @@ function render() {
   root.querySelector('.capture-ed-work').hidden = !has;
   if (!has) return;
   if (document.activeElement !== titleInput) titleInput.value = project.title;
-  tl.setTracks(project.tracks.map((x) => ({ id: x.id, label: x.name || x.id, kind: x.kind, muted: x.muted, hidden: x.hidden, height: x.kind === 'audio' ? 48 : OVERLAY_TRACK_KINDS.has(x.kind) ? 34 : 56 })));
+  tl.setTracks(project.tracks.map((x) => ({ id: x.id, label: x.name || x.id, kind: x.kind, muted: x.muted || (x.kind === 'audio' && project.tracks.some((y) => y.solo) && !x.solo), hidden: x.hidden, locked: x.locked, solo: x.solo, height: x.kind === 'audio' ? 48 : OVERLAY_TRACK_KINDS.has(x.kind) ? 34 : 56 })));
   tl.setItems(itemsFromProject());
   tl.setDuration(duration());
   fitStage();
-  syncPlayers(clock.t, true);
+  if (lastRev !== `${project.id}:${project.revision}`) {
+    lastRev = `${project.id}:${project.revision}`;
+    player?.changed();
+  }
   renderSide();
 }
 
@@ -843,20 +967,24 @@ function mount() {
   work.append(buildBar(), main, buildTimeline());
   root.append(emptyEl, work);
   work.hidden = true;
+  player = previewPlayer({ stage: stageEl, getProject: () => project, onTime, onBand: (list) => tl?.setBand(list), onState });
+  window.addEventListener('keydown', trackAlt, true);
+  window.addEventListener('keyup', trackAlt, true);
   return root;
 }
 
 async function open(id) {
-  pause();
-  clock = { t: 0, at: 0, from: 0 };
+  player?.pause();
+  stopShuttle();
+  clock = { t: 0 };
   selectedId = null;
-  for (const el of players.values()) el.remove();
-  players.clear();
-  for (const f of frames.values()) f.remove();
-  frames.clear();
+  inPt = null;
+  outPt = null;
+  lastRev = null;
   try {
     await load(id);
     tl.zoomToFit();
+    renderRange();
     seek(0);
     startPolling();
   } catch (e) {
@@ -869,11 +997,13 @@ function show() {
 }
 
 function unmount() {
-  pause();
+  stopShuttle();
   stopPolling();
-  for (const el of players.values()) el.remove();
-  players.clear();
-  frames.clear();
+  player?.destroy();
+  player = null;
+  window.removeEventListener('keydown', trackAlt, true);
+  window.removeEventListener('keyup', trackAlt, true);
+  toolBtns.clear();
   tl?.destroy();
   tl = null;
   root?.remove();

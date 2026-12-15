@@ -41,7 +41,7 @@ export { element } from './components/element.js';
 export { placePopover, placeMenu } from './popover.js';
 export { compactToolbar, COMPACT_MAX } from './compact.js';
 export { field, input, textarea, select, selectControl, useSelectMenu, toggle, toggleRow, slider, checkbox, searchBar } from './components/field.js';
-export { card, panel, section, divider, stack, row } from './components/card.js';
+export { card, panel, section, divider, stack, row, disclosure } from './components/card.js';
 export { modal, floating, sheet, tooltip } from './components/overlay.js';
 export { toast, wireToastEvents, spinner, skeleton, progress, emptyState, badge } from './components/feedback.js';
 export { notify, wireNotificationEvents, setQuiet, isQuiet, setDoNotDisturb, isDoNotDisturb, isOpenable } from './components/notifications.js';
@@ -63,7 +63,7 @@ export { confirmDialog, promptDialog, formDialog } from './components/dialog.js'
 export { menuSurface, menuItem } from './components/menu.js';
 export { autocomplete } from './components/autocomplete.js';
 export { tabStrip, tab } from './components/tabs.js';
-export { timeline, wireZoomGestures } from './components/timeline.js';
+export { timeline, wireZoomGestures, snapTime, bandRuns, clampDelta } from './components/timeline.js';
 export { secondsScale, beatsScale, niceStep, formatTimecode } from './components/timeScale.js';
 export { waveform, drawWaveform } from './components/waveform.js';
 export { levelMeter, meterFrac, gainToDb, METER_FLOOR_DB } from './components/levelMeter.js';

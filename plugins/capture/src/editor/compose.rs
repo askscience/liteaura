@@ -56,6 +56,27 @@ pub struct Comp {
 
 pub const WORK: &str = "@WORK@";
 
+/// The `Sources::video` key of a clip's picture: its media, or the
+/// stabilized copy when the clip asks for one (falls back to the media).
+pub fn video_key(c: &Clip, media: &str) -> String {
+    if c.fx.stabilize {
+        format!("stab:{media}")
+    } else {
+        media.to_string()
+    }
+}
+
+/// The `Sources::audio` key of a clip's sound: its media's stream, or the
+/// denoised copy at the clip's strength. A denoised copy that is missing
+/// falls back to the original.
+pub fn audio_key(c: &Clip, media: &str) -> (String, u32) {
+    if c.fx.denoise > 0.0 {
+        (format!("dn{:.1}:{media}", c.fx.denoise), c.audio_track)
+    } else {
+        (media.to_string(), c.audio_track)
+    }
+}
+
 pub fn esc_filter_path(p: &Path) -> String {
     // For filter arguments: escape `\`, `'`, `:` the filtergraph way.
     p.display()
@@ -259,7 +280,13 @@ fn clip_video(cx: &mut Ctx, c: &Clip, u0: f64, u1: f64) -> (String, String, Stri
     let m = p.media(&c.media).unwrap();
     let fps = cx.fps;
     let len = (u1 - u0).max(1.0 / fps as f64);
-    let path = cx.src.video.get(&m.id).cloned().unwrap_or_else(|| m.path.clone());
+    let path = cx
+        .src
+        .video
+        .get(&video_key(c, &m.id))
+        .or_else(|| cx.src.video.get(&m.id))
+        .cloned()
+        .unwrap_or_else(|| m.path.clone());
     let mut chain;
     if cx.is_image(c) {
         let k = cx.input(
@@ -332,12 +359,6 @@ fn clip_video(cx: &mut Ctx, c: &Clip, u0: f64, u1: f64) -> (String, String, Stri
     let (sw, sh) = (even(w as f64 * smax), even(h as f64 * smax));
     let _ = write!(chain, ",scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh}");
     let scale_expr = (!scale_keys.is_empty()).then(|| piecewise(&scale_keys, &var));
-    if let Some(e) = &scale_expr {
-        let _ = write!(
-            chain,
-            ",scale=w='max(2,trunc({w}*({e})/2)*2)':h='max(2,trunc({h}*({e})/2)*2)':eval=frame"
-        );
-    }
     if fx.brightness != 0.0 || fx.contrast != 1.0 || fx.saturation != 1.0 || fx.gamma != 1.0 {
         let _ = write!(
             chain,
@@ -391,13 +412,7 @@ fn clip_video(cx: &mut Ctx, c: &Clip, u0: f64, u1: f64) -> (String, String, Stri
             Path::new(&mpath),
         );
         let (lc, lm) = (cx.label("cv"), cx.label("mk"));
-        let mut mchain = format!("[{mk}:v]format=gray,setpts=PTS-STARTPTS");
-        if let Some(e) = &scale_expr {
-            let _ = write!(
-                mchain,
-                ",scale=w='max(2,trunc({w}*({e})/2)*2)':h='max(2,trunc({h}*({e})/2)*2)':eval=frame"
-            );
-        }
+        let mchain = format!("[{mk}:v]format=gray,setpts=PTS-STARTPTS");
         let _ = write!(cx.f, "{chain}[{lc}];{mchain}[{lm}];");
         chain = if fx.chroma.is_empty() {
             format!("[{lc}][{lm}]alphamerge")
@@ -444,6 +459,14 @@ fn clip_video(cx: &mut Ctx, c: &Clip, u0: f64, u1: f64) -> (String, String, Stri
         );
     }
     let _ = write!(chain, ",trim=duration={len:.4}");
+    // A keyed scale last: the frame changes size every frame, which only
+    // `overlay` takes (colour, keys and masks above run at one size).
+    if let Some(e) = &scale_expr {
+        let _ = write!(
+            chain,
+            ",scale=w='max(2,trunc({w}*({e})/2)*2)':h='max(2,trunc({h}*({e})/2)*2)':eval=frame"
+        );
+    }
     let l = cx.label("l");
     let _ = write!(cx.f, "{chain}[{l}];");
     // Position: the rect's corner, keyed or not; a keyed scale grows
@@ -476,7 +499,7 @@ fn clip_audio(cx: &mut Ctx, c: &Clip, u0: f64, u1: f64) -> Option<String> {
     let (path, stream) = cx
         .src
         .audio
-        .get(&(m.id.clone(), c.audio_track))
+        .get(&audio_key(c, &m.id))
         .cloned()
         .unwrap_or_else(|| (m.path.clone(), c.audio_track));
     let plan = src_plan(c, u0, u1, m.info.duration);

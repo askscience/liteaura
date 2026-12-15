@@ -41,17 +41,55 @@ window sends the rectangle as it moves.
 
 ## Editor
 
-The shared `timeline` (tracks Video, Camera, Graphics, Voice, Sound,
-Captions), a preview that plays the timeline, and a side panel:
+A bar (title, undo, add media, caption, the tools, AI, export), the preview,
+a side panel and the shared `timeline` (tracks Video, Camera, Graphics,
+Voice, Sound, Captions, and any the user adds).
 
-- **Clip**: speed, volume, fades, placement (full, bubble corners, half),
-  corner roundness, opacity, sound source (mix, microphone, desktop); for a
-  graphic its HTML; for a caption its text.
+**Preview.** Rendered by the server with the export's own graph, so it shows
+what the export writes: colour, keys, transitions, graphics and captions
+included ([architecture](architecture.md#editor-preview)). Paused or
+scrubbing it shows one exact frame (a draft from proxies at once, the full
+frame when the playhead rests); playing it appends 2 s pieces to a `<video>`
+through Media Source Extensions and plays 10 s pieces of sound in Web Audio,
+whose clock leads. When the next piece is not rendered yet playback waits
+("Rendering…"). A bar under the ruler shows each piece: green ready, amber
+rendering, half green while a graphic or a stabilized or denoised copy is
+still being prepared, red failed.
+
+**Tools** (bar, and keys): Selection V, Razor C (click cuts the clip and its
+linked partner, Shift cuts every track), Ripple B (an edge drag trims and
+moves what follows), Rolling N (an edge drag moves the cut between two
+clips), Slip Y (a drag changes what a clip shows, not where), Slide U (a
+drag moves a clip between its neighbours), and snapping (magnet: to the
+playhead, clip edges, markers, In and Out). A video brings its sound as a
+linked clip: they select, move, trim and split together; Alt held does one
+alone. Shift or Ctrl click adds to the selection, and the selection moves
+together.
+
+**Track heads**: hide (video) or mute and solo (audio), lock; double-click
+renames; right click adds a video or audio track, moves or deletes one.
+
+**Side panel**:
+
+- **Clip**, in sections that open and close: *Clip* (speed, play backwards,
+  fades), *Motion* (placement, position, scale, rotation, opacity, corner
+  roundness, crop, flip; the diamond sets a keyframe at the playhead, and
+  while a property has keys a change sets one), *Colour* (exposure,
+  contrast, saturation, gamma, temperature, a `.cube` LUT), *Effects* (blur,
+  sharpen, vignette, green screen with key colour, similarity and edge
+  softness, stabilize), *Audio* (volume with keys, gain, noise reduction,
+  sound source, normalize loudness), *Transitions* (at the start or the end
+  of the clip: kind and duration), then split, unlink, freeze frame,
+  duplicate and delete. For a graphic its HTML; for a caption its text.
 - **Text**: the transcript placed on the timeline; click lines and cut them.
 - **AI**: proposals (accept, reject, refine with a note), a free request,
   *Edit everything* with a goal and guidelines, and the graphics style
   (the AI's guide, the user's guidelines, *Keep this style*, *Something
   completely different*).
+
+Right click on a clip: split, ripple delete, unlink or link, play backwards,
+freeze frame, a dissolve at the nearest cut, normalize, duplicate, speed,
+delete.
 
 Every edit is an engine operation (`PUT` with `ops`, see [tools](tools.md)):
 moving, resizing or retyping a caption is `update_caption`, the user's
@@ -59,8 +97,13 @@ guidelines and *Keep this style* are `set_style_user` (which only the window
 may send). The timeline's length is the engine's `duration`, sent with the
 project.
 
-Keys: Space play/pause, S split at the playhead, Delete, arrows (Shift: 5 s),
-Ctrl+Z undo. Ctrl+wheel and pinch zoom the timeline.
+Keys: Space play/pause, J back at real speed, K stop, L play, I and O mark
+In and Out (Alt+X clears them; the export then renders only that range),
+S split at the playhead, Ctrl+K cut every track at the playhead, Delete,
+Shift+Delete ripple delete, Ctrl+C and Ctrl+V copy and paste clips at the
+playhead, Ctrl+D a dissolve at the nearest cut, Left and Right one frame
+(Shift: 5 s), Up and Down the previous and next edit, Home and End, Ctrl+Z
+undo. Ctrl+wheel and pinch zoom the timeline.
 
 ## Top-bar chip
 

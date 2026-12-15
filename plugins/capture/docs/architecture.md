@@ -234,6 +234,44 @@ auto|x264|vaapi`, `--cfr`, `--cbr KBPS`, `--crf N`, `--no-damage`,
 `--no-cursor`, `--threads N` (conversion bands). Use `-noreset` with Xvfb: an
 X server with no clients resets itself and drops the next connection.
 
+## Editor preview
+
+`src/editor/preview.rs`, routes `GET /projects/:id/preview`, `/pieces/:key`
+and `/projects/:id/frame`; the page side is `web/preview.js`.
+
+- **Pieces.** The timeline is cut into 2 s of picture and 10 s of sound.
+  Each piece is `compose()` for its range on the project scaled to the
+  preview's width (every rect, key and blur is relative to the canvas),
+  encoded as fragmented H.264 (VA-API on the Intel GPU, else x264; `-bf 0`,
+  one keyframe) or, for a page without H.264, VP9 in WebM; sound as 48 kHz
+  WAV. A piece's file name is its fingerprint (graph, inputs with size and
+  mtime, output settings), so an edit re-renders only the pieces whose graph
+  changed, a change of volume none of the picture, and an undo finds its
+  pieces still in the cache.
+- **Plan and workers.** Each plan request lists every piece with its state
+  and queues the missing ones from 2 s before the playhead to 30 s after it,
+  nearest first; pieces of the same project no longer in the window leave
+  the queue. Two workers render pieces, one prepares (proxies, stabilized
+  and denoised copies, HTML graphics), all at nice 10. Failures are kept by
+  key and reported once.
+- **Preparations.** A video larger than 960 px gets a proxy (960 px long
+  side, keyframe every 10 frames, CPU scale and VA-API encode) used while
+  the preview is no larger. `stabilize` makes a vid.stab copy once per media
+  (`Sources::video["stab:<media>"]`), `denoise` an `afftdn` WAV per stream
+  and strength (`Sources::audio["dn<s>:<media>"]`), graphics render once per
+  document into `~/.cache/liteaura/capture/graphics/`. The export runs the
+  same preparations (`prepare_for_export`) and reads the same files, at full
+  size and from the originals.
+- **Frames.** An exact frame is `compose()` for one frame, as JPEG, cached
+  by fingerprint: a draft reads proxies, `full` the originals.
+- **Cache.** `~/.cache/liteaura/capture/{preview,frames}`, swept to 3 GB
+  (least recently used first) every 40 writes.
+- **Page.** Paused: the exact frame. Playing: pieces appended to a
+  `SourceBuffer` (`timestampOffset` = the piece's start), sound scheduled in
+  an `AudioContext` whose clock is the playhead; the picture follows it
+  (seek past 0.2 s, else a playback-rate nudge). A missing piece suspends
+  the context until it is ready.
+
 ## Editor preview from the export graph (measured 2026-12-15)
 
 `examples/preview_bench.rs` renders 2 s chunks through `export::build`, the

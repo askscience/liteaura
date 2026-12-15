@@ -967,6 +967,14 @@ pub fn apply(p: &mut Project, op: &Value) -> Result<Vec<String>, String> {
             .position(|c| c.id == id)
             .ok_or_else(|| format!("no clip {id}"))
     };
+    if super::analyze::OPS.contains(&kind) {
+        // Measure first, then store the result as plain operations.
+        let mut created = Vec::new();
+        for o in super::analyze::expand(p, op)? {
+            created.extend(apply(p, &o)?);
+        }
+        return Ok(created);
+    }
     if super::edit::OPS.contains(&kind) {
         let created = super::edit::apply(p, kind, op)?;
         p.sanitize();

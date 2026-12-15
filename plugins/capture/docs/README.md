@@ -62,6 +62,17 @@ with free HTML graphics that keep one visual style.
 - `plugins/capture/tests/e2e/run.sh` (Playwright, under `xvfb-run`, never
   on the live display): a private server on port 18731, the window in
   Chromium, a real recording, the library, a project with a graphic and a
-  caption, an export with the HTML renderer.
+  caption, an export with the HTML renderer. It has its own runtime
+  directory, so the live session's screen lock is never seen or changed.
+  `DRIVE=editor.mjs` runs the editor instead: the exact frame, the render
+  bar, playback through Media Source Extensions, the razor across linked
+  clips, a colour change seen in the preview, a transition from the
+  keyboard. `DRIVE=store.mjs STORE_VIDEO=<video>` takes the store's editor
+  screenshot.
+- `tests/compose_ffmpeg.rs`, `tests/preview_ffmpeg.rs`,
+  `tests/analyze_ffmpeg.rs`: every composition feature through a real
+  ffmpeg (frame counts, a range starting inside a transition), the preview
+  engine (pieces, proxies, the keys an edit changes, denoise, VP9, frames,
+  the cache sweep), loudness and ducking.
 - `examples/spike.rs`, `examples/session.rs`, `examples/camera.rs`: the
   engine's benchmarks and manual checks (see [architecture](./architecture.md)).

@@ -304,29 +304,16 @@ fn run(home: &Path, p: &Project, preset: &Preset, job: &Arc<Mutex<Job>>) -> Resu
         std::env::temp_dir().join(format!("liteaura-capture-export-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&work)?;
     let r = (|| {
-        // HTML graphics first.
-        let mut overlays = HashMap::new();
-        let mut shown: Vec<_> = p.overlays.iter().filter(|o| !o.ghost).collect();
-        if !shown.is_empty() && super::render::renderer().is_none() {
-            job.lock().unwrap().warnings.push(format!(
-                "{} graphics left out: the renderer (liteaura-capture-render) is not installed",
-                shown.len()
-            ));
-            shown.clear();
-        }
-        // Graphics usually take most of an export (a 3D scene renders in
-        // software): their frames move the first 60 %, weighted by length.
-        let weight: f64 = shown.iter().map(|o| o.dur.max(0.04)).sum();
-        let mut before = 0.0;
-        for o in &shown {
-            let share = o.dur.max(0.04) / weight;
-            let file = super::render::render_overlay(p, o, &work, &mut |f| {
-                job.lock().unwrap().progress = (0.6 * (before + share * f as f64)) as f32;
-            })?;
-            before += share;
-            overlays.insert(o.id.clone(), file);
-        }
-        let base = if overlays.is_empty() { 0.0 } else { 0.6 };
+        // Graphics, stabilized and denoised copies first (cached, shared
+        // with the preview): they move the first 60 % when there are any.
+        let (src, warnings) = {
+            let j = job.clone();
+            super::preview::prepare_for_export(p, &mut |f| {
+                j.lock().unwrap().progress = 0.6 * f;
+            })?
+        };
+        job.lock().unwrap().warnings.extend(warnings);
+        let base = if job.lock().unwrap().progress > 0.0 { 0.6 } else { 0.0 };
         job.lock().unwrap().state = "encoding".into();
         let dir = crate::library::capture_dir(home).join("Exports");
         std::fs::create_dir_all(&dir)?;
@@ -342,7 +329,7 @@ fn run(home: &Path, p: &Project, preset: &Preset, job: &Arc<Mutex<Job>>) -> Resu
             .collect();
         let out = unique(&dir.join(format!("{} {}.{ext}", name.trim(), stamp())));
         let backend = encoder::choose(crate::session::va_nodes(), Purpose::Record);
-        let g = build(p, preset, &overlays, &work, &out, &backend)?;
+        let g = build_with(p, preset, &src, &work, &out, &backend)?;
         let mut child = std::process::Command::new("ffmpeg")
             .args(["-progress", "pipe:1"])
             .args(&g.args)

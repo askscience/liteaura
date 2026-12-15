@@ -45,7 +45,7 @@ not always identical.
 | Back registry | `pushBack(handler)`, `popBack()`, `backDepth()` | One "go back" for the phone: panes, modals, sheets and floating panels register while open; `phoneShell.js` pops the newest before going home. |
 | Layout | `toolbar`, `row`, `stack`, `controlGrid`, `controlCard`, `controlGroup` | Shared arrangement; callers supply content and translated labels. `toolbar(children, { className, label, compact, fold })` supports domain layout hooks; `compact: true` folds the row like a window bar. |
 | Selection | `chip`, `segmented`, `swatches` | Chip state has `aria-pressed`; segmented choices support roving keyboard focus and a selection indicator. An option given an `icon` shows it alone on a phone. `swatches` is the same for colours: round swatches (`{ value, color, label }`), an option without a `color` being the "none" choice. |
-| Surfaces | `card`, `panel`, `section`, `divider`, `modal`, `sheet`, `tooltip`, `confirmDialog`, `promptDialog`, `formDialog`, `menuSurface`, `menuItem` | Reuse shared surfaces and dialog focus/lifecycle handling. |
+| Surfaces | `card`, `panel`, `section`, `disclosure` (a section that opens and closes, with head actions), `divider`, `modal`, `sheet`, `tooltip`, `confirmDialog`, `promptDialog`, `formDialog`, `menuSurface`, `menuItem` | Reuse shared surfaces and dialog focus/lifecycle handling. |
 | Tabs | `tabStrip`, `tab` | A window's tab strip (Terminal, Browser): `tabStrip({ label, className })` is the window's top bar (`data-window-bar`, `data-compact="off"`); `tab({ label, title, active, onSelect, onClose, closeLabel, leading, className })` is one tab — flat mono capitals, the active one a pill, its close shown on hover, on the active tab and on focus (always on touch). The owner re-renders the strip from its tab list; domain classes go in `className` as layout hooks. |
 | Media lists | `mediaCard` | Shared keyboard-activatable artwork card used by Radio and YouTube; accepts title, subtitle, source, position, duration and action. Optional `prefix` retains domain layout hooks. |
 | Media home (showcase) | `heroBanner`, `shelf`, `shelfCard` | The "Vetrina" home of Music and Videos. `heroBanner({ items })` is the big banner on top: a picture (or, with `cover`, square artwork on a blurred copy of it) under a scrim, kicker, title, meta and pill actions; several items rotate with dots and an 8 s timer that pauses on hover, focus and reduced motion. `shelf({ title, items, size })` is a titled horizontal row with previous/next buttons (hidden on a phone, where the row scrolls by touch); `size` is `wide` (16:9), `poster`, `square` or `round`. `shelfCard({ title, subtitle, src, badge, duration, progress, live, onClick, onMenu })` is its card, with a source badge, duration, watch progress and a more button. |
@@ -54,7 +54,7 @@ not always identical.
 | Autocomplete | `autocomplete(input, { source, render, onPick, query, debounce, minChars, label })` | Suggestions under a text input (a combobox): debounced async `source(query, { signal })`, stale answers dropped, the first match active, arrows move, Enter/Tab pick, Escape closes the list but not the dialog around it. `render(item)` gives `{ title, sub, avatar: { name, src } }`; `onPick(item, input)` edits the input (Mail's recipients replace the address being typed). A body-level `listbox` placed with `placePopover`, above modals. Returns `{ close, refresh, isOpen, destroy }`. |
 | Popover geometry | `placePopover(popup, anchor)` | Measures the visible viewport, clamps width, chooses above/below placement and limits scrolling height, including a soft keyboard. Call after showing the popup; placement follows scrolling/rotation and releases its observers on close. |
 | Motion | `transition`, `disposeMotion`, `revealRegion`, `enterSurface` | Finite, cancellable transitions that respect reduced motion. |
-| Timelines | `timeline`, `secondsScale`, `beatsScale`, `formatTimecode`, `wireZoomGestures` | Tracks, clips, ruler and playhead for any editor (Capture's editor). Drag moves a clip (across tracks of the same kind), its edges trim it, the ruler and empty lanes seek; Ctrl+wheel and every kind of pinch zoom around the pointer (`wireZoomGestures`, also used by Studio's arranger). Only clips in view are laid out. A scale is seconds/timecode or bars/beats; ticks never crowd at any zoom. See [Timelines](#timelines). |
+| Timelines | `timeline`, `secondsScale`, `beatsScale`, `formatTimecode`, `wireZoomGestures`, `snapTime`, `bandRuns` | Tracks, clips, ruler and playhead for any editor (Capture's editor). Drag moves a clip (across tracks of the same kind), its edges trim it, the ruler and empty lanes seek; Ctrl+wheel and every kind of pinch zoom around the pointer (`wireZoomGestures`, also used by Studio's arranger). Only clips in view are laid out. A scale is seconds/timecode or bars/beats; ticks never crowd at any zoom. See [Timelines](#timelines). |
 | Audio | `waveform`, `drawWaveform`, `levelMeter`, `meterFrac` | A min/max waveform in a canvas (Studio's `[[min,max]]` or Capture's `{rate,min,max}` peaks; one column per pixel, transients kept; the ink is the canvas colour). The mixer meter Studio introduced: instant attack, ~20 dB/s release, 1.5 s hold, latching clip light; `--meter-bg` tints the well. |
 | Quiet mode | `setQuiet(on, owner)`, `isQuiet()` | Do not disturb while something records the screen: notification banners are held and shown when the last owner releases it, so they never end up in a video. |
 | Do not disturb | `setDoNotDisturb(on)`, `isDoNotDisturb()` | The user's switch in the notification center: banners are not shown (critical ones still are) but are still recorded. |
@@ -417,4 +417,17 @@ clip cannot reach before its media's start), `canDrop` says which tracks
 accept an item, `markers()` draws marks and ranges (`className: 'is-cut'`
 hatches a range proposed for removal), and an item with `ghost: true` draws
 dashed (a proposal not yet accepted).
+
+Editing tools: `mode()` answers `select`, `razor` (a click calls
+`onRazor(id, t, e)`), `slip` (a drag calls `onSlip(id, { delta })` and leaves
+the clip in place) or `slide` (a drag moves the clip on its track and calls
+`onSlide`); trims report the `mode` too, so the owner can turn an edge drag
+into a ripple or a rolling edit. `groupOf(id)` lists items that move with a
+dragged one (linked clips, the rest of the selection): they move by the same
+delta and `onMove` gets `{ delta, group }`. `snap(t, item)` decides where an
+edge lands (`snapTime(t, points, tolerance)` picks the nearest point in
+reach). `setBand([{ from, to, state }])` draws a render bar under the ruler
+(`ready`, `busy`, `queued`, `partial`, `failed`; neighbours in the same
+state join, see `bandRuns`). `headWidth` sets the track head width. Items
+with `locked: true` cannot be dragged.
 

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { secondsScale, beatsScale, niceStep, formatTimecode } from '../../ui/components/timeScale.js';
 import { meterFrac, gainToDb, METER_FLOOR_DB } from '../../ui/components/levelMeter.js';
+import { snapTime, bandRuns, clampDelta } from '../../ui/components/timeline.js';
 
 let failed = 0;
 function check(name, fn) {
@@ -65,6 +66,27 @@ check('meter range is -60…+6 dBFS', () => {
   assert.ok(Math.abs(meterFrac(1) - 60 / 66) < 1e-9);
   assert.equal(meterFrac(4), 1);
   assert.ok(Math.abs(gainToDb(0.5) + 6.0206) < 1e-3);
+});
+
+check('snapping picks the nearest point in reach', () => {
+  assert.equal(snapTime(4.03, [0, 4, 4.1, 9], 0.08), 4);
+  assert.equal(snapTime(4.07, [0, 4, 4.1, 9], 0.08), 4.1);
+  assert.equal(snapTime(5, [0, 4, 9], 0.08), 5);
+});
+
+check('the render bar joins pieces in the same state', () => {
+  const runs = bandRuns([
+    { from: 2, to: 4, state: 'ready' }, { from: 0, to: 2, state: 'ready' },
+    { from: 4, to: 6, state: 'busy' }, { from: 6, to: 7, state: 'ready' },
+  ]);
+  assert.deepEqual(runs, [
+    { from: 0, to: 4, state: 'ready' }, { from: 4, to: 6, state: 'busy' }, { from: 6, to: 7, state: 'ready' },
+  ]);
+});
+
+check('a group never moves before zero', () => {
+  assert.equal(clampDelta(-5, [3, 1.5]), -1.5);
+  assert.equal(clampDelta(2, [3, 1.5]), 2);
 });
 
 if (failed) { console.error(`${failed} failed`); process.exit(1); }

@@ -65,6 +65,9 @@ pub fn specs() -> Vec<RouteSpec> {
         RouteSpec::post("/api/capture/projects/:id/export", "proj_export"),
         RouteSpec::get("/api/capture/projects/:id/summary", "proj_summary"),
         RouteSpec::post("/api/capture/projects/:id/transcribe", "proj_transcribe"),
+        RouteSpec::get("/api/capture/projects/:id/preview", "proj_preview"),
+        RouteSpec::get("/api/capture/projects/:id/frame", "proj_frame"),
+        RouteSpec::get("/api/capture/pieces/:name", "piece"),
         RouteSpec::get("/api/capture/jobs/:id", "job_get"),
         RouteSpec::get("/api/capture/overlay/:project/:id", "overlay_html"),
     ]
@@ -114,6 +117,9 @@ pub fn handle(ctx: &Arc<PluginCtx>, tag: &str) -> Option<RouteHandler> {
         "job_get" => editor::routes::job(),
         "proj_summary" => editor::routes::summary(),
         "proj_transcribe" => editor::routes::transcribe(),
+        "proj_preview" => editor::routes::preview_plan(),
+        "proj_frame" => editor::routes::preview_frame(),
+        "piece" => editor::routes::preview_piece(),
         "overlay_html" => editor::routes::overlay_html(),
         _ => return None,
     })

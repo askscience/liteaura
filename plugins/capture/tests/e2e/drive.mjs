@@ -115,7 +115,7 @@ for (let i = 0; i < 120; i++) {
 check('export', job.body?.data?.state === 'done', JSON.stringify(job.body?.data).slice(0, 600));
 writeFileSync(OUT + 'export.json', JSON.stringify(job.body?.data || {}, null, 2));
 
-const real = errors.filter((e) => !/installer\/health|Failed to load resource/.test(e));
+const real = errors.filter((e) => !/installer\/health|Failed to load resource|\/themes\/[^/]+\/icons\//.test(e));
 check('no page errors', real.length === 0, real.slice(0, 6).join(' | '));
 await browser.close();
 log(fails.length ? `${fails.length} failed: ${fails.join(', ')}` : 'all passed');

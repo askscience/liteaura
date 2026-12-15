@@ -109,3 +109,32 @@ export function row(children = [], { gap = 10, className = '' } = {}) {
   }
   return el;
 }
+
+/**
+ * Collapsible section: a summary row that opens and closes its body.
+ * `actions` sit at the end of the head (clicks on them do not toggle).
+ *
+ *   disclosure({ title: 'Colour', open: true, children: [...], onToggle })
+ */
+export function disclosure(o = {}) {
+  const el = document.createElement('details');
+  el.className = `ui-disclosure${o.className ? ` ${o.className}` : ''}`;
+  if (o.open) el.open = true;
+  const head = document.createElement('summary');
+  head.className = 'ui-disclosure-head';
+  const title = document.createElement('span');
+  title.className = 'ui-disclosure-title';
+  title.textContent = o.title || '';
+  head.appendChild(title);
+  for (const a of [].concat(o.actions || []).filter(Boolean)) {
+    a.addEventListener('click', (e) => e.stopPropagation());
+    head.appendChild(a);
+  }
+  const body = document.createElement('div');
+  body.className = 'ui-disclosure-body';
+  for (const node of [].concat(o.children || [])) if (node) body.appendChild(node);
+  el.append(head, body);
+  el.body = body;
+  el.addEventListener('toggle', () => o.onToggle?.(el.open));
+  return el;
+}

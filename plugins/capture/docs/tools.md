@@ -39,7 +39,18 @@ model reads [`skills/capture.md`](../skills/capture.md).
 `delete_clip`, `cut_ranges` (timeline ranges on every track, gaps closed),
 `add_overlay`, `update_overlay`, `delete_overlay`, `add_caption`,
 `update_caption`, `set_captions`, `delete_caption`, `add_marker`, `set_style`,
-`set_track`, `set_project`. Each is validated and clamped ([`src/editor/project.rs`](../src/editor/project.rs));
+`set_track`, `set_project`; the cutting tools in
+[`src/editor/edit.rs`](../src/editor/edit.rs): `razor`, `ripple_delete`,
+`close_gaps`, `ripple_trim`, `roll`, `slip`, `slide`, `duplicate`,
+`lift_range`, `insert_media`, `freeze_frame`, `link`, `unlink`, `add_track`,
+`delete_track`, `move_track`, effects `set_fx`, keyframes `set_keys`,
+`add_key`, `delete_key`, transitions `add_transition`, `set_transition`,
+`delete_transition`; and two that listen first
+([`src/editor/analyze.rs`](../src/editor/analyze.rs)): `normalize` measures
+each clip's loudness (EBU R128) and stores a gain for -16 LUFS, `duck` hears
+where the voice speaks (`silencedetect`) and stores volume keys that lower
+the music there. Linked clips (a video and its sound) move, trim and split
+together unless an operation says `alone`. Each is validated and clamped ([`src/editor/project.rs`](../src/editor/project.rs));
 a list applies all or nothing, and an error names the operation that failed so
 the model can correct itself. The editor window sends the same operations,
 plus `set_style_user{user?, locked?}` — the person's own guidelines and the

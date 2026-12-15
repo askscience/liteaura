@@ -53,6 +53,9 @@ their own threads, because the host polls a body after the handler returns.
 | `PUT` | `/api/capture/projects/:id` | `{ revision?, project?, ops?, import?, place?, restore?, accept?, reject? }` — a stale `revision` answers `conflict`. Answers the saved project with `versions`, `created` and `duration`. `restore` is one step of Undo (the restored version leaves the history). |
 | `DELETE` | `/api/capture/projects/:id` | Delete the project and its history. |
 | `GET` | `/api/capture/projects/:id/summary` | What the AI sees (transcript on the timeline, events, scenes). |
+| `GET` | `/api/capture/projects/:id/preview?t=&w=&ahead=` | The preview plan: `{ width, height, fps, duration, mime, video: [{ from, to, key, state, partial }], audio: [...], pending, preparing, error }`. Pieces are 2 s of picture and 10 s of sound; `state` is `ready`, `busy`, `queued`, `idle` or `failed`. Queues the pieces from `t - 2` to `t + ahead` (default 30 s), nearest first, at `w` pixels wide, and their preparations (proxies, stabilized and denoised copies, graphics). |
+| `GET` | `/api/capture/pieces/:key.mp4` `:key.wav` | A rendered piece: fragmented H.264 for Media Source Extensions, or 48 kHz stereo WAV. The key is the hash of its graph and inputs, so the answer is cacheable for good. |
+| `GET` | `/api/capture/projects/:id/frame?t=&w=&full=` | One exact frame (JPEG) from the export's graph; `full` reads the originals instead of proxies. |
 | `POST` | `/api/capture/projects/:id/transcribe` | Transcribe every media's voice through the Whisper sidecar (`POST /stt/transcribe`). |
 | `POST` | `/api/capture/projects/:id/export` | `{ preset: source\|1080p\|720p\|4k\|vertical\|square\|gif }` or `{ options }` → `{ job }`. 1080p, 720p and 4K keep the whole picture with bars; vertical and square crop to fill. |
 | `GET` | `/api/capture/jobs/:id` | Export progress: `{ state, progress, output, error }`. |

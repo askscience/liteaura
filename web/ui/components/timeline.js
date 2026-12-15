@@ -10,18 +10,25 @@
  *     onSelect: (id, e) => {}, onMove: (id, { start, track }) => {},
  *     onTrim: (id, { start, end }) => {}, onSeek: (t) => {},
  *     renderItem: (el, item, { scale }) => {},   // waveforms, thumbnails
- *     renderHead: (track) => Node,
+ *     renderHead: (track) => Node, headWidth: 132,
  *     contextMenu: (id, e) => {},
+ *     mode: () => 'select' | 'razor' | 'slip' | 'slide',
+ *     groupOf: (id) => [ids that move with it],   // linked clips, selection
+ *     onRazor: (id, t) => {}, onSlip: (id, { delta }) => {},
+ *     onSlide: (id, { delta }) => {},
  *   });
  *   tl.setItems(items); tl.setPlayhead(t); tl.zoomToFit(); tl.destroy();
+ *   tl.setBand([{ from, to, state }]);   // a render bar under the ruler
  *
- * Drag a clip to move it (across tracks too), its edges to trim it; the
- * ruler and empty lanes seek. Ctrl+wheel and every kind of pinch zoom
+ * Drag a clip to move it (across tracks too, its group along), its edges to
+ * trim it; the ruler and empty lanes seek. In razor mode a click cuts, in
+ * slip mode a drag moves the content under a clip, in slide mode a drag
+ * moves the clip between its neighbours. Ctrl+wheel and every kind of pinch zoom
  * around the pointer ([`wireZoomGestures`], shared with Studio's arranger).
  * Only clips in view are laid out, so long projects stay light.
  */
 
-const HEAD_W = 132;
+const DEFAULT_HEAD_W = 132;
 const EDGE = 7;
 
 /**
@@ -101,6 +108,43 @@ export function wireZoomGestures(el, { getZoom, setZoom, centerX }) {
   return () => { for (const [t, type, fn, opts] of on) t.removeEventListener(type, fn, opts); };
 }
 
+/**
+ * The nearest of `points` to `t` within `tol` seconds, else `t`.
+ * @param {number} t @param {number[]} points @param {number} tol
+ */
+export function snapTime(t, points, tol) {
+  let best = t;
+  let d = tol;
+  for (const p of points) {
+    const e = Math.abs(p - t);
+    if (e <= d) { d = e; best = p; }
+  }
+  return best;
+}
+
+/**
+ * Join neighbouring pieces in the same state into runs, for the render bar.
+ * @param {{ from: number, to: number, state: string }[]} list
+ */
+export function bandRuns(list) {
+  const out = [];
+  for (const x of [...(list || [])].sort((a, b) => a.from - b.from)) {
+    const last = out[out.length - 1];
+    if (last && last.state === x.state && Math.abs(last.to - x.from) < 1e-6) last.to = x.to;
+    else out.push({ from: x.from, to: x.to, state: x.state });
+  }
+  return out;
+}
+
+/**
+ * How far a group may move: a `delta` that keeps every start at 0 or later.
+ * @param {number} delta @param {number[]} starts
+ */
+export function clampDelta(delta, starts) {
+  const min = Math.min(...starts);
+  return Math.max(delta, -min);
+}
+
 function div(cls) {
   const d = document.createElement('div');
   d.className = cls;
@@ -118,6 +162,7 @@ export function timeline(o = {}) {
   let duration = o.duration ?? 0;
   let playhead = 0;
   let selected = new Set(o.selected || []);
+  const HEAD_W = o.headWidth ?? DEFAULT_HEAD_W;
 
   const root = div(`ui-timeline${o.className ? ` ${o.className}` : ''}`);
   root.style.setProperty('--tl-head', `${HEAD_W}px`);
@@ -132,6 +177,10 @@ export function timeline(o = {}) {
   const head = div('ui-tl-playhead');
   head.setAttribute('aria-hidden', 'true');
   const marks = div('ui-tl-marks');
+  const band = div('ui-tl-band');
+  band.setAttribute('aria-hidden', 'true');
+  rulerTicks.appendChild(band);
+  let bandList = [];
   content.append(ruler, lanes, marks, head);
   scroller.appendChild(content);
   root.appendChild(scroller);
@@ -152,6 +201,8 @@ export function timeline(o = {}) {
     const from = scale.fromPx(Math.max(0, scroller.scrollLeft - 40));
     const to = scale.fromPx(scroller.scrollLeft + (scroller.clientWidth || 800) + 40);
     rulerTicks.textContent = '';
+    rulerTicks.appendChild(band);
+    layoutBand();
     for (const tk of scale.ticks(from, to)) {
       const d = div(`ui-tl-tick${tk.major ? ' is-major' : ''}`);
       d.style.transform = `translateX(${scale.toPx(tk.t)}px)`;
@@ -229,6 +280,16 @@ export function timeline(o = {}) {
     for (const [id, el] of itemEls) if (!live.has(id)) { el.remove(); itemEls.delete(id); }
   }
 
+  function layoutBand() {
+    band.textContent = '';
+    for (const r of bandRuns(bandList)) {
+      const d = div(`ui-tl-band-run is-${r.state}`);
+      d.style.transform = `translateX(${scale.toPx(r.from)}px)`;
+      d.style.width = `${Math.max(1, scale.toPx(r.to - r.from))}px`;
+      band.appendChild(d);
+    }
+  }
+
   function layoutMarks() {
     marks.textContent = '';
     for (const m of o.markers?.() || []) {
@@ -299,11 +360,21 @@ export function timeline(o = {}) {
     if (!it) return;
     const r = clipEl.getBoundingClientRect();
     const edge = e.clientX - r.left < EDGE ? 'l' : r.right - e.clientX < EDGE ? 'r' : null;
-    if (e.shiftKey) { selected.has(id) ? selected.delete(id) : selected.add(id); }
+    const mode = o.mode?.() || 'select';
+    if (mode === 'razor') {
+      if (!it.locked) o.onRazor?.(id, o.snap ? o.snap(tOf(e.clientX), null) : tOf(e.clientX), e);
+      return;
+    }
+    if (e.shiftKey || e.ctrlKey || e.metaKey) { selected.has(id) ? selected.delete(id) : selected.add(id); }
     else if (!selected.has(id)) { selected = new Set([id]); }
     o.onSelect?.(id, e);
     if (it.locked) { render(); return; }
-    drag = { kind: edge ? `trim-${edge}` : 'move', id, x0: e.clientX, y0: e.clientY, start: it.start, end: it.end, track: it.track, moved: false };
+    const kind = edge ? `trim-${edge}` : mode === 'slip' ? 'slip' : mode === 'slide' ? 'slide' : 'move';
+    const group = kind === 'move'
+      ? (o.groupOf?.(id) || []).filter((g) => g !== id).map((g) => items.find((x) => x.id === g)).filter((g) => g && !g.locked)
+        .map((g) => ({ it: g, start: g.start, end: g.end }))
+      : [];
+    drag = { kind, mode, id, x0: e.clientX, y0: e.clientY, start: it.start, end: it.end, track: it.track, moved: false, group, delta: 0 };
     scroller.setPointerCapture(e.pointerId);
     render();
   });
@@ -324,12 +395,22 @@ export function timeline(o = {}) {
     if (!drag.moved && Math.abs(e.clientX - drag.x0) < 3 && Math.abs(e.clientY - drag.y0) < 3) return;
     drag.moved = true;
     const snap = (t) => (o.snap ? o.snap(t, it) : scale.snap(t));
-    if (drag.kind === 'move') {
+    if (drag.kind === 'move' || drag.kind === 'slide') {
       const len = drag.end - drag.start;
-      it.start = Math.max(0, snap(drag.start + dt));
+      const delta = clampDelta(snap(drag.start + dt) - drag.start, [drag.start, ...drag.group.map((g) => g.start)]);
+      drag.delta = delta;
+      it.start = drag.start + delta;
       it.end = it.start + len;
-      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.ui-tl-lane');
-      if (over && over.dataset.track && (!o.canDrop || o.canDrop(it, over.dataset.track))) it.track = over.dataset.track;
+      for (const g of drag.group) { g.it.start = g.start + delta; g.it.end = g.end + delta; }
+      if (drag.kind === 'move') {
+        const over = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.ui-tl-lane');
+        if (over && over.dataset.track && (!o.canDrop || o.canDrop(it, over.dataset.track))) it.track = over.dataset.track;
+      }
+    } else if (drag.kind === 'slip') {
+      drag.delta = dt;
+      const el = itemEls.get(it.id);
+      if (el) el.dataset.slip = `${dt >= 0 ? '+' : ''}${dt.toFixed(2)} s`;
+      return;
     } else if (drag.kind === 'trim-l') {
       it.start = Math.min(drag.end - 0.05, Math.max(o.minStart?.(it, drag) ?? 0, snap(drag.start + dt)));
     } else {
@@ -345,8 +426,10 @@ export function timeline(o = {}) {
     if (d.kind === 'seek' || !d.moved) return;
     const it = items.find((x) => x.id === d.id);
     if (!it) return;
-    if (d.kind === 'move') o.onMove?.(d.id, { start: it.start, track: it.track, from: { start: d.start, track: d.track } });
-    else o.onTrim?.(d.id, { start: it.start, end: it.end, edge: d.kind === 'trim-l' ? 'start' : 'end', from: { start: d.start, end: d.end } });
+    if (d.kind === 'move') o.onMove?.(d.id, { start: it.start, track: it.track, delta: d.delta, group: d.group.map((g) => g.it.id), from: { start: d.start, track: d.track } });
+    else if (d.kind === 'slide') o.onSlide?.(d.id, { delta: d.delta });
+    else if (d.kind === 'slip') { const el = itemEls.get(d.id); if (el) delete el.dataset.slip; o.onSlip?.(d.id, { delta: d.delta }); }
+    else o.onTrim?.(d.id, { start: it.start, end: it.end, edge: d.kind === 'trim-l' ? 'start' : 'end', mode: d.mode, from: { start: d.start, end: d.end } });
   };
   scroller.addEventListener('pointerup', endDrag);
   scroller.addEventListener('pointercancel', endDrag);
@@ -373,6 +456,8 @@ export function timeline(o = {}) {
     setItems(next) { items = next; render(); },
     setTracks(next) { tracks = next; render(); },
     setDuration(d) { duration = d; layoutRuler(); },
+    setBand(list) { bandList = list || []; layoutBand(); },
+    get playhead() { return playhead; },
     setPlayhead(t, { follow = false } = {}) {
       playhead = Math.max(0, t);
       placeHead();

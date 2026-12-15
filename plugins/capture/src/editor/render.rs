@@ -364,3 +364,45 @@ mod tests {
         assert!(frag.starts_with("<!doctype html><html><head><meta charset"));
     }
 }
+
+/// Where a graphic's rendered frames are kept: keyed by everything that
+/// shapes them (the assembled document, size, rate and length), so the
+/// preview and the export share one render and an unchanged graphic never
+/// renders twice.
+pub fn cache_path(p: &Project, o: &Overlay) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let w = (((o.rect.w * p.width as f64).round() as u32).max(16)) & !1;
+    let h = (((o.rect.h * p.height as f64).round() as u32).max(16)) & !1;
+    let mut a = std::collections::hash_map::DefaultHasher::new();
+    let mut b = std::collections::hash_map::DefaultHasher::new();
+    "capture-graphic-1".hash(&mut b);
+    for x in [&mut a, &mut b] {
+        document(p, o, w, h).hash(x);
+        (w, h, p.fps, format!("{:.3}", o.dur)).hash(x);
+    }
+    super::media::cache_dir()
+        .join("graphics")
+        .join(format!("{:016x}{:016x}.mkv", a.finish(), b.finish()))
+}
+
+/// Render a graphic unless its frames are already in the cache.
+pub fn render_cached(p: &Project, o: &Overlay, progress: &mut dyn FnMut(f32)) -> Result<PathBuf> {
+    let out = cache_path(p, o);
+    if out.is_file() {
+        progress(1.0);
+        return Ok(out);
+    }
+    let work = std::env::temp_dir().join(format!("liteaura-capture-g-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&work)?;
+    let r = (|| {
+        let file = render_overlay(p, o, &work, progress)?;
+        let dir = out.parent().ok_or("no cache dir")?;
+        std::fs::create_dir_all(dir)?;
+        let tmp = dir.join(format!(".{}.part", uuid::Uuid::new_v4()));
+        std::fs::copy(&file, &tmp)?;
+        std::fs::rename(&tmp, &out)?;
+        Ok(out.clone())
+    })();
+    let _ = std::fs::remove_dir_all(&work);
+    r
+}

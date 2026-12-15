@@ -40,8 +40,27 @@
   gamma, temperature, `.cube` LUT), chroma key, blur, sharpen, vignette,
   volume curves and gain. Cuts take transitions (dissolve, dip to black
   or white, wipes, slides, zoom, circle) on picture and sound.
-- One compositor builds the ffmpeg graph for the export and for every
-  piece of the preview, so the preview shows what the export writes.
+- Capture's preview is rendered by the server with the export's own
+  graph: a paused or scrubbed playhead shows the exact frame, playback
+  plays 2 s pieces of picture through Media Source Extensions and 10 s of
+  sound in Web Audio. Pieces are named by the hash of what they show, so an
+  edit re-renders only what it touched; proxies (960 px) make a piece take
+  about 0.15 s. A bar under the ruler shows what is rendered. HTML
+  graphics, stabilized and denoised copies are prepared once and shared
+  with the export.
+- Capture's timeline has the tools of a video editor: Selection, Razor,
+  Ripple, Rolling, Slip and Slide (V C B N Y U), snapping, multi-select
+  moves, J/K/L, In and Out points (the export renders only that range),
+  Ctrl+K, Shift+Delete, copy and paste, Ctrl+D for a dissolve. Track heads
+  mute, solo, hide, lock and rename; the clip inspector has Motion with
+  keyframes, Colour, Effects, Audio and Transitions sections.
+- Capture listens before it edits sound: `normalize` brings clips to
+  -16 LUFS, `duck` lowers the music while the voice speaks, both stored as
+  plain gain and volume keys.
+- The shared timeline gains editing modes (razor, slip, slide), group
+  moves, a render bar and a settable head width; `disclosure` is a new
+  shared section that opens and closes. New icons: cursor, ripple, roll,
+  slip, slide, unlink, diamond, magnet.
 - Settings › Assistant › Thinking picks a level: off, low, medium or
   high. An OpenAI-compatible endpoint (Strata, DeepSeek, llama.cpp)
   gets it as `reasoning_effort`; Ollama takes on or off. The chat's
