@@ -83,6 +83,17 @@ The images are sized for a 1080-line screen and scaled to the real one.
   `nosplash`, and moves `console=tty0` last: Plymouth draws on the last
   console. Safe graphics and recovery start without the splash.
 
+## Debian's own GRUB
+
+A Debian system that boots with Debian's GRUB (`update-grub`), not the
+installer's, can take the same look with
+[`scripts/install-boot-theme.sh`](../../scripts/install-boot-theme.sh), run as
+root: the theme goes to `/boot/grub/themes/liteaura` and a drop-in,
+`/etc/default/grub.d/liteaura-theme.cfg`, turns it on. `--splash` also
+installs the Plymouth theme, sets it as default (rebuilding the initramfs) and
+adds `splash` to `GRUB_CMDLINE_LINUX_DEFAULT` in the drop-in. `--uninstall`
+removes both. Debian's entries keep their names and their Debian icon.
+
 ## Rendering the images
 
 [`packaging/boot/theme-src/render.mjs`](../../packaging/boot/theme-src/render.mjs)
@@ -110,4 +121,5 @@ for the live menu.
 | `scripts/build-deb.sh` | installs both themes, postinst |
 | `scripts/build-live-iso.sh` | default splash in the image, live menu theme |
 | `scripts/live/grub.cfg` | live ISO menu |
+| `scripts/install-boot-theme.sh` | the themes on a system with Debian's GRUB |
 | `crates/shiny-installer-helper/src/engine.rs` | EFI stub, `boot.conf`, first run |

@@ -21,6 +21,8 @@
   then LITEAURA and a thin progress bar; a disk password is asked on the same
   screen. Installed systems get both with this package update (one
   initramfs rebuild, once).
+  `scripts/install-boot-theme.sh` puts the same look on a Debian system
+  that boots with Debian's own GRUB.
 
 ### Fixed
 
