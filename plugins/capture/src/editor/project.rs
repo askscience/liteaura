@@ -69,6 +69,8 @@ pub struct Track {
     pub muted: bool,
     pub hidden: bool,
     pub locked: bool,
+    /// Only soloed audio tracks are heard (preview and export alike).
+    pub solo: bool,
     pub volume: f64,
 }
 
@@ -97,6 +99,198 @@ pub struct Clip {
     pub radius: f64,
     /// Proposed by the AI and not accepted yet.
     pub ghost: bool,
+    /// Clips placed together (a video and its sound) share a link: they
+    /// move, trim, split and delete together unless an operation says
+    /// `alone`.
+    pub link: String,
+    /// Plays backwards: the timeline start shows the source's `out`.
+    pub reverse: bool,
+    /// A freeze frame: the source frame at `in` held for `hold` seconds.
+    pub hold: f64,
+    pub fx: Fx,
+    /// Keyframes, clip-local timeline seconds. Linear between keys, held
+    /// before the first and after the last.
+    pub keys: Vec<Key>,
+}
+
+/// Effects of one clip. Every value is resolution-independent, so the
+/// preview (a smaller canvas) and the export draw the same picture.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Fx {
+    /// -1..1, 0 neutral.
+    pub brightness: f64,
+    /// 0..3, 1 neutral.
+    pub contrast: f64,
+    /// 0..3, 1 neutral.
+    pub saturation: f64,
+    /// 0.1..4, 1 neutral.
+    pub gamma: f64,
+    /// Kelvin 1000..40000, 6500 neutral.
+    pub temperature: f64,
+    /// A `.cube` LUT in the user's home (absolute path), or empty.
+    pub lut: String,
+    /// Gaussian blur, sigma in percent of the clip's height (0..10).
+    pub blur: f64,
+    /// Unsharp amount 0..3.
+    pub sharpen: f64,
+    /// Darkened corners 0..1.
+    pub vignette: f64,
+    /// Green screen: the key colour; empty = off.
+    pub chroma: String,
+    /// 0.01..1: how far from the key colour still counts as key.
+    pub chroma_similarity: f64,
+    /// 0..1: soft edge.
+    pub chroma_blend: f64,
+    /// Crop from each side, fractions of the source (0..0.45 each).
+    pub crop_l: f64,
+    pub crop_t: f64,
+    pub crop_r: f64,
+    pub crop_b: f64,
+    pub flip_h: bool,
+    pub flip_v: bool,
+    /// Degrees, clockwise.
+    pub rotate: f64,
+    /// Smooth a shaky camera (analysed once per media, in the background).
+    pub stabilize: bool,
+    /// Audio gain in dB (-30..30), on top of `volume`.
+    pub gain_db: f64,
+    /// Noise reduction 0..1 (processed once per media, in the background).
+    pub denoise: f64,
+}
+
+impl Default for Fx {
+    fn default() -> Self {
+        Self {
+            brightness: 0.0,
+            contrast: 1.0,
+            saturation: 1.0,
+            gamma: 1.0,
+            temperature: 6500.0,
+            lut: String::new(),
+            blur: 0.0,
+            sharpen: 0.0,
+            vignette: 0.0,
+            chroma: String::new(),
+            chroma_similarity: 0.15,
+            chroma_blend: 0.05,
+            crop_l: 0.0,
+            crop_t: 0.0,
+            crop_r: 0.0,
+            crop_b: 0.0,
+            flip_h: false,
+            flip_v: false,
+            rotate: 0.0,
+            stabilize: false,
+            gain_db: 0.0,
+            denoise: 0.0,
+        }
+    }
+}
+
+impl Fx {
+    pub fn color_neutral(&self) -> bool {
+        self.brightness == 0.0
+            && self.contrast == 1.0
+            && self.saturation == 1.0
+            && self.gamma == 1.0
+            && self.temperature == 6500.0
+            && self.lut.is_empty()
+    }
+
+    fn sanitize(&mut self) {
+        self.brightness = finite(self.brightness, 0.0).clamp(-1.0, 1.0);
+        self.contrast = finite(self.contrast, 1.0).clamp(0.0, 3.0);
+        self.saturation = finite(self.saturation, 1.0).clamp(0.0, 3.0);
+        self.gamma = finite(self.gamma, 1.0).clamp(0.1, 4.0);
+        self.temperature = finite(self.temperature, 6500.0).clamp(1000.0, 40000.0);
+        if !self.lut.is_empty()
+            && !(Path::new(&self.lut).is_absolute() && self.lut.to_ascii_lowercase().ends_with(".cube"))
+        {
+            self.lut.clear();
+        }
+        self.blur = finite(self.blur, 0.0).clamp(0.0, 10.0);
+        self.sharpen = finite(self.sharpen, 0.0).clamp(0.0, 3.0);
+        self.vignette = finite(self.vignette, 0.0).clamp(0.0, 1.0);
+        if !self.chroma.is_empty() && !is_hex_color(&self.chroma) {
+            self.chroma.clear();
+        }
+        self.chroma_similarity = finite(self.chroma_similarity, 0.15).clamp(0.01, 1.0);
+        self.chroma_blend = finite(self.chroma_blend, 0.05).clamp(0.0, 1.0);
+        for v in [&mut self.crop_l, &mut self.crop_t, &mut self.crop_r, &mut self.crop_b] {
+            *v = finite(*v, 0.0).clamp(0.0, 0.45);
+        }
+        self.rotate = finite(self.rotate, 0.0).clamp(-360.0, 360.0);
+        self.gain_db = finite(self.gain_db, 0.0).clamp(-30.0, 30.0);
+        self.denoise = finite(self.denoise, 0.0).clamp(0.0, 1.0);
+    }
+}
+
+/// One keyframe. `prop`: `x`, `y` (the rect's corner, canvas fractions),
+/// `scale` (the rect's size, around its centre), `rotate` (degrees),
+/// `opacity`, `volume`.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Key {
+    pub prop: String,
+    pub t: f64,
+    pub v: f64,
+}
+
+pub const KEY_PROPS: &[&str] = &["x", "y", "scale", "rotate", "opacity", "volume"];
+
+/// A transition on the cut between clip `a` and the clip `b` right after
+/// it on the same track. Centred on the cut: each clip lends `dur / 2` of
+/// media past its edge (a frozen frame where the source has none), so the
+/// timeline keeps its length.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Transition {
+    pub id: String,
+    pub a: String,
+    pub b: String,
+    /// One of [`TRANSITIONS`] (video) or `crossfade` (audio).
+    pub kind: String,
+    pub dur: f64,
+}
+
+impl Default for Transition {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            a: String::new(),
+            b: String::new(),
+            kind: "dissolve".into(),
+            dur: 1.0,
+        }
+    }
+}
+
+/// Video transitions and the ffmpeg `xfade` each one is.
+pub const TRANSITIONS: &[(&str, &str)] = &[
+    ("dissolve", "fade"),
+    ("dip_black", "fadeblack"),
+    ("dip_white", "fadewhite"),
+    ("wipe_left", "wipeleft"),
+    ("wipe_right", "wiperight"),
+    ("wipe_up", "wipeup"),
+    ("wipe_down", "wipedown"),
+    ("slide_left", "slideleft"),
+    ("slide_right", "slideright"),
+    ("slide_up", "slideup"),
+    ("slide_down", "slidedown"),
+    ("push_left", "smoothleft"),
+    ("push_right", "smoothright"),
+    ("circle_open", "circleopen"),
+    ("circle_close", "circleclose"),
+    ("zoom_in", "zoomin"),
+    ("radial", "radial"),
+    ("pixelize", "pixelize"),
+    ("blur", "hblur"),
+];
+
+pub fn xfade_name(kind: &str) -> Option<&'static str> {
+    TRANSITIONS.iter().find(|(k, _)| *k == kind).map(|(_, x)| *x)
 }
 
 impl Default for Clip {
@@ -117,6 +311,11 @@ impl Default for Clip {
             opacity: 1.0,
             radius: 0.0,
             ghost: false,
+            link: String::new(),
+            reverse: false,
+            hold: 0.0,
+            fx: Fx::default(),
+            keys: Vec::new(),
         }
     }
 }
@@ -124,7 +323,39 @@ impl Default for Clip {
 impl Clip {
     /// Length on the timeline.
     pub fn len(&self) -> f64 {
+        if self.hold > 0.0 {
+            return self.hold;
+        }
         ((self.out - self.src_in) / self.speed).max(0.0)
+    }
+
+    /// Source time shown at clip-local timeline time `u`.
+    pub fn src_at(&self, u: f64) -> f64 {
+        if self.hold > 0.0 {
+            self.src_in
+        } else if self.reverse {
+            self.out - u * self.speed
+        } else {
+            self.src_in + u * self.speed
+        }
+    }
+
+    pub fn keys_of(&self, prop: &str) -> Vec<(f64, f64)> {
+        self.keys
+            .iter()
+            .filter(|k| k.prop == prop)
+            .map(|k| (k.t, k.v))
+            .collect()
+    }
+
+    pub fn has_keys(&self, prop: &str) -> bool {
+        self.keys.iter().any(|k| k.prop == prop)
+    }
+
+    /// The value of a keyed property at clip-local time `u` (`base` when it
+    /// has no keys).
+    pub fn value_at(&self, prop: &str, u: f64, base: f64) -> f64 {
+        interp(&self.keys_of(prop), u).unwrap_or(base)
     }
 
     pub fn end(&self) -> f64 {
@@ -228,6 +459,7 @@ pub struct Project {
     pub overlays: Vec<Overlay>,
     pub captions: Vec<Caption>,
     pub markers: Vec<Marker>,
+    pub transitions: Vec<Transition>,
     pub style: StyleDoc,
     pub proposals: Vec<Proposal>,
     /// Bumped on every saved change; the window sends it back to detect a
@@ -252,6 +484,7 @@ impl Default for Project {
             overlays: Vec::new(),
             captions: Vec::new(),
             markers: Vec::new(),
+            transitions: Vec::new(),
             style: StyleDoc::default(),
             proposals: Vec::new(),
             revision: 0,
@@ -284,11 +517,27 @@ pub fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-fn new_id(prefix: &str) -> String {
+pub(crate) fn new_id(prefix: &str) -> String {
     format!(
         "{prefix}{}",
         &uuid::Uuid::new_v4().simple().to_string()[..10]
     )
+}
+
+/// Linear interpolation through sorted `(t, v)` keys, held outside them.
+pub fn interp(keys: &[(f64, f64)], t: f64) -> Option<f64> {
+    let first = keys.first()?;
+    if t <= first.0 {
+        return Some(first.1);
+    }
+    for w in keys.windows(2) {
+        let ((t0, v0), (t1, v1)) = (w[0], w[1]);
+        if t < t1 {
+            let f = if t1 > t0 { (t - t0) / (t1 - t0) } else { 1.0 };
+            return Some(v0 + (v1 - v0) * f);
+        }
+    }
+    keys.last().map(|k| k.1)
 }
 
 fn finite(v: f64, d: f64) -> f64 {
@@ -390,7 +639,42 @@ impl Project {
             c.opacity = finite(c.opacity, 1.0).clamp(0.0, 1.0);
             c.radius = finite(c.radius, 0.0).clamp(0.0, 1.0);
             c.rect = c.rect.clamped();
+            c.hold = finite(c.hold, 0.0).clamp(0.0, 3600.0);
+            if c.hold > 0.0 {
+                c.hold = c.hold.max(0.04);
+                c.reverse = false;
+            }
+            c.fx.sanitize();
+            c.link = c.link.chars().filter(|ch| ch.is_ascii_alphanumeric()).take(24).collect();
+            let len = c.len();
+            c.keys.retain(|k| KEY_PROPS.contains(&k.prop.as_str()) && k.t.is_finite() && k.v.is_finite());
+            for k in &mut c.keys {
+                k.t = k.t.clamp(0.0, len);
+                k.v = match k.prop.as_str() {
+                    "x" | "y" => k.v.clamp(-2.0, 2.0),
+                    "scale" => k.v.clamp(0.01, 8.0),
+                    "rotate" => k.v.clamp(-3600.0, 3600.0),
+                    "opacity" => k.v.clamp(0.0, 1.0),
+                    _ => k.v.clamp(0.0, 4.0),
+                };
+            }
+            c.keys.sort_by(|a, b| a.prop.cmp(&b.prop).then(a.t.total_cmp(&b.t)));
+            c.keys.dedup_by(|a, b| a.prop == b.prop && (a.t - b.t).abs() < 1e-4);
+            c.keys.truncate(400);
         }
+        // A link with one clip left links nothing.
+        let mut counts = std::collections::HashMap::<String, usize>::new();
+        for c in &self.clips {
+            if !c.link.is_empty() {
+                *counts.entry(c.link.clone()).or_default() += 1;
+            }
+        }
+        for c in &mut self.clips {
+            if counts.get(&c.link).copied().unwrap_or(0) < 2 {
+                c.link.clear();
+            }
+        }
+        self.sanitize_transitions();
         for o in &mut self.overlays {
             if o.id.is_empty() {
                 o.id = new_id("h");
@@ -431,6 +715,47 @@ impl Project {
         self.proposals.retain(|p| p.status == "pending");
     }
 
+    /// Keep transitions that still sit on a cut: `b` starts where `a`
+    /// ends, on the same track, and the duration fits both clips.
+    fn sanitize_transitions(&mut self) {
+        let clips = &self.clips;
+        let tracks = &self.tracks;
+        let mut seen = std::collections::HashSet::new();
+        self.transitions.retain_mut(|x| {
+            let (Some(a), Some(b)) = (
+                clips.iter().find(|c| c.id == x.a),
+                clips.iter().find(|c| c.id == x.b),
+            ) else {
+                return false;
+            };
+            let audio = tracks
+                .iter()
+                .find(|t| t.id == a.track)
+                .is_some_and(|t| t.kind == "audio");
+            if audio {
+                x.kind = "crossfade".into();
+            } else if xfade_name(&x.kind).is_none() {
+                x.kind = "dissolve".into();
+            }
+            if x.id.is_empty() {
+                x.id = new_id("x");
+            }
+            x.dur = finite(x.dur, 1.0).clamp(0.1, a.len().min(b.len()).max(0.1));
+            a.track == b.track
+                && (b.at - a.end()).abs() < 0.02
+                && !a.ghost
+                && !b.ghost
+                && seen.insert((x.a.clone(), x.b.clone()))
+        });
+    }
+
+    /// The transition on the cut after (`after = true`) or before clip `id`.
+    pub fn transition_at(&self, id: &str, after: bool) -> Option<&Transition> {
+        self.transitions
+            .iter()
+            .find(|x| if after { x.a == id } else { x.b == id })
+    }
+
     pub fn first_track(&self, kind: &str) -> Option<String> {
         self.tracks
             .iter()
@@ -467,6 +792,20 @@ impl Project {
     /// video track, and each of its audio streams (a recording's mic and
     /// desktop sound, else the first stream) on an audio track.
     pub fn place_media(&mut self, media: &str, at: f64) -> Vec<String> {
+        let ids = self.place_media_inner(media, at);
+        // The picture and its sound move together (Premiere's linked clips).
+        if ids.len() > 1 {
+            let link = new_id("l");
+            for c in &mut self.clips {
+                if ids.contains(&c.id) {
+                    c.link = link.clone();
+                }
+            }
+        }
+        ids
+    }
+
+    fn place_media_inner(&mut self, media: &str, at: f64) -> Vec<String> {
         let Some(m) = self.media(media).cloned() else {
             return Vec::new();
         };
@@ -530,7 +869,7 @@ impl Project {
     }
 }
 
-fn is_hex_color(s: &str) -> bool {
+pub(crate) fn is_hex_color(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
@@ -552,7 +891,7 @@ fn rect(op: &Value) -> Option<Rect01> {
 /// caption) on the given tracks, closing the gap: what "cut the part where I
 /// look for the file" means.
 /// The shortest piece of a clip worth keeping (about one frame at 25 fps).
-const MIN_PIECE: f64 = 0.04;
+pub(crate) const MIN_PIECE: f64 = 0.04;
 
 pub fn cut_range(p: &mut Project, a: f64, b: f64, tracks: Option<&[String]>) {
     if b <= a {
@@ -577,17 +916,12 @@ pub fn cut_range(p: &mut Project, a: f64, b: f64, tracks: Option<&[String]>) {
             // Keep what lies before a and after b, unless it is shorter
             // than a frame (a sliver would flash on screen).
             if a - s > MIN_PIECE {
-                let mut l = c.clone();
-                l.out = l.src_in + (a - s) * l.speed;
-                l.fade_out = l.fade_out.min(l.len());
-                out.push(l);
+                out.push(super::edit::piece(&c, 0.0, a - s));
             }
             if e - b > MIN_PIECE {
-                let mut r = c.clone();
+                let mut r = super::edit::piece(&c, b - s, e - s);
                 r.id = new_id("c");
-                r.src_in += (b - s) * r.speed;
                 r.at = a;
-                r.fade_in = r.fade_in.min(r.len());
                 out.push(r);
             }
         }
@@ -633,6 +967,11 @@ pub fn apply(p: &mut Project, op: &Value) -> Result<Vec<String>, String> {
             .position(|c| c.id == id)
             .ok_or_else(|| format!("no clip {id}"))
     };
+    if super::edit::OPS.contains(&kind) {
+        let created = super::edit::apply(p, kind, op)?;
+        p.sanitize();
+        return Ok(created);
+    }
     let mut created = Vec::new();
     match kind {
         "add_clip" => {
@@ -691,34 +1030,11 @@ pub fn apply(p: &mut Project, op: &Value) -> Result<Vec<String>, String> {
             let at = num(op, "at").unwrap_or_else(|| p.duration());
             created = p.place_media(media, at);
         }
-        "move_clip" => {
-            let i = clip_idx(p, op)?;
-            if let Some(at) = num(op, "at") {
-                p.clips[i].at = at;
-            }
-            if let Some(t) = s(op, "track") {
-                let t = p
-                    .track(t)
-                    .ok_or_else(|| format!("no track {t}"))?
-                    .id
-                    .clone();
-                p.clips[i].track = t;
-            }
-        }
-        "trim_clip" => {
-            let i = clip_idx(p, op)?;
-            if let Some(v) = num(op, "in") {
-                p.clips[i].src_in = v;
-            }
-            if let Some(v) = num(op, "out") {
-                p.clips[i].out = v;
-            }
-            if let Some(v) = num(op, "at") {
-                p.clips[i].at = v;
-            }
-        }
         "set_clip" => {
             let i = clip_idx(p, op)?;
+            if p.track(&p.clips[i].track).is_some_and(|t| t.locked) {
+                return Err(format!("track {} is locked", p.clips[i].track));
+            }
             let c = &mut p.clips[i];
             for (k, f) in [
                 ("speed", &mut c.speed as &mut f64),
@@ -738,30 +1054,12 @@ pub fn apply(p: &mut Project, op: &Value) -> Result<Vec<String>, String> {
             if let Some(a) = num(op, "audio_track") {
                 c.audio_track = a as u32;
             }
-        }
-        "split_clip" => {
-            let i = clip_idx(p, op)?;
-            let t = num(op, "t").ok_or("missing \"t\" (timeline seconds)")?;
-            let c = p.clips[i].clone();
-            if t <= c.at + 0.04 || t >= c.end() - 0.04 {
-                return Err("the split point must be inside the clip".into());
+            if let Some(r) = op.get("reverse").and_then(|v| v.as_bool()) {
+                c.reverse = r;
             }
-            let cut = c.src_in + (t - c.at) * c.speed;
-            p.clips[i].out = cut;
-            p.clips[i].fade_out = 0.0;
-            let id = new_id("c");
-            p.clips.push(Clip {
-                id: id.clone(),
-                src_in: cut,
-                at: t,
-                fade_in: 0.0,
-                ..c
-            });
-            created.push(id);
-        }
-        "delete_clip" => {
-            let i = clip_idx(p, op)?;
-            p.clips.remove(i);
+            if let Some(h) = num(op, "hold") {
+                c.hold = h;
+            }
         }
         "cut_ranges" => {
             let ranges = op
@@ -917,6 +1215,15 @@ pub fn apply(p: &mut Project, op: &Value) -> Result<Vec<String>, String> {
             }
             if let Some(v) = op.get("hidden").and_then(|v| v.as_bool()) {
                 t.hidden = v;
+            }
+            if let Some(v) = op.get("locked").and_then(|v| v.as_bool()) {
+                t.locked = v;
+            }
+            if let Some(v) = op.get("solo").and_then(|v| v.as_bool()) {
+                t.solo = v;
+            }
+            if let Some(n) = s(op, "name") {
+                t.name = n.to_string();
             }
         }
         "set_project" => {

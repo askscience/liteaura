@@ -29,6 +29,19 @@
 
 ### Added
 
+- Capture's editor gets the cutting tools of a video editor: razor
+  across all tracks, ripple delete, ripple trim, roll, slip, slide,
+  close gaps, lift and insert, duplicate, freeze frame and reverse. A
+  video brings its sound as a linked audio clip that moves and cuts with
+  it, and unlink separates the two. Tracks can be added, renamed, moved,
+  locked, muted and soloed.
+- Capture clips take effects with keyframes: position, scale, rotation
+  and opacity, crop and flip, colour (brightness, contrast, saturation,
+  gamma, temperature, `.cube` LUT), chroma key, blur, sharpen, vignette,
+  volume curves and gain. Cuts take transitions (dissolve, dip to black
+  or white, wipes, slides, zoom, circle) on picture and sound.
+- One compositor builds the ffmpeg graph for the export and for every
+  piece of the preview, so the preview shows what the export writes.
 - Settings › Assistant › Thinking picks a level: off, low, medium or
   high. An OpenAI-compatible endpoint (Strata, DeepSeek, llama.cpp)
   gets it as `reasoning_effort`; Ollama takes on or off. The chat's

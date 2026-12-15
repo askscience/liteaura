@@ -13,7 +13,7 @@
 //! - Audio clips are trimmed, re-timed (`atempo`), faded, delayed and mixed
 //!   without normalisation, so levels stay what the user set.
 
-use super::project::{Clip, Project};
+use super::project::Project;
 use crate::encoder::{self, Backend, Purpose};
 use crate::Result;
 use serde::{Deserialize, Serialize};
@@ -112,90 +112,8 @@ pub fn job(id: &str) -> Option<Job> {
         .map(|j| j.lock().unwrap().clone())
 }
 
-fn esc_filter_path(p: &Path) -> String {
-    // For filter arguments: escape `\`, `'`, `:` the filtergraph way.
-    p.display()
-        .to_string()
-        .replace('\\', "\\\\\\\\")
-        .replace('\'', "\\\\\\'")
-        .replace(':', "\\\\:")
-}
-
-fn even(v: f64) -> u32 {
-    ((v.round() as i64).max(2) as u32) & !1
-}
-
-/// `atempo` accepts 0.5..=100 per instance: chain them for slower speeds.
-fn atempo(speed: f64) -> String {
-    let mut s = speed;
-    let mut parts = Vec::new();
-    while s < 0.5 {
-        parts.push("atempo=0.5".to_string());
-        s /= 0.5;
-    }
-    while s > 100.0 {
-        parts.push("atempo=100".to_string());
-        s /= 100.0;
-    }
-    if (s - 1.0).abs() > 1e-6 {
-        parts.push(format!("atempo={s:.6}"));
-    }
-    parts.join(",")
-}
-
-/// ASS timestamp `H:MM:SS.cc`.
-fn ass_time(t: f64) -> String {
-    let cs = (t.max(0.0) * 100.0).round() as u64;
-    format!(
-        "{}:{:02}:{:02}.{:02}",
-        cs / 360_000,
-        (cs / 6000) % 60,
-        (cs / 100) % 60,
-        cs % 100
-    )
-}
-
-pub fn captions_ass(p: &Project, offset: f64) -> String {
-    let size = (p.height as f64 * 0.045).round().max(12.0);
-    let margin = (p.height as f64 * 0.06).round();
-    let mut s = format!(
-        "[Script Info]\nScriptType: v4.00+\nPlayResX: {}\nPlayResY: {}\nWrapStyle: 0\n\n\
-         [V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n\
-         Style: Default,Inter,{size},&H00FFFFFF,&H00FFFFFF,&H99000000,&H99000000,1,0,0,0,100,100,0,0,3,{},0,2,{m},{m},{margin},1\n\n\
-         [Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n",
-        p.width,
-        p.height,
-        (size * 0.35).round(),
-        m = (p.width as f64 * 0.08).round(),
-    );
-    for c in &p.captions {
-        let text = c
-            .text
-            .replace('\n', "\\N")
-            .replace('{', "(")
-            .replace('}', ")");
-        let _ = writeln!(
-            s,
-            "Dialogue: 0,{},{},Default,,0,0,0,,{}",
-            ass_time(c.at - offset),
-            ass_time(c.at + c.dur - offset),
-            text
-        );
-    }
-    s
-}
-
-/// Write an 8-bit PGM of the rounded mask for a `w×h` clip.
-fn mask_file(dir: &Path, w: u32, h: u32, radius: f64) -> Result<PathBuf> {
-    let m = crate::mask::Mask::rounded(w as usize, h as usize, radius as f32);
-    let path = dir.join(format!("mask-{w}x{h}-{:.3}.pgm", radius));
-    if !path.exists() {
-        let mut b = format!("P5\n{w} {h}\n255\n").into_bytes();
-        b.extend_from_slice(&m.luma.alpha);
-        std::fs::write(&path, b)?;
-    }
-    Ok(path)
-}
+pub use super::compose::{captions_ass, esc_filter_path};
+use super::compose::{compose, even, Comp, Sources};
 
 pub struct Graph {
     pub args: Vec<String>,
@@ -203,7 +121,9 @@ pub struct Graph {
 }
 
 /// Build the ffmpeg command for `p`. `overlays` maps an overlay id to its
-/// pre-rendered alpha video.
+/// pre-rendered alpha video. The picture and the sound come from
+/// [`compose`] (the same graph the preview renders); only the output
+/// stage is the export's own.
 pub fn build(
     p: &Project,
     preset: &Preset,
@@ -212,11 +132,36 @@ pub fn build(
     out: &Path,
     backend: &Backend,
 ) -> Result<Graph> {
+    let src = Sources { overlays: overlays.clone(), ..Sources::default() };
+    build_with(p, preset, &src, work, out, backend)
+}
+
+pub fn build_with(
+    p: &Project,
+    preset: &Preset,
+    src: &Sources,
+    work: &Path,
+    out: &Path,
+    backend: &Backend,
+) -> Result<Graph> {
     let from = preset.from.unwrap_or(0.0).max(0.0);
     let to = preset.to.unwrap_or_else(|| p.duration()).min(p.duration());
-    let total = (to - from).max(0.1);
+    let gif = preset.format == "gif";
+    let comp = compose(p, from, to, src, true, !gif);
+    output(&comp, p, preset, work, out, backend)
+}
+
+/// The export's output stage over a composition.
+fn output(
+    comp: &Comp,
+    p: &Project,
+    preset: &Preset,
+    work: &Path,
+    out: &Path,
+    backend: &Backend,
+) -> Result<Graph> {
+    let total = comp.duration;
     let (cw, ch) = (p.width, p.height);
-    let fps = p.fps;
     let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-nostats", "-y"]
         .map(String::from)
         .to_vec();
@@ -225,225 +170,6 @@ pub fn build(
             a.extend(["-vaapi_device".into(), device.display().to_string()]);
         }
     }
-    let mut f = String::new(); // filtergraph
-    let mut n_in = 0usize;
-    let mut add_input = |a: &mut Vec<String>, pre: &[String], path: &Path| -> usize {
-        a.extend(pre.iter().cloned());
-        a.extend(["-i".into(), path.display().to_string()]);
-        n_in += 1;
-        n_in - 1
-    };
-    let _ = write!(
-        f,
-        "color=c={}:s={cw}x{ch}:r={fps}:d={total:.3},format=yuv420p[base0];",
-        p.background.replace('#', "0x")
-    );
-    let mut base = "base0".to_string();
-    let mut nb = 0;
-    let mut audio: Vec<String> = Vec::new();
-
-    // Clips that play inside the range, shifted to it.
-    let visible = |c: &Clip| c.end() > from && c.at < to && !c.ghost;
-    let track_order: HashMap<&str, usize> = p
-        .tracks
-        .iter()
-        .enumerate()
-        .map(|(i, t)| (t.id.as_str(), i))
-        .collect();
-    let mut clips: Vec<&Clip> = p.clips.iter().filter(|c| visible(c)).collect();
-    clips.sort_by_key(|c| track_order.get(c.track.as_str()).copied().unwrap_or(0));
-
-    // Overlays (HTML) go on their tracks too, in the same order.
-    enum Layer<'a> {
-        Clip(&'a Clip),
-        Html(&'a super::project::Overlay, &'a PathBuf),
-    }
-    let mut layers: Vec<(usize, Layer)> = clips
-        .iter()
-        .map(|c| {
-            (
-                track_order.get(c.track.as_str()).copied().unwrap_or(0),
-                Layer::Clip(c),
-            )
-        })
-        .collect();
-    for o in &p.overlays {
-        if o.ghost || o.at + o.dur <= from || o.at >= to {
-            continue;
-        }
-        if let Some(file) = overlays.get(&o.id) {
-            layers.push((
-                track_order
-                    .get(o.track.as_str())
-                    .copied()
-                    .unwrap_or(usize::MAX),
-                Layer::Html(o, file),
-            ));
-        }
-    }
-    layers.sort_by_key(|(k, _)| *k);
-
-    for (_, layer) in &layers {
-        match layer {
-            Layer::Clip(c) => {
-                let Some(m) = p.media(&c.media) else { continue };
-                let tr = p.track(&c.track);
-                let muted = tr.is_some_and(|t| t.muted);
-                let hidden = tr.is_some_and(|t| t.hidden);
-                // Part of the clip inside the range.
-                let skip = (from - c.at).max(0.0);
-                let at = (c.at - from).max(0.0);
-                let len = (c.len() - skip).min(to - c.at.max(from)).max(0.0);
-                if len <= 0.0 {
-                    continue;
-                }
-                let src_in = c.src_in + skip * c.speed;
-                let src_len = len * c.speed;
-                let is_image = m.info.kind == "image";
-                let wants_video = (m.info.has_video || is_image)
-                    && !hidden
-                    && tr.is_none_or(|t| t.kind == "video");
-                let wants_audio =
-                    m.info.audio_tracks > c.audio_track && !muted && c.volume > 0.0 && !is_image;
-                if !wants_video && !wants_audio {
-                    continue;
-                }
-                let pre: Vec<String> = if is_image {
-                    vec![
-                        "-loop".into(),
-                        "1".into(),
-                        "-framerate".into(),
-                        fps.to_string(),
-                        "-t".into(),
-                        format!("{len:.3}"),
-                    ]
-                } else {
-                    vec![
-                        "-ss".into(),
-                        format!("{src_in:.3}"),
-                        "-t".into(),
-                        format!("{src_len:.3}"),
-                    ]
-                };
-                let k = add_input(&mut a, &pre, &m.path);
-                if wants_video {
-                    let (w, h) = (even(c.rect.w * cw as f64), even(c.rect.h * ch as f64));
-                    let (x, y) = (
-                        (c.rect.x * cw as f64).round() as i64,
-                        (c.rect.y * ch as f64).round() as i64,
-                    );
-                    let mut chain = format!("[{k}:v]setpts=(PTS-STARTPTS)/{:.6},fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},format=yuva420p", c.speed);
-                    if c.opacity < 0.999 {
-                        let _ = write!(chain, ",colorchannelmixer=aa={:.3}", c.opacity);
-                    }
-                    if c.fade_in > 0.0 && skip == 0.0 {
-                        let _ = write!(chain, ",fade=t=in:st=0:d={:.3}:alpha=1", c.fade_in);
-                    }
-                    if c.fade_out > 0.0 {
-                        let _ = write!(
-                            chain,
-                            ",fade=t=out:st={:.3}:d={:.3}:alpha=1",
-                            (len - c.fade_out).max(0.0),
-                            c.fade_out
-                        );
-                    }
-                    if c.radius > 0.0 {
-                        let mpath = mask_file(work, w, h, c.radius)?;
-                        let mk = add_input(
-                            &mut a,
-                            &[
-                                "-loop".into(),
-                                "1".into(),
-                                "-framerate".into(),
-                                fps.to_string(),
-                                "-t".into(),
-                                format!("{len:.3}"),
-                            ],
-                            &mpath,
-                        );
-                        let _ = write!(f, "{chain}[cv{k}];[{mk}:v]format=gray,setpts=PTS-STARTPTS[mk{k}];[cv{k}][mk{k}]alphamerge,setpts=PTS+{at:.3}/TB[l{k}];");
-                    } else {
-                        let _ = write!(f, "{chain},setpts=PTS+{at:.3}/TB[l{k}];");
-                    }
-                    nb += 1;
-                    let _ = write!(f, "[{base}][l{k}]overlay=x={x}:y={y}:eof_action=pass:format=yuv420[base{nb}];");
-                    base = format!("base{nb}");
-                }
-                if wants_audio {
-                    let tv = tr.map(|t| t.volume).unwrap_or(1.0);
-                    let mut chain = format!(
-                        "[{k}:a:{}]asetpts=PTS-STARTPTS,aresample=48000",
-                        c.audio_track
-                    );
-                    let t = atempo(c.speed);
-                    if !t.is_empty() {
-                        let _ = write!(chain, ",{t}");
-                    }
-                    let _ = write!(chain, ",volume={:.4}", c.volume * tv);
-                    if c.fade_in > 0.0 && skip == 0.0 {
-                        let _ = write!(chain, ",afade=t=in:st=0:d={:.3}", c.fade_in);
-                    }
-                    if c.fade_out > 0.0 {
-                        let _ = write!(
-                            chain,
-                            ",afade=t=out:st={:.3}:d={:.3}",
-                            (len - c.fade_out).max(0.0),
-                            c.fade_out
-                        );
-                    }
-                    let _ = write!(
-                        chain,
-                        ",atrim=0:{len:.3},adelay={}:all=1[a{k}];",
-                        (at * 1000.0).round() as i64
-                    );
-                    f.push_str(&chain);
-                    audio.push(format!("[a{k}]"));
-                }
-            }
-            Layer::Html(o, file) => {
-                let skip = (from - o.at).max(0.0);
-                let at = (o.at - from).max(0.0);
-                let len = (o.dur - skip).min(to - o.at.max(from));
-                let k = add_input(
-                    &mut a,
-                    &[
-                        "-ss".into(),
-                        format!("{skip:.3}"),
-                        "-t".into(),
-                        format!("{len:.3}"),
-                    ],
-                    file,
-                );
-                let (w, h) = (even(o.rect.w * cw as f64), even(o.rect.h * ch as f64));
-                let (x, y) = (
-                    (o.rect.x * cw as f64).round() as i64,
-                    (o.rect.y * ch as f64).round() as i64,
-                );
-                let mut chain = format!("[{k}:v]setpts=PTS-STARTPTS,scale={w}:{h},format=yuva420p");
-                if o.opacity < 0.999 {
-                    let _ = write!(chain, ",colorchannelmixer=aa={:.3}", o.opacity);
-                }
-                let _ = write!(f, "{chain},setpts=PTS+{at:.3}/TB[l{k}];");
-                nb += 1;
-                let _ = write!(
-                    f,
-                    "[{base}][l{k}]overlay=x={x}:y={y}:eof_action=pass:format=yuv420[base{nb}];"
-                );
-                base = format!("base{nb}");
-            }
-        }
-    }
-
-    // Captions.
-    if p.captions.iter().any(|c| c.at + c.dur > from && c.at < to) {
-        let ass = work.join("captions.ass");
-        std::fs::write(&ass, captions_ass(p, from))?;
-        nb += 1;
-        let _ = write!(f, "[{base}]ass='{}'[base{nb}];", esc_filter_path(&ass));
-        base = format!("base{nb}");
-    }
-
-    // Output size.
     let (ow, oh) = match (preset.width, preset.height) {
         (0, 0) => (cw, ch),
         (w, 0) => (w & !1, even(w as f64 * ch as f64 / cw as f64)),
@@ -458,28 +184,22 @@ pub fn build(
         format!(",scale={ow}:{oh}:force_original_aspect_ratio=increase,crop={ow}:{oh}")
     };
     let gif = preset.format == "gif";
+    let mut comp = comp.clone();
+    let vmain = comp.vout.clone().unwrap_or_else(|| "vmain".into());
+    let mut f = String::new();
     if gif {
-        let _ = write!(f, "[{base}]fps=12{fitf},split[g1][g2];[g1]palettegen=stats_mode=diff[pal];[g2][pal]paletteuse=dither=bayer:bayer_scale=4[vout]");
+        let _ = write!(f, ";[{vmain}]fps=12{fitf},split[g1][g2];[g1]palettegen=stats_mode=diff[pal];[g2][pal]paletteuse=dither=bayer:bayer_scale=4[vout]");
     } else {
         let hw = if matches!(backend, Backend::Vaapi { .. }) && preset.format == "mp4" {
             ",format=nv12,hwupload"
         } else {
             ""
         };
-        let _ = write!(f, "[{base}]null{fitf}{hw}[vout]");
-        if audio.is_empty() {
-            let _ = write!(f, ";anullsrc=r=48000:cl=stereo,atrim=0:{total:.3}[aout]");
-        } else {
-            let _ = write!(
-                f,
-                ";{}amix=inputs={}:normalize=0:duration=longest,atrim=0:{total:.3}[aout]",
-                audio.join(""),
-                audio.len()
-            );
-        }
+        let _ = write!(f, ";[{vmain}]null{fitf}{hw}[vout]");
     }
-    let script = work.join("graph.txt");
-    std::fs::write(&script, &f)?;
+    comp.script.push_str(&f);
+    let script = comp.materialize(work)?;
+    a.extend(comp.input_args(work));
     a.extend([
         "-filter_complex_script".into(),
         script.display().to_string(),
@@ -489,7 +209,7 @@ pub fn build(
     if gif {
         a.extend(["-loop".into(), "0".into()]);
     } else {
-        a.extend(["-map".into(), "[aout]".into()]);
+        a.extend(["-map".into(), format!("[{}]", comp.aout.clone().unwrap_or_else(|| "amain".into()))]);
         match backend {
             Backend::Vaapi { .. } if preset.format == "mp4" => {
                 a.extend(["-c:v", "h264_vaapi", "-rc_mode", "CQP"].map(String::from));
@@ -531,7 +251,7 @@ pub fn build(
         } else {
             a.extend(["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"].map(String::from));
         }
-        a.extend(["-r".into(), fps.to_string()]);
+        a.extend(["-r".into(), p.fps.to_string()]);
     }
     a.extend([
         "-t".into(),
@@ -753,7 +473,7 @@ mod tests {
         assert!(a.contains("-ss 5.000 -t 4.000 -i /v/a.mp4"));
         assert!((g.duration - 4.0).abs() < 1e-9);
         let graph = std::fs::read_to_string(dir.join("graph.txt")).unwrap();
-        assert!(graph.contains("setpts=(PTS-STARTPTS)/2.000000"));
+        assert!(graph.contains("setpts=PTS/2.000000"));
         assert!(graph.contains("setpts=PTS+2.000/TB"));
         assert!(graph.contains("amix=inputs=2:normalize=0"));
         assert!(graph.contains("atempo=2.000000"));
@@ -761,12 +481,13 @@ mod tests {
 
     #[test]
     fn atempo_chains_for_slow_motion() {
+        use crate::editor::compose::atempo;
         assert_eq!(atempo(0.25), "atempo=0.5,atempo=0.500000");
         assert_eq!(atempo(1.0), "");
     }
 
     #[test]
     fn ass_times() {
-        assert_eq!(ass_time(3661.25), "1:01:01.25");
+        assert_eq!(crate::editor::compose::ass_time(3661.25), "1:01:01.25");
     }
 }

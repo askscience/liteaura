@@ -153,22 +153,44 @@ plain threads into a runtime-free channel (`thread_body` in
 ## Editor (`src/editor/`)
 
 - **Project** (`project.rs`): media, tracks, clips (media, in, out, at,
-  speed, volume, fades, rect, radius), HTML overlays, captions, markers,
+  speed, volume, fades, rect, radius, link, reverse, hold, effects,
+  keyframes), transitions, HTML overlays, captions, markers,
   style, proposals. `sanitize` clamps every document from outside; `apply`
   validates one operation, `apply_all` is atomic. Saves keep the previous
   copy (last 50) for undo. An undo (`restore` without other changes, or
   `capture_undo` without a version) saves without pushing the current state
   and takes the restored copy off the history (`save_undone`), so repeated
   undos walk back one change at a time instead of toggling.
-- **Export** (`export.rs`): one ffmpeg run. Each clip is its own input
-  opened at its in-point (`-ss`/`-t` before `-i`, keyframe seek, decode only
-  what plays); pictures go over a solid canvas with `overlay` after a
-  `setpts` shift; rounded corners reuse the bubble's SDF mask as a grey image
-  for `alphamerge`; captions are an ASS file for libass; audio clips are
-  trimmed, re-timed with chained `atempo`, faded, delayed and mixed without
-  normalisation. The graph is written to a script file. Landscape presets
-  (1080p, 720p, 4K) fit the whole canvas with bars; vertical and square
-  crop to fill.
+- **Editing** (`edit.rs`): the timeline operations a cutting tool needs,
+  each one checked and atomic: move, trim, split, razor across tracks,
+  ripple delete and ripple trim, roll, slip, slide, close gaps, lift and
+  insert, duplicate, freeze frame, link and unlink, tracks (add, delete,
+  move, lock, mute, solo), effects, keyframes and transitions. A video
+  placed with its sound gets a linked audio clip: linked clips move, trim
+  and split together unless the operation says `alone`. Locked tracks
+  refuse every change.
+- **Compositor** (`compose.rs`): one function turns a project and a time
+  range into an ffmpeg filter graph (video `[vmain]` on a black canvas of
+  the project size, audio `[amain]`). The export, the preview chunks, the
+  preview audio and the exact frame all run this same graph, so what the
+  editor shows is what the export writes. Each clip is its own input opened
+  at its in-point; reverse plays in 2 s pieces, freeze holds one frame;
+  effects are crop, flip, chroma key, colour (`eq`, `colortemperature`,
+  `lut3d`), blur, sharpen, vignette, rounded corners, rotation; keyframes
+  drive position and scale (`overlay`/`scale` with `eval=frame`),
+  rotation, opacity (`sendcmd`) and volume (`volume` with `eval=frame`).
+  A transition on a cut renders both sides on full canvases and joins
+  them with `xfade` and `acrossfade`; a range that starts inside a
+  transition is widened to its start and trimmed back. `fingerprint`
+  hashes the graph, the inputs (path, size, mtime) and the generated files,
+  which is the key of the preview cache.
+- **Export** (`export.rs`): the compositor's graph for the whole project,
+  then `[vmain]` fitted to the preset (landscape presets fit the canvas
+  with bars, vertical and square crop to fill) and encoded; GIF goes
+  through a palette. Rounded corners reuse the bubble's SDF mask as a grey
+  image; captions are an ASS file for libass; audio clips are trimmed,
+  re-timed with chained `atempo`, faded, delayed and mixed without
+  normalisation.
 - **Graphics** (`render.rs`, `crates/capture-render`): a separate Qt
   WebEngine program renders each graphic offscreen, no network, a throw-away
   profile, a virtual clock seeked per frame (`capture.seek(t)` moves CSS and
