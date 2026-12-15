@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Pietuvināšana",
   "plugin.capture.trans.radial": "Radiāla",
   "plugin.capture.trans.pixelize": "Pikselizācija",
-  "plugin.capture.trans.blur": "Izpludināšana"
+  "plugin.capture.trans.blur": "Izpludināšana",
+  "plugin.capture.editor.media": "Multivide",
+  "plugin.capture.media.newTrack": "Nometiet šeit, lai izveidotu jaunus celiņus",
+  "plugin.capture.track.target": "Mērķis ievietošanai (,) un pārrakstīšanai (.)",
+  "plugin.capture.media.pickFirst": "Vispirms atlasiet kaut ko panelī Multivide.",
+  "plugin.capture.media.wrongTrack": "Šis celiņš nepieņem šāda veida multividi.",
+  "plugin.capture.media.insert": "Ievietot atskaņošanas galviņas vietā (,)",
+  "plugin.capture.media.overwrite": "Pārrakstīt atskaņošanas galviņas vietā (.)",
+  "plugin.capture.media.empty": "Vēl nav multivides",
+  "plugin.capture.media.emptyHint": "Pievienojiet video, skaņas un attēlus vai velciet tos šeit no Failiem.",
+  "plugin.capture.media.uses": "Laika joslā {n}×",
+  "plugin.capture.media.newTracks": "Atskaņošanas galviņas vietā jaunos celiņos",
+  "plugin.capture.media.remove": "Noņemt no projekta"
 }

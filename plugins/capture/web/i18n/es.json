@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Acercar",
   "plugin.capture.trans.radial": "Radial",
   "plugin.capture.trans.pixelize": "Pixelar",
-  "plugin.capture.trans.blur": "Desenfoque"
+  "plugin.capture.trans.blur": "Desenfoque",
+  "plugin.capture.editor.media": "Medios",
+  "plugin.capture.media.newTrack": "Suelta aquí para crear pistas nuevas",
+  "plugin.capture.track.target": "Destino para insertar (,) y sobrescribir (.)",
+  "plugin.capture.media.pickFirst": "Primero selecciona algo en el panel Medios.",
+  "plugin.capture.media.wrongTrack": "Esa pista no acepta este tipo de medio.",
+  "plugin.capture.media.insert": "Insertar en el cabezal (,)",
+  "plugin.capture.media.overwrite": "Sobrescribir en el cabezal (.)",
+  "plugin.capture.media.empty": "Aún no hay medios",
+  "plugin.capture.media.emptyHint": "Añade vídeos, sonidos e imágenes, o arrástralos aquí desde Archivos.",
+  "plugin.capture.media.uses": "En la línea de tiempo {n}×",
+  "plugin.capture.media.newTracks": "En el cabezal en pistas nuevas",
+  "plugin.capture.media.remove": "Quitar del proyecto"
 }

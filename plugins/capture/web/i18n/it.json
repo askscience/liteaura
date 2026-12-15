@@ -293,5 +293,17 @@
   "plugin.capture.trans.zoom_in": "Zoom avanti",
   "plugin.capture.trans.radial": "Radiale",
   "plugin.capture.trans.pixelize": "Pixelizza",
-  "plugin.capture.trans.blur": "Sfocatura"
+  "plugin.capture.trans.blur": "Sfocatura",
+  "plugin.capture.editor.media": "Media",
+  "plugin.capture.media.newTrack": "Rilascia qui per nuove tracce",
+  "plugin.capture.track.target": "Destinazione per inserisci (,) e sovrascrivi (.)",
+  "plugin.capture.media.pickFirst": "Prima seleziona qualcosa nel pannello Media.",
+  "plugin.capture.media.wrongTrack": "Quella traccia non accetta questo tipo di media.",
+  "plugin.capture.media.insert": "Inserisci al cursore (,)",
+  "plugin.capture.media.overwrite": "Sovrascrivi al cursore (.)",
+  "plugin.capture.media.empty": "Ancora nessun media",
+  "plugin.capture.media.emptyHint": "Aggiungi video, suoni e immagini, o trascinali qui da File.",
+  "plugin.capture.media.uses": "Nella timeline {n}×",
+  "plugin.capture.media.newTracks": "Al cursore su nuove tracce",
+  "plugin.capture.media.remove": "Rimuovi dal progetto"
 }

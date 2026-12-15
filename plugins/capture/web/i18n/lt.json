@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Priartinti",
   "plugin.capture.trans.radial": "Radialinis",
   "plugin.capture.trans.pixelize": "Pikselizuoti",
-  "plugin.capture.trans.blur": "Suliejimas"
+  "plugin.capture.trans.blur": "Suliejimas",
+  "plugin.capture.editor.media": "Medija",
+  "plugin.capture.media.newTrack": "Numeskite čia, kad sukurtumėte naujus takelius",
+  "plugin.capture.track.target": "Tikslas įterpimui (,) ir perrašymui (.)",
+  "plugin.capture.media.pickFirst": "Pirmiausia pasirinkite ką nors skydelyje Medija.",
+  "plugin.capture.media.wrongTrack": "Šis takelis nepriima tokios medijos.",
+  "plugin.capture.media.insert": "Įterpti ties grojimo galvute (,)",
+  "plugin.capture.media.overwrite": "Perrašyti ties grojimo galvute (.)",
+  "plugin.capture.media.empty": "Medijos dar nėra",
+  "plugin.capture.media.emptyHint": "Pridėkite vaizdo įrašų, garsų ir paveikslėlių arba nutempkite juos čia iš Failų.",
+  "plugin.capture.media.uses": "Laiko juostoje {n}×",
+  "plugin.capture.media.newTracks": "Ties grojimo galvute naujuose takeliuose",
+  "plugin.capture.media.remove": "Pašalinti iš projekto"
 }

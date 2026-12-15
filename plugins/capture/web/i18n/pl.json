@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Przybliżenie",
   "plugin.capture.trans.radial": "Radialne",
   "plugin.capture.trans.pixelize": "Pikselizacja",
-  "plugin.capture.trans.blur": "Rozmycie"
+  "plugin.capture.trans.blur": "Rozmycie",
+  "plugin.capture.editor.media": "Multimedia",
+  "plugin.capture.media.newTrack": "Upuść tutaj, aby utworzyć nowe ścieżki",
+  "plugin.capture.track.target": "Cel dla wstawiania (,) i nadpisywania (.)",
+  "plugin.capture.media.pickFirst": "Najpierw wybierz coś w panelu Multimedia.",
+  "plugin.capture.media.wrongTrack": "Ta ścieżka nie przyjmuje tego rodzaju multimediów.",
+  "plugin.capture.media.insert": "Wstaw w miejscu głowicy (,)",
+  "plugin.capture.media.overwrite": "Nadpisz w miejscu głowicy (.)",
+  "plugin.capture.media.empty": "Brak multimediów",
+  "plugin.capture.media.emptyHint": "Dodaj filmy, dźwięki i obrazy albo przeciągnij je tutaj z Plików.",
+  "plugin.capture.media.uses": "Na osi czasu {n}×",
+  "plugin.capture.media.newTracks": "W miejscu głowicy na nowych ścieżkach",
+  "plugin.capture.media.remove": "Usuń z projektu"
 }

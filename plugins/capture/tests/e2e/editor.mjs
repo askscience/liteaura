@@ -103,6 +103,8 @@ check('effect visible in the preview', grey);
 await page.screenshot({ path: OUT + 'editor-grey.png' });
 
 // Select the first clip, open the inspector, add a transition (Ctrl+D).
+// The window learns the API's revision by polling (3 s) first.
+await page.waitForTimeout(3500);
 await page.click('.capture-ed-work .ui-tl-clip.capture-clip--video');
 await page.waitForTimeout(500);
 check('inspector sections', (await page.$$('.capture-ed-side .ui-disclosure')).length >= 4);
@@ -112,6 +114,58 @@ await page.waitForTimeout(1500);
 p = (await api(`/api/capture/projects/${pid}`, {}, token)).body.data;
 check('transition added', (p.transitions || []).some((x) => x.kind === 'dissolve'), JSON.stringify(p.transitions));
 await page.screenshot({ path: OUT + 'editor-inspector.png' });
+
+// The Media panel: imported files wait there and drop onto any track.
+const png = `${vids}/card.png`;
+const wav = `${vids}/tone.wav`;
+const bars2 = `${vids}/bars2.mp4`;
+execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=640x360', '-frames:v', '1', png]);
+execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=880:d=3', wav]);
+execFileSync('cp', [clip, bars2]);
+p = (await api(`/api/capture/projects/${pid}`, {}, token)).body.data;
+const imp = await api(`/api/capture/projects/${pid}`, { method: 'PUT', body: JSON.stringify({ revision: p.revision, import: [png, wav], place: false }) }, token);
+const [pngId, wavId] = imp.body?.data?.created || [];
+check('import without placing', imp.body?.data?.clips.length === p.clips.length && !!pngId && !!wavId, JSON.stringify(imp.body).slice(0, 200));
+await page.waitForTimeout(3500);
+await page.click('.capture-ed-tabs .ui-tab:first-child');
+await page.waitForTimeout(300);
+check('media panel lists every file', (await page.$$('.capture-media-item')).length === 3);
+await page.screenshot({ path: OUT + 'editor-media.png' });
+
+// Drag and drop with synthetic events (one DataTransfer from dragstart to drop).
+const drop = (sel, where) => page.evaluate(async ([sel, where]) => {
+  const dt = new DataTransfer();
+  const src = sel.startsWith('{') ? null : document.querySelector(sel);
+  if (src) src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+  else dt.setData('application/x-shiny-file', sel);
+  const scroller = document.querySelector('.capture-timeline .ui-tl-scroll');
+  const lane = where.track ? document.querySelector(`.capture-timeline .ui-tl-lane[data-track="${where.track}"] .ui-tl-lane-body`) : null;
+  const sr = scroller.getBoundingClientRect();
+  const last = [...document.querySelectorAll('.capture-timeline .ui-tl-lane')].pop().getBoundingClientRect();
+  const r = lane ? lane.getBoundingClientRect() : null;
+  const clientX = (r ? r.left : sr.left + 190) + where.x;
+  const clientY = r ? r.top + r.height / 2 : Math.min(last.bottom + 6, sr.bottom - 2);
+  const target = lane || scroller;
+  const o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX, clientY, ctrlKey: !!where.ctrl };
+  target.dispatchEvent(new DragEvent('dragover', o));
+  target.dispatchEvent(new DragEvent('drop', o));
+  if (src) src.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+  await new Promise((res) => setTimeout(res, 1500));
+}, [sel, where]);
+await drop(`.capture-media-item[data-media="${wavId}"]`, { track: 'a2', x: 60 });
+p = (await api(`/api/capture/projects/${pid}`, {}, token)).body.data;
+check('sound dropped on the second audio track', p.clips.some((c) => c.media === wavId && c.track === 'a2'), JSON.stringify(p.clips.map((c) => [c.media, c.track, c.at])));
+const tracksBefore = p.tracks.length;
+await drop(`.capture-media-item[data-media="${pngId}"]`, { x: 40 });
+p = (await api(`/api/capture/projects/${pid}`, {}, token)).body.data;
+const pc = p.clips.find((c) => c.media === pngId);
+check('picture dropped below the tracks makes a new one', !!pc && p.tracks.length === tracksBefore + 1 && !['v1', 'v2'].includes(pc.track), JSON.stringify(p.tracks.map((x) => x.id)));
+const dur0 = p.duration;
+await drop(JSON.stringify({ path: 'Videos/bars2.mp4', name: 'bars2.mp4' }), { track: 'v1', x: 4, ctrl: true });
+p = (await api(`/api/capture/projects/${pid}`, {}, token)).body.data;
+check('a file from Files inserted on V1', p.media.length === 4 && p.duration > dur0 + 7, `${p.media.length} media, ${dur0} → ${p.duration}`);
+await page.waitForTimeout(500);
+await page.screenshot({ path: OUT + 'editor-dropped.png' });
 
 const real = errors.filter((e) => !/installer\/health|Failed to load resource|\/themes\/[^/]+\/icons\//.test(e));
 check('no page errors', real.length === 0, real.slice(0, 6).join(' | '));

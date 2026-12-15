@@ -35,7 +35,7 @@ model reads [`skills/capture.md`](../skills/capture.md).
 
 ## Operations
 
-`add_clip`, `place_media`, `move_clip`, `trim_clip`, `set_clip`, `split_clip`,
+`add_clip`, `place_media` (`track` aims it at a track, `"new"` makes fresh ones), `remove_media`, `move_clip`, `trim_clip`, `set_clip`, `split_clip`,
 `delete_clip`, `cut_ranges` (timeline ranges on every track, gaps closed),
 `add_overlay`, `update_overlay`, `delete_overlay`, `add_caption`,
 `update_caption`, `set_captions`, `delete_caption`, `add_marker`, `set_style`,

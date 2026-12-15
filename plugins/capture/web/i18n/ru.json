@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Увеличение",
   "plugin.capture.trans.radial": "Радиальный",
   "plugin.capture.trans.pixelize": "Пикселизация",
-  "plugin.capture.trans.blur": "Размытие"
+  "plugin.capture.trans.blur": "Размытие",
+  "plugin.capture.editor.media": "Медиа",
+  "plugin.capture.media.newTrack": "Перетащите сюда для новых дорожек",
+  "plugin.capture.track.target": "Цель для вставки (,) и перезаписи (.)",
+  "plugin.capture.media.pickFirst": "Сначала выберите что-нибудь на панели «Медиа».",
+  "plugin.capture.media.wrongTrack": "Эта дорожка не принимает такой тип медиа.",
+  "plugin.capture.media.insert": "Вставить у курсора (,)",
+  "plugin.capture.media.overwrite": "Перезаписать у курсора (.)",
+  "plugin.capture.media.empty": "Медиа пока нет",
+  "plugin.capture.media.emptyHint": "Добавьте видео, звуки и изображения или перетащите их сюда из «Файлов».",
+  "plugin.capture.media.uses": "На таймлайне {n}×",
+  "plugin.capture.media.newTracks": "У курсора на новых дорожках",
+  "plugin.capture.media.remove": "Убрать из проекта"
 }

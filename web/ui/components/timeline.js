@@ -20,6 +20,11 @@
  *   tl.setItems(items); tl.setPlayhead(t); tl.zoomToFit(); tl.destroy();
  *   tl.setBand([{ from, to, state }]);   // a render bar under the ruler
  *
+ * Drops from outside (a media bin, the Files window): `acceptDrop(e, track)`
+ * says whether this drag may land on that track (`null` is the strip below
+ * the last track, where a drop makes a new one), `onDrop({ track, t, event })`
+ * takes it. A line marks where it would land.
+ *
  * Drag a clip to move it (across tracks too, its group along), its edges to
  * trim it; the ruler and empty lanes seek. In razor mode a click cuts, in
  * slip mode a drag moves the content under a clip, in slide mode a drag
@@ -181,7 +186,11 @@ export function timeline(o = {}) {
   band.setAttribute('aria-hidden', 'true');
   rulerTicks.appendChild(band);
   let bandList = [];
-  content.append(ruler, lanes, marks, head);
+  const dropLine = div('ui-tl-drop');
+  dropLine.setAttribute('aria-hidden', 'true');
+  const newLane = div('ui-tl-newlane');
+  if (o.newTrackLabel) newLane.textContent = o.newTrackLabel;
+  content.append(ruler, lanes, newLane, marks, head, dropLine);
   scroller.appendChild(content);
   root.appendChild(scroller);
 
@@ -443,6 +452,58 @@ export function timeline(o = {}) {
   });
   root.addEventListener('keydown', (e) => o.onKey?.(e));
 
+  // Drops from outside the timeline.
+  let dropAt = null;
+  let dropTimer = 0;
+  const dropTarget = (e) => {
+    const lane = e.target.closest?.('.ui-tl-lane');
+    if (lane) return { track: lane.dataset.track, el: lane };
+    if (e.target.closest?.('.ui-tl-newlane')) return { track: null, el: newLane };
+    const last = lanes.lastElementChild;
+    if (last && e.clientY > last.getBoundingClientRect().bottom) return { track: null, el: newLane };
+    return null;
+  };
+  const clearDrop = () => {
+    dropAt = null;
+    root.classList.remove('is-dropping');
+    dropLine.style.display = 'none';
+    for (const l of laneEls.values()) l.classList.remove('is-drop');
+    newLane.classList.remove('is-drop');
+  };
+  if (o.onDrop) {
+    scroller.addEventListener('dragover', (e) => {
+      const tg = dropTarget(e);
+      root.classList.add('is-dropping');
+      clearTimeout(dropTimer);
+      dropTimer = setTimeout(clearDrop, 400);
+      if (!tg || (o.acceptDrop && !o.acceptDrop(e, tg.track))) {
+        e.dataTransfer.dropEffect = 'none';
+        dropAt = null;
+        dropLine.style.display = 'none';
+        return;
+      }
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      let t = tOf(e.clientX);
+      if (o.snap) t = o.snap(t, null);
+      dropAt = { track: tg.track, t };
+      for (const l of laneEls.values()) l.classList.toggle('is-drop', l === tg.el);
+      newLane.classList.toggle('is-drop', tg.el === newLane);
+      const top = tg.el === newLane ? newLane.offsetTop : lanes.offsetTop + tg.el.offsetTop;
+      dropLine.style.display = '';
+      dropLine.style.transform = `translate(${xOf(t)}px, ${top}px)`;
+      dropLine.style.height = `${tg.el.offsetHeight}px`;
+    });
+    scroller.addEventListener('drop', (e) => {
+      const at = dropAt;
+      clearDrop();
+      if (!at) return;
+      e.preventDefault();
+      o.onDrop({ track: at.track, t: at.t, event: e });
+    });
+    scroller.addEventListener('dragleave', (e) => { if (!scroller.contains(e.relatedTarget)) clearDrop(); });
+  }
+
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => render()) : null;
   ro?.observe(scroller);
 
@@ -486,6 +547,6 @@ export function timeline(o = {}) {
     },
     render,
     timeAt: tOf,
-    destroy() { ro?.disconnect(); unwire(); if (scrollFrame) cancelAnimationFrame(scrollFrame); root.remove(); },
+    destroy() { clearTimeout(dropTimer); ro?.disconnect(); unwire(); if (scrollFrame) cancelAnimationFrame(scrollFrame); root.remove(); },
   };
 }

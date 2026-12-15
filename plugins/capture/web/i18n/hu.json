@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Ránagyítás",
   "plugin.capture.trans.radial": "Sugaras",
   "plugin.capture.trans.pixelize": "Pixelesítés",
-  "plugin.capture.trans.blur": "Elmosás"
+  "plugin.capture.trans.blur": "Elmosás",
+  "plugin.capture.editor.media": "Média",
+  "plugin.capture.media.newTrack": "Ide ejtve új sávok jönnek létre",
+  "plugin.capture.track.target": "Cél a beszúráshoz (,) és felülíráshoz (.)",
+  "plugin.capture.media.pickFirst": "Előbb jelölj ki valamit a Média panelen.",
+  "plugin.capture.media.wrongTrack": "Ez a sáv nem fogad ilyen médiát.",
+  "plugin.capture.media.insert": "Beszúrás a lejátszófejnél (,)",
+  "plugin.capture.media.overwrite": "Felülírás a lejátszófejnél (.)",
+  "plugin.capture.media.empty": "Még nincs média",
+  "plugin.capture.media.emptyHint": "Adj hozzá videókat, hangokat és képeket, vagy húzd ide őket a Fájlokból.",
+  "plugin.capture.media.uses": "Az idővonalon {n}×",
+  "plugin.capture.media.newTracks": "A lejátszófejnél új sávokon",
+  "plugin.capture.media.remove": "Eltávolítás a projektből"
 }

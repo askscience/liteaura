@@ -29,6 +29,13 @@
 
 ### Added
 
+- Capture's editor has a Media panel: imported files wait there with a
+  thumbnail, length and use count, and drag onto any video or audio track
+  (overwrite, Ctrl to insert) or below the last track for new ones. Files
+  drag in from the Files window too. `,` and `.` insert or overwrite the
+  selected item at the playhead on the targeted tracks; a video's separate
+  sound sources take a track each, made when missing. The shared timeline
+  takes drops from outside (`acceptDrop`, `onDrop`).
 - Capture's editor gets the cutting tools of a video editor: razor
   across all tracks, ripple delete, ripple trim, roll, slip, slide,
   close gaps, lift and insert, duplicate, freeze frame and reverse. A

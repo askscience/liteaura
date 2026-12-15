@@ -293,5 +293,17 @@
   "plugin.capture.trans.zoom_in": "Zoom in",
   "plugin.capture.trans.radial": "Radial",
   "plugin.capture.trans.pixelize": "Pixelate",
-  "plugin.capture.trans.blur": "Blur"
+  "plugin.capture.trans.blur": "Blur",
+  "plugin.capture.editor.media": "Media",
+  "plugin.capture.media.newTrack": "Drop here for new tracks",
+  "plugin.capture.track.target": "Target for insert (,) and overwrite (.)",
+  "plugin.capture.media.pickFirst": "Select something in the Media panel first.",
+  "plugin.capture.media.wrongTrack": "That track does not take this kind of media.",
+  "plugin.capture.media.insert": "Insert at the playhead (,)",
+  "plugin.capture.media.overwrite": "Overwrite at the playhead (.)",
+  "plugin.capture.media.empty": "No media yet",
+  "plugin.capture.media.emptyHint": "Add videos, sounds and pictures, or drag them here from Files.",
+  "plugin.capture.media.uses": "On the timeline {n}×",
+  "plugin.capture.media.newTracks": "At the playhead on new tracks",
+  "plugin.capture.media.remove": "Remove from the project"
 }

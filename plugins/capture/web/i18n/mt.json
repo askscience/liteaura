@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Zoom 'il ġewwa",
   "plugin.capture.trans.radial": "Radjali",
   "plugin.capture.trans.pixelize": "Pixelizza",
-  "plugin.capture.trans.blur": "Ċpar"
+  "plugin.capture.trans.blur": "Ċpar",
+  "plugin.capture.editor.media": "Midja",
+  "plugin.capture.media.newTrack": "Itlaq hawn għal binarji ġodda",
+  "plugin.capture.track.target": "Mira għal daħħal (,) u ikteb fuq (.)",
+  "plugin.capture.media.pickFirst": "L-ewwel agħżel xi ħaġa fil-pannell Midja.",
+  "plugin.capture.media.wrongTrack": "Dak il-binarju ma jaċċettax dan it-tip ta' midja.",
+  "plugin.capture.media.insert": "Daħħal fil-pożizzjoni tar-ras (,)",
+  "plugin.capture.media.overwrite": "Ikteb fuq fil-pożizzjoni tar-ras (.)",
+  "plugin.capture.media.empty": "Għad m'hemmx midja",
+  "plugin.capture.media.emptyHint": "Żid vidjows, ħsejjes u stampi, jew kaxkarhom hawn minn Fajls.",
+  "plugin.capture.media.uses": "Fuq il-kronoloġija {n}×",
+  "plugin.capture.media.newTracks": "Fil-pożizzjoni tar-ras fuq binarji ġodda",
+  "plugin.capture.media.remove": "Neħħi mill-proġett"
 }

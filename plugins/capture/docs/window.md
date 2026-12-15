@@ -66,10 +66,29 @@ linked clip: they select, move, trim and split together; Alt held does one
 alone. Shift or Ctrl click adds to the selection, and the selection moves
 together.
 
-**Track heads**: hide (video) or mute and solo (audio), lock; double-click
-renames; right click adds a video or audio track, moves or deletes one.
+**Track heads**: the kind icon targets the track for `,` and `.`; hide
+(video) or mute and solo (audio), lock; double-click renames; right click
+adds a video or audio track, moves or deletes one.
+
+**More clips, more tracks.** Any number of video tracks (a lower track in the
+list draws on top: picture in picture, logos) and audio tracks (all mixed).
+"Add media" on an empty project lays the files out in a row; otherwise they
+go to the Media panel. From there, or straight from the Files window, drag a
+file onto any track: a plain drop overwrites what is under it, Ctrl+drop
+inserts and pushes the rest. A video dropped on a video track brings its
+sound to the first audio track (on an audio track, the sound lands there and
+the picture on the first video track); a recording's separate sources take
+one audio track each, and missing tracks are made. Dropped below the last
+track, it gets new tracks of its own. `,` inserts the selected media at the
+playhead and `.` overwrites, on the targeted tracks.
 
 **Side panel**:
+
+- **Media**: what the project imported, with a thumbnail, its length and how
+  many clips use it. Drag an item to the timeline; double-click or Enter puts
+  it at the playhead; the buttons insert (`,`) or overwrite (`.`); right
+  click also places it on new tracks or removes it (with its clips). Files
+  dropped on the panel from the Files window are imported.
 
 - **Clip**, in sections that open and close: *Clip* (speed, play backwards,
   fades), *Motion* (placement, position, scale, rotation, opacity, corner

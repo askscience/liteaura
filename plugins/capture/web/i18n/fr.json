@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Zoom avant",
   "plugin.capture.trans.radial": "Radial",
   "plugin.capture.trans.pixelize": "Pixellisation",
-  "plugin.capture.trans.blur": "Flou"
+  "plugin.capture.trans.blur": "Flou",
+  "plugin.capture.editor.media": "Médias",
+  "plugin.capture.media.newTrack": "Déposez ici pour de nouvelles pistes",
+  "plugin.capture.track.target": "Cible pour insérer (,) et remplacer (.)",
+  "plugin.capture.media.pickFirst": "Sélectionnez d'abord un élément dans le panneau Médias.",
+  "plugin.capture.media.wrongTrack": "Cette piste n'accepte pas ce type de média.",
+  "plugin.capture.media.insert": "Insérer à la tête de lecture (,)",
+  "plugin.capture.media.overwrite": "Remplacer à la tête de lecture (.)",
+  "plugin.capture.media.empty": "Aucun média pour l'instant",
+  "plugin.capture.media.emptyHint": "Ajoutez des vidéos, des sons et des images, ou glissez-les ici depuis Fichiers.",
+  "plugin.capture.media.uses": "Dans la timeline {n}×",
+  "plugin.capture.media.newTracks": "À la tête de lecture sur de nouvelles pistes",
+  "plugin.capture.media.remove": "Retirer du projet"
 }

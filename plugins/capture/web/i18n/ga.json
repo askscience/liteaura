@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Zúmáil isteach",
   "plugin.capture.trans.radial": "Gathach",
   "plugin.capture.trans.pixelize": "Picteiliú",
-  "plugin.capture.trans.blur": "Doiléiriú"
+  "plugin.capture.trans.blur": "Doiléiriú",
+  "plugin.capture.editor.media": "Meáin",
+  "plugin.capture.media.newTrack": "Scaoil anseo le haghaidh rianta nua",
+  "plugin.capture.track.target": "Sprioc le haghaidh ionsáigh (,) agus forscríobh (.)",
+  "plugin.capture.media.pickFirst": "Roghnaigh rud éigin sa phainéal Meáin ar dtús.",
+  "plugin.capture.media.wrongTrack": "Ní ghlacann an rian sin leis an gcineál seo meán.",
+  "plugin.capture.media.insert": "Ionsáigh ag an gceann seinnte (,)",
+  "plugin.capture.media.overwrite": "Forscríobh ag an gceann seinnte (.)",
+  "plugin.capture.media.empty": "Gan meáin fós",
+  "plugin.capture.media.emptyHint": "Cuir físeáin, fuaimeanna agus pictiúir leis, nó tarraing anseo iad ó Chomhaid.",
+  "plugin.capture.media.uses": "Ar an amlíne {n}×",
+  "plugin.capture.media.newTracks": "Ag an gceann seinnte ar rianta nua",
+  "plugin.capture.media.remove": "Bain den tionscadal"
 }

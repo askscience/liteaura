@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Hineinzoomen",
   "plugin.capture.trans.radial": "Radial",
   "plugin.capture.trans.pixelize": "Verpixeln",
-  "plugin.capture.trans.blur": "Weichzeichner"
+  "plugin.capture.trans.blur": "Weichzeichner",
+  "plugin.capture.editor.media": "Medien",
+  "plugin.capture.media.newTrack": "Hier ablegen für neue Spuren",
+  "plugin.capture.track.target": "Ziel für Einfügen (,) und Überschreiben (.)",
+  "plugin.capture.media.pickFirst": "Wähle zuerst etwas im Medienbereich aus.",
+  "plugin.capture.media.wrongTrack": "Diese Spur nimmt diese Art von Medien nicht an.",
+  "plugin.capture.media.insert": "Am Abspielkopf einfügen (,)",
+  "plugin.capture.media.overwrite": "Am Abspielkopf überschreiben (.)",
+  "plugin.capture.media.empty": "Noch keine Medien",
+  "plugin.capture.media.emptyHint": "Füge Videos, Töne und Bilder hinzu oder ziehe sie aus Dateien hierher.",
+  "plugin.capture.media.uses": "In der Zeitleiste {n}×",
+  "plugin.capture.media.newTracks": "Am Abspielkopf auf neuen Spuren",
+  "plugin.capture.media.remove": "Aus dem Projekt entfernen"
 }

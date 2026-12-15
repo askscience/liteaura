@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Μεγέθυνση",
   "plugin.capture.trans.radial": "Ακτινικό",
   "plugin.capture.trans.pixelize": "Εικονοστοιχειοποίηση",
-  "plugin.capture.trans.blur": "Θόλωμα"
+  "plugin.capture.trans.blur": "Θόλωμα",
+  "plugin.capture.editor.media": "Πολυμέσα",
+  "plugin.capture.media.newTrack": "Αφήστε εδώ για νέα κανάλια",
+  "plugin.capture.track.target": "Στόχος για εισαγωγή (,) και αντικατάσταση (.)",
+  "plugin.capture.media.pickFirst": "Επιλέξτε πρώτα κάτι στο πλαίσιο Πολυμέσα.",
+  "plugin.capture.media.wrongTrack": "Αυτό το κανάλι δεν δέχεται αυτό το είδος πολυμέσων.",
+  "plugin.capture.media.insert": "Εισαγωγή στην κεφαλή αναπαραγωγής (,)",
+  "plugin.capture.media.overwrite": "Αντικατάσταση στην κεφαλή αναπαραγωγής (.)",
+  "plugin.capture.media.empty": "Δεν υπάρχουν ακόμα πολυμέσα",
+  "plugin.capture.media.emptyHint": "Προσθέστε βίντεο, ήχους και εικόνες ή σύρετέ τα εδώ από τα Αρχεία.",
+  "plugin.capture.media.uses": "Στη γραμμή χρόνου {n}×",
+  "plugin.capture.media.newTracks": "Στην κεφαλή αναπαραγωγής σε νέα κανάλια",
+  "plugin.capture.media.remove": "Αφαίρεση από το έργο"
 }

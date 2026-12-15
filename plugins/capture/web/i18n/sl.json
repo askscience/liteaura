@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Povečava",
   "plugin.capture.trans.radial": "Radialno",
   "plugin.capture.trans.pixelize": "Pikselizacija",
-  "plugin.capture.trans.blur": "Zameglitev"
+  "plugin.capture.trans.blur": "Zameglitev",
+  "plugin.capture.editor.media": "Mediji",
+  "plugin.capture.media.newTrack": "Spustite tukaj za nove sledi",
+  "plugin.capture.track.target": "Cilj za vstavljanje (,) in prepis (.)",
+  "plugin.capture.media.pickFirst": "Najprej izberite nekaj na plošči Mediji.",
+  "plugin.capture.media.wrongTrack": "Ta sled ne sprejme te vrste medijev.",
+  "plugin.capture.media.insert": "Vstavi pri predvajalni glavi (,)",
+  "plugin.capture.media.overwrite": "Prepiši pri predvajalni glavi (.)",
+  "plugin.capture.media.empty": "Še ni medijev",
+  "plugin.capture.media.emptyHint": "Dodajte videe, zvoke in slike ali jih povlecite sem iz Datotek.",
+  "plugin.capture.media.uses": "Na časovnici {n}×",
+  "plugin.capture.media.newTracks": "Pri predvajalni glavi na novih sledeh",
+  "plugin.capture.media.remove": "Odstrani iz projekta"
 }

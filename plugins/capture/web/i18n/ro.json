@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Apropiere",
   "plugin.capture.trans.radial": "Radial",
   "plugin.capture.trans.pixelize": "Pixelare",
-  "plugin.capture.trans.blur": "Estompare"
+  "plugin.capture.trans.blur": "Estompare",
+  "plugin.capture.editor.media": "Media",
+  "plugin.capture.media.newTrack": "Plasează aici pentru piste noi",
+  "plugin.capture.track.target": "Țintă pentru inserare (,) și suprascriere (.)",
+  "plugin.capture.media.pickFirst": "Mai întâi selectează ceva în panoul Media.",
+  "plugin.capture.media.wrongTrack": "Pista aceea nu acceptă acest tip de media.",
+  "plugin.capture.media.insert": "Inserează la cursor (,)",
+  "plugin.capture.media.overwrite": "Suprascrie la cursor (.)",
+  "plugin.capture.media.empty": "Încă nu există media",
+  "plugin.capture.media.emptyHint": "Adaugă videoclipuri, sunete și imagini sau trage-le aici din Fișiere.",
+  "plugin.capture.media.uses": "Pe cronologie {n}×",
+  "plugin.capture.media.newTracks": "La cursor pe piste noi",
+  "plugin.capture.media.remove": "Elimină din proiect"
 }

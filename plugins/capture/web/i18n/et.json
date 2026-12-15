@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Suurendus",
   "plugin.capture.trans.radial": "Radiaalne",
   "plugin.capture.trans.pixelize": "Pikseldus",
-  "plugin.capture.trans.blur": "Hägustus"
+  "plugin.capture.trans.blur": "Hägustus",
+  "plugin.capture.editor.media": "Meedia",
+  "plugin.capture.media.newTrack": "Lohista siia uute radade jaoks",
+  "plugin.capture.track.target": "Siht lisamiseks (,) ja ülekirjutamiseks (.)",
+  "plugin.capture.media.pickFirst": "Vali esmalt midagi meediapaneelil.",
+  "plugin.capture.media.wrongTrack": "See rada ei võta sellist meediat vastu.",
+  "plugin.capture.media.insert": "Lisa esituspea kohale (,)",
+  "plugin.capture.media.overwrite": "Kirjuta üle esituspea kohal (.)",
+  "plugin.capture.media.empty": "Meediat veel pole",
+  "plugin.capture.media.emptyHint": "Lisa videoid, helisid ja pilte või lohista need siia failidest.",
+  "plugin.capture.media.uses": "Ajajoonel {n}×",
+  "plugin.capture.media.newTracks": "Esituspea kohale uutele radadele",
+  "plugin.capture.media.remove": "Eemalda projektist"
 }

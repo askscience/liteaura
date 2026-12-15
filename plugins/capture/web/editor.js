@@ -7,6 +7,7 @@ import { apiFetch } from '../../js/api.js';
 import { t } from '../../js/i18n.js';
 import { askInChat } from '../../js/textInput.js';
 import { pickPaths } from '../../js/filePicker.js';
+import { SHINY_FILE_MIME } from '../../js/files.js';
 import { previewPlayer } from './preview.js';
 import { renderClipInspector } from './inspector.js';
 
@@ -22,7 +23,9 @@ import { renderClipInspector } from './inspector.js';
  * (`preview.js` only plays the pieces), so what it shows is what the export
  * writes. The timeline has the cutting tools of a video editor: selection,
  * razor, ripple and roll edits, slip and slide, snapping, linked picture and
- * sound, In and Out points and the J/K/L keys.
+ * sound, In and Out points and the J/K/L keys. The Media panel holds what
+ * was imported: drag an item onto any track (below the last one makes new
+ * tracks), or put it at the playhead with `,` (insert) and `.` (overwrite).
  */
 
 let root = null;
@@ -54,6 +57,13 @@ let reverseTimer = 0;
 let sideTimer = 0;
 const toolBtns = new Map();
 let snapBtn = null;
+let mediaSel = null;
+let dragMedia = null;
+// Where `,` (insert) and `.` (overwrite) put the selected media: the
+// targeted video and audio tracks, else the first of each.
+let targetV = null;
+let targetA = null;
+const MEDIA_MIME = 'application/x-capture-media';
 
 const OVERLAY_TRACK_KINDS = new Set(['overlay', 'captions']);
 const TRANS_KINDS = ['dissolve', 'dip_black', 'dip_white', 'wipe_left', 'wipe_right', 'wipe_up', 'wipe_down', 'slide_left', 'slide_right', 'slide_up', 'slide_down', 'push_left', 'push_right', 'circle_open', 'circle_close', 'zoom_in', 'radial', 'pixelize', 'blur'];
@@ -130,6 +140,14 @@ const track = (id) => project?.tracks?.find((x) => x.id === id);
 const clipOf = (id) => project?.clips?.find((x) => x.id === id);
 const clipLen = (c) => (c.hold > 0 ? c.hold : Math.max(0, (c.out - c.in) / c.speed));
 const fps = () => project?.fps || 30;
+const visual = (m) => !!(m?.has_video || m?.kind === 'image');
+
+/** Whether media `m` may land on track `tr` (picture on video, sound on audio). */
+function mediaFits(m, tr) {
+  if (!m || !tr || tr.locked) return false;
+  if (tr.kind === 'video') return visual(m);
+  return tr.kind === 'audio' && m.audio_tracks > 0;
+}
 
 /** The timeline's length, as the engine computes it (`Project::duration`,
  *  sent with every project). */
@@ -264,7 +282,7 @@ function groupOf(id) {
 function buildTimeline() {
   tl = timeline({
     className: 'capture-timeline',
-    zoom: 40, minZoom: 1, maxZoom: 600, headWidth: window.matchMedia?.('(max-width: 700px)').matches ? 120 : 190,
+    zoom: 40, minZoom: 1, maxZoom: 600, headWidth: window.matchMedia?.('(max-width: 700px)').matches ? 132 : 220,
     makeScale: (z) => secondsScale({ pps: z }),
     tracks: [],
     items: [],
@@ -280,6 +298,14 @@ function buildTimeline() {
     },
     onSelect: (id) => { selectedId = id; if (id) sideTab = 'inspect'; renderSide(); },
     onSeek: (tt) => seek(tt),
+    newTrackLabel: t('plugin.capture.media.newTrack', null, 'Drop here for new tracks'),
+    acceptDrop: (e, trackId) => {
+      const types = [...(e.dataTransfer?.types || [])];
+      if (types.includes(MEDIA_MIME)) return trackId == null || mediaFits(media(dragMedia), track(trackId));
+      if (types.includes(SHINY_FILE_MIME)) { const tr = track(trackId); return trackId == null || (!!tr && !tr.locked && (tr.kind === 'video' || tr.kind === 'audio')); }
+      return false;
+    },
+    onDrop: (d) => dropOnTimeline(d),
     canDrop: (item, trackId) => {
       const from = track(item.track)?.kind;
       const to = track(trackId);
@@ -370,7 +396,22 @@ function trimItem(id, { start, end, edge, from }) {
 
 function trackHead(tr) {
   const box = h('div', 'capture-track-head');
-  box.appendChild(icon(tr.kind === 'audio' ? 'ui/volume' : tr.kind === 'overlay' ? 'ui/magic-wand' : tr.kind === 'captions' ? 'ui/type' : 'ui/video', { size: 14 }));
+  const kindIcon = tr.kind === 'audio' ? 'ui/volume' : tr.kind === 'overlay' ? 'ui/magic-wand' : tr.kind === 'captions' ? 'ui/type' : 'ui/video';
+  if (tr.kind === 'video' || tr.kind === 'audio') {
+    // The kind icon targets the track for `,` and `.` (Premiere's track targeting).
+    const on = (tr.kind === 'video' ? targetV : targetA) === tr.id;
+    const b = toolButton(kindIcon, t('plugin.capture.track.target', null, 'Target for insert (,) and overwrite (.)'), () => {
+      if (tr.kind === 'video') targetV = on ? null : tr.id;
+      else targetA = on ? null : tr.id;
+      render();
+    });
+    b.classList.add('capture-track-target');
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+    box.appendChild(b);
+  } else {
+    box.appendChild(icon(kindIcon, { size: 14 }));
+  }
   const name = h('span', 'capture-track-name', tr.label);
   name.title = t('plugin.capture.track.rename', null, 'Double-click to rename');
   name.addEventListener('dblclick', async () => {
@@ -556,6 +597,8 @@ function onKey(e) {
   else if (k === 'v' && mod) { e.preventDefault(); if (clipboard.length) ops([{ op: 'duplicate', clips: clipboard, at: clock.t }]); }
   else if (k === 'd' && mod) { e.preventDefault(); transitionNear(selectedId); }
   else if (k === 'z' && mod) { e.preventDefault(); undo(); }
+  else if (k === ',' && !mod) { e.preventDefault(); placeAtPlayhead('insert'); }
+  else if (k === '.' && !mod) { e.preventDefault(); placeAtPlayhead('overwrite'); }
   else if (!mod && !e.altKey && TOOLS.some((x) => x[2] === k)) { e.preventDefault(); setTool(TOOLS.find((x) => x[2] === k)[0]); }
   else if (k === 'delete' || k === 'backspace') {
     const sel = tl?.selected || [];
@@ -663,7 +706,7 @@ function renderSide() {
   const scroll = sideEl.querySelector('.capture-ed-side-body')?.scrollTop || 0;
   sideEl.textContent = '';
   const strip = tabStrip({ label: t('plugin.capture.editor.panels', null, 'Panels'), className: 'capture-ed-tabs', windowBar: false });
-  for (const [id, label] of [['inspect', t('plugin.capture.editor.inspect', null, 'Clip')], ['text', t('plugin.capture.editor.text', null, 'Text')], ['ai', t('plugin.capture.editor.ai', null, 'AI')]]) {
+  for (const [id, label] of [['media', t('plugin.capture.editor.media', null, 'Media')], ['inspect', t('plugin.capture.editor.inspect', null, 'Clip')], ['text', t('plugin.capture.editor.text', null, 'Text')], ['ai', t('plugin.capture.editor.ai', null, 'AI')]]) {
     strip.appendChild(tab({ label, active: sideTab === id, onSelect: () => { sideTab = id; renderSide(); } }));
   }
   const pending = project.proposals?.length || 0;
@@ -671,9 +714,10 @@ function renderSide() {
   const body = h('div', 'capture-ed-side-body');
   sideEl.append(strip, body);
   if (sideTab === 'inspect') renderInspector(body);
+  else if (sideTab === 'media') renderMedia(body);
   else if (sideTab === 'text') renderText(body);
   else renderAI(body);
-  if (sideTab === 'inspect') body.scrollTop = scroll;
+  if (sideTab === 'inspect' || sideTab === 'media') body.scrollTop = scroll;
 }
 
 function renderInspector(body) {
@@ -836,10 +880,124 @@ async function undo() {
   await send({ restore: v });
 }
 
+/** Import files. An empty project gets them in a row on the timeline;
+ *  otherwise they wait in the Media panel. */
 async function importMedia() {
   const picked = await pickPaths({ accept: 'video/*,audio/*,image/*', multiple: true });
   const paths = (picked || []).map((e) => e.path).filter(Boolean);
-  if (paths.length) await send({ import: paths });
+  if (!paths.length) return;
+  const place = !(project?.clips?.length);
+  const r = await send({ import: paths, place });
+  if (r && !place) {
+    mediaSel = r.created?.[r.created.length - 1] || mediaSel;
+    sideTab = 'media';
+    renderSide();
+  }
+}
+
+/* ── media panel ────────────────────────────────────────────── */
+
+function placeAtPlayhead(mode, id = mediaSel) {
+  const m = media(id);
+  if (!m) { toast(t('plugin.capture.media.pickFirst', null, 'Select something in the Media panel first.'), { type: 'info' }); return; }
+  const want = track(visual(m) ? targetV : targetA);
+  const op = { op: 'insert_media', media: m.id, at: clock.t, mode };
+  if (mediaFits(m, want)) op.track = want.id;
+  ops([op]);
+}
+
+/** A drop from the Media panel or the Files window. Plain drop overwrites
+ *  what is under it, Ctrl+drop inserts and pushes the rest (as in Premiere). */
+async function dropOnTimeline({ track: trackId, t: at, event }) {
+  const mode = event.ctrlKey || event.metaKey ? 'insert' : 'overwrite';
+  const dt = event.dataTransfer;
+  let id = dt.getData(MEDIA_MIME);
+  if (!id) {
+    let f = null;
+    try { f = JSON.parse(dt.getData(SHINY_FILE_MIME) || 'null'); } catch (_) { /* noop */ }
+    if (!f?.path) return;
+    const r = await send({ import: [f.path], place: false });
+    id = r?.created?.[0];
+    if (!id) return;
+  }
+  const m = media(id);
+  if (trackId && !mediaFits(m, track(trackId))) {
+    toast(t('plugin.capture.media.wrongTrack', null, 'That track does not take this kind of media.'), { type: 'info' });
+    return;
+  }
+  mediaSel = id;
+  ops([{ op: 'insert_media', media: id, at, mode, track: trackId || 'new' }]);
+}
+
+function mediaUses(id) {
+  return (project?.clips || []).filter((c) => c.media === id).length;
+}
+
+function renderMedia(body) {
+  const bar = h('div', 'capture-media-bar');
+  bar.append(
+    toolButton('ui/plus', t('plugin.capture.editor.import', null, 'Add media'), importMedia),
+    h('span', 'capture-bar-spacer'),
+    toolButton('ui/insert', t('plugin.capture.media.insert', null, 'Insert at the playhead (,)'), () => placeAtPlayhead('insert')),
+    toolButton('ui/overwrite', t('plugin.capture.media.overwrite', null, 'Overwrite at the playhead (.)'), () => placeAtPlayhead('overwrite')),
+  );
+  body.appendChild(bar);
+  const list = project.media || [];
+  if (!list.length) {
+    body.appendChild(emptyState({ icon: 'ui/video', title: t('plugin.capture.media.empty', null, 'No media yet'), body: t('plugin.capture.media.emptyHint', null, 'Add videos, sounds and pictures, or drag them here from Files.') }));
+  }
+  const grid = h('div', 'capture-media-grid');
+  for (const m of list) {
+    const card = h('div', `capture-media-item${m.id === mediaSel ? ' is-selected' : ''}`);
+    card.draggable = true;
+    card.tabIndex = 0;
+    card.dataset.media = m.id;
+    const thumb = h('div', 'capture-media-thumb');
+    if (visual(m)) thumb.style.backgroundImage = `url("/api/capture/media/thumbs?path=${encodeURIComponent(m.path)}&n=1")`;
+    else thumb.appendChild(icon('ui/volume', { size: 22 }));
+    if (m.kind !== 'image') thumb.appendChild(h('span', 'capture-media-dur', formatTimecode(m.duration || 0, 0)));
+    const uses = mediaUses(m.id);
+    if (uses) { const u = h('span', 'capture-media-uses', String(uses)); u.title = t('plugin.capture.media.uses', { n: uses }, `On the timeline ${uses}×`); thumb.appendChild(u); }
+    const name = h('span', 'capture-media-name', m.label || m.path.split('/').pop());
+    name.title = m.path;
+    card.append(thumb, name);
+    card.addEventListener('click', () => { mediaSel = m.id; renderSide(); });
+    card.addEventListener('dblclick', () => placeAtPlayhead('overwrite', m.id));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); placeAtPlayhead('overwrite', m.id); }
+    });
+    card.addEventListener('dragstart', (e) => {
+      dragMedia = m.id;
+      e.dataTransfer.setData(MEDIA_MIME, m.id);
+      e.dataTransfer.setData('text/plain', m.label || m.id);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+    card.addEventListener('dragend', () => { dragMedia = null; });
+    card.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      mediaSel = m.id;
+      popMenu(e, [
+        [t('plugin.capture.media.insert', null, 'Insert at the playhead (,)'), () => placeAtPlayhead('insert', m.id)],
+        [t('plugin.capture.media.overwrite', null, 'Overwrite at the playhead (.)'), () => placeAtPlayhead('overwrite', m.id)],
+        [t('plugin.capture.media.newTracks', null, 'At the playhead on new tracks'), () => ops([{ op: 'place_media', media: m.id, at: clock.t, track: 'new' }])],
+        [t('plugin.capture.media.remove', null, 'Remove from the project'), () => ops([{ op: 'remove_media', media: m.id }])],
+      ]);
+    });
+    grid.appendChild(card);
+  }
+  body.appendChild(grid);
+  // Files dragged in from the Files window join the panel.
+  body.addEventListener('dragover', (e) => {
+    if ([...(e.dataTransfer?.types || [])].includes(SHINY_FILE_MIME)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+  });
+  body.addEventListener('drop', async (e) => {
+    let f = null;
+    try { f = JSON.parse(e.dataTransfer.getData(SHINY_FILE_MIME) || 'null'); } catch (_) { /* noop */ }
+    if (!f?.path) return;
+    e.preventDefault();
+    const r = await send({ import: [f.path], place: false });
+    if (r?.created?.[0]) { mediaSel = r.created[0]; renderSide(); }
+  });
 }
 
 function addCaption() {

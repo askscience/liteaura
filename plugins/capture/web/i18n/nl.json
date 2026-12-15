@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Inzoomen",
   "plugin.capture.trans.radial": "Radiaal",
   "plugin.capture.trans.pixelize": "Pixeleren",
-  "plugin.capture.trans.blur": "Vervagen"
+  "plugin.capture.trans.blur": "Vervagen",
+  "plugin.capture.editor.media": "Media",
+  "plugin.capture.media.newTrack": "Zet hier neer voor nieuwe sporen",
+  "plugin.capture.track.target": "Doel voor invoegen (,) en overschrijven (.)",
+  "plugin.capture.media.pickFirst": "Kies eerst iets in het paneel Media.",
+  "plugin.capture.media.wrongTrack": "Dat spoor neemt dit soort media niet aan.",
+  "plugin.capture.media.insert": "Invoegen bij de afspeelkop (,)",
+  "plugin.capture.media.overwrite": "Overschrijven bij de afspeelkop (.)",
+  "plugin.capture.media.empty": "Nog geen media",
+  "plugin.capture.media.emptyHint": "Voeg video's, geluiden en afbeeldingen toe, of sleep ze hierheen vanuit Bestanden.",
+  "plugin.capture.media.uses": "Op de tijdlijn {n}×",
+  "plugin.capture.media.newTracks": "Bij de afspeelkop op nieuwe sporen",
+  "plugin.capture.media.remove": "Uit het project verwijderen"
 }

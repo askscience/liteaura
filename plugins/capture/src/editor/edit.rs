@@ -289,6 +289,24 @@ fn media_len(p: &Project, c: &Clip) -> f64 {
         .unwrap_or(0.0)
 }
 
+/// A new track of `kind` after the others of its kind (a video track there
+/// is drawn on top), named "Video 2", "Audio 3"... unless `name` is given.
+pub(crate) fn add_track(p: &mut Project, kind: &str, name: Option<&str>) -> String {
+    let id = next_track_id(p, kind);
+    let name = name.map(String::from).unwrap_or_else(|| {
+        let n = p.tracks.iter().filter(|t| t.kind == kind).count() + 1;
+        match kind {
+            "video" => format!("Video {n}"),
+            "audio" => format!("Audio {n}"),
+            _ => format!("Graphics {n}"),
+        }
+    });
+    let track = Track { id: id.clone(), kind: kind.into(), name, volume: 1.0, ..Track::default() };
+    let pos = p.tracks.iter().rposition(|t| t.kind == kind).map(|i| i + 1).unwrap_or(p.tracks.len());
+    p.tracks.insert(pos, track);
+    id
+}
+
 fn next_track_id(p: &Project, kind: &str) -> String {
     let prefix = match kind {
         "video" => "v",
@@ -631,21 +649,23 @@ pub fn apply(p: &mut Project, kind: &str, op: &Value) -> Result<Vec<String>, Str
             let len = out - src_in;
             let at = num(op, "at").unwrap_or_else(|| p.duration()).max(0.0);
             let mode = s(op, "mode").unwrap_or("insert");
-            if mode == "overwrite" {
-                let mut ts: Vec<String> = Vec::new();
-                if m.info.has_video || m.info.kind == "image" {
-                    ts.extend(p.first_track("video"));
-                }
-                ts.extend(p.tracks.iter().filter(|t| t.kind == "audio").map(|t| t.id.clone()));
-                lift(p, at, at + len, Some(&ts));
-            } else {
+            if mode != "overwrite" {
                 let idxs: Vec<usize> = (0..p.clips.len())
                     .filter(|&i| !locked(p, &p.clips[i].track))
                     .collect();
                 split_many(p, &idxs, at);
                 shift_after(p, at - 1e-6, len, None, &HashSet::new());
             }
-            created = p.place_media(&m.id, at);
+            created = p.place_media_on(&m.id, at, s(op, "track"))?;
+            if mode == "overwrite" {
+                // Clear the span on the tracks the new clips landed on.
+                let (mine, rest): (Vec<Clip>, Vec<Clip>) =
+                    std::mem::take(&mut p.clips).into_iter().partition(|c| created.contains(&c.id));
+                p.clips = rest;
+                let ts: Vec<String> = mine.iter().map(|c| c.track.clone()).collect();
+                lift(p, at, at + len, Some(&ts));
+                p.clips.extend(mine);
+            }
             for c in p.clips.iter_mut().filter(|c| created.contains(&c.id)) {
                 if m.info.kind == "image" {
                     c.src_in = 0.0;
@@ -710,20 +730,7 @@ pub fn apply(p: &mut Project, kind: &str, op: &Value) -> Result<Vec<String>, Str
             if !matches!(kind, "video" | "audio" | "overlay") {
                 return Err("kind is video, audio or overlay".into());
             }
-            let id = next_track_id(p, kind);
-            let name = s(op, "name").map(String::from).unwrap_or_else(|| {
-                let n = p.tracks.iter().filter(|t| t.kind == kind).count() + 1;
-                match kind {
-                    "video" => format!("Video {n}"),
-                    "audio" => format!("Audio {n}"),
-                    _ => format!("Graphics {n}"),
-                }
-            });
-            let track = Track { id: id.clone(), kind: kind.into(), name, volume: 1.0, ..Track::default() };
-            // Above the other tracks of its kind (video drawn on top).
-            let pos = p.tracks.iter().rposition(|t| t.kind == kind).map(|i| i + 1).unwrap_or(p.tracks.len());
-            p.tracks.insert(pos, track);
-            created.push(id);
+            created.push(add_track(p, kind, s(op, "name")));
         }
         "delete_track" => {
             let id = s(op, "track").ok_or("missing \"track\"")?;
@@ -1088,6 +1095,33 @@ mod tests {
         assert!((p.duration() - 34.0).abs() < 1e-6);
         let at_zero = p.clips.iter().filter(|c| c.at.abs() < 1e-9 && c.track == "v1").count();
         assert_eq!(at_zero, 1);
+    }
+
+    #[test]
+    fn drops_land_on_the_chosen_track() {
+        let (mut p, _, _) = placed();
+        let v2 = apply(&mut p, &json!({"op": "add_track", "kind": "video"})).unwrap()[0].clone();
+        let audio_before = p.tracks.iter().filter(|t| t.kind == "audio").count();
+        // Overwrite on V2 leaves V1 and the first audio track alone below it.
+        let made = apply(&mut p, &json!({"op": "insert_media", "media": "m1", "at": 5, "in": 0, "out": 3, "mode": "overwrite", "track": v2})).unwrap();
+        assert_eq!(clip(&p, &made[0]).track, v2);
+        assert!(p.clips.iter().any(|c| c.track == "v1" && c.at.abs() < 1e-9 && (c.len() - 30.0).abs() < 1e-6));
+        // A drop below the last track makes new ones, picture and sound.
+        let made = apply(&mut p, &json!({"op": "place_media", "media": "m1", "at": 2, "track": "new"})).unwrap();
+        assert_eq!(made.len(), 2);
+        let tv = p.track(&clip(&p, &made[0]).track).unwrap();
+        assert!(tv.kind == "video" && tv.id != "v1" && tv.id != v2);
+        assert_eq!(p.tracks.iter().filter(|t| t.kind == "audio").count(), audio_before + 1);
+        // Dropped on an audio track, the sound goes there.
+        let a_last = p.tracks.iter().filter(|t| t.kind == "audio").last().unwrap().id.clone();
+        let made = apply(&mut p, &json!({"op": "place_media", "media": "m1", "at": 40, "track": a_last})).unwrap();
+        assert_eq!(clip(&p, &made[1]).track, a_last);
+        assert_eq!(clip(&p, &made[0]).track, "v1");
+        // Graphics tracks take no media; removing a media takes its clips.
+        let o = apply(&mut p, &json!({"op": "add_track", "kind": "overlay"})).unwrap()[0].clone();
+        assert!(apply(&mut p, &json!({"op": "place_media", "media": "m1", "at": 0, "track": o})).is_err());
+        apply(&mut p, &json!({"op": "remove_media", "media": "m1"})).unwrap();
+        assert!(p.clips.is_empty() && p.media.is_empty());
     }
 
     #[test]

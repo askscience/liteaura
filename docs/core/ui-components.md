@@ -54,7 +54,7 @@ not always identical.
 | Autocomplete | `autocomplete(input, { source, render, onPick, query, debounce, minChars, label })` | Suggestions under a text input (a combobox): debounced async `source(query, { signal })`, stale answers dropped, the first match active, arrows move, Enter/Tab pick, Escape closes the list but not the dialog around it. `render(item)` gives `{ title, sub, avatar: { name, src } }`; `onPick(item, input)` edits the input (Mail's recipients replace the address being typed). A body-level `listbox` placed with `placePopover`, above modals. Returns `{ close, refresh, isOpen, destroy }`. |
 | Popover geometry | `placePopover(popup, anchor)` | Measures the visible viewport, clamps width, chooses above/below placement and limits scrolling height, including a soft keyboard. Call after showing the popup; placement follows scrolling/rotation and releases its observers on close. |
 | Motion | `transition`, `disposeMotion`, `revealRegion`, `enterSurface` | Finite, cancellable transitions that respect reduced motion. |
-| Timelines | `timeline`, `secondsScale`, `beatsScale`, `formatTimecode`, `wireZoomGestures`, `snapTime`, `bandRuns` | Tracks, clips, ruler and playhead for any editor (Capture's editor). Drag moves a clip (across tracks of the same kind), its edges trim it, the ruler and empty lanes seek; Ctrl+wheel and every kind of pinch zoom around the pointer (`wireZoomGestures`, also used by Studio's arranger). Only clips in view are laid out. A scale is seconds/timecode or bars/beats; ticks never crowd at any zoom. See [Timelines](#timelines). |
+| Timelines | `timeline`, `secondsScale`, `beatsScale`, `formatTimecode`, `wireZoomGestures`, `snapTime`, `bandRuns` | Tracks, clips, ruler and playhead for any editor (Capture's editor). Drag moves a clip (across tracks of the same kind), its edges trim it, things dragged in from outside drop on a track or below the last one, the ruler and empty lanes seek; Ctrl+wheel and every kind of pinch zoom around the pointer (`wireZoomGestures`, also used by Studio's arranger). Only clips in view are laid out. A scale is seconds/timecode or bars/beats; ticks never crowd at any zoom. See [Timelines](#timelines). |
 | Audio | `waveform`, `drawWaveform`, `levelMeter`, `meterFrac` | A min/max waveform in a canvas (Studio's `[[min,max]]` or Capture's `{rate,min,max}` peaks; one column per pixel, transients kept; the ink is the canvas colour). The mixer meter Studio introduced: instant attack, ~20 dB/s release, 1.5 s hold, latching clip light; `--meter-bg` tints the well. |
 | Quiet mode | `setQuiet(on, owner)`, `isQuiet()` | Do not disturb while something records the screen: notification banners are held and shown when the last owner releases it, so they never end up in a video. |
 | Do not disturb | `setDoNotDisturb(on)`, `isDoNotDisturb()` | The user's switch in the notification center: banners are not shown (critical ones still are) but are still recorded. |
@@ -430,4 +430,12 @@ reach). `setBand([{ from, to, state }])` draws a render bar under the ruler
 (`ready`, `busy`, `queued`, `partial`, `failed`; neighbours in the same
 state join, see `bandRuns`). `headWidth` sets the track head width. Items
 with `locked: true` cannot be dragged.
+
+Drops from outside (a media bin, the Files window): `acceptDrop(e, track)`
+says whether the drag may land on that track (`null` is the strip below the
+last track, shown with `newTrackLabel` while something is dragged over the
+timeline, where a drop means "make a new track"); `onDrop({ track, t, event })`
+takes it, `t` already snapped. A line and a tinted lane show where it would
+land. Only the drag's types are readable during `dragover`, so the owner
+remembers what it started dragging.
 

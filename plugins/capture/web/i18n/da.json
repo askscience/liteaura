@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Zoom ind",
   "plugin.capture.trans.radial": "Radial",
   "plugin.capture.trans.pixelize": "Pixelér",
-  "plugin.capture.trans.blur": "Sløring"
+  "plugin.capture.trans.blur": "Sløring",
+  "plugin.capture.editor.media": "Medier",
+  "plugin.capture.media.newTrack": "Slip her for nye spor",
+  "plugin.capture.track.target": "Mål for indsæt (,) og overskriv (.)",
+  "plugin.capture.media.pickFirst": "Vælg først noget i panelet Medier.",
+  "plugin.capture.media.wrongTrack": "Det spor tager ikke denne slags medier.",
+  "plugin.capture.media.insert": "Indsæt ved afspilningshovedet (,)",
+  "plugin.capture.media.overwrite": "Overskriv ved afspilningshovedet (.)",
+  "plugin.capture.media.empty": "Ingen medier endnu",
+  "plugin.capture.media.emptyHint": "Tilføj videoer, lyde og billeder, eller træk dem hertil fra Filer.",
+  "plugin.capture.media.uses": "På tidslinjen {n}×",
+  "plugin.capture.media.newTracks": "Ved afspilningshovedet på nye spor",
+  "plugin.capture.media.remove": "Fjern fra projektet"
 }

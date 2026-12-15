@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Lähennys",
   "plugin.capture.trans.radial": "Säteittäinen",
   "plugin.capture.trans.pixelize": "Pikselöinti",
-  "plugin.capture.trans.blur": "Sumennus"
+  "plugin.capture.trans.blur": "Sumennus",
+  "plugin.capture.editor.media": "Media",
+  "plugin.capture.media.newTrack": "Pudota tähän uusia raitoja varten",
+  "plugin.capture.track.target": "Kohde lisäykselle (,) ja korvaukselle (.)",
+  "plugin.capture.media.pickFirst": "Valitse ensin jotain Media-paneelista.",
+  "plugin.capture.media.wrongTrack": "Tämä raita ei ota vastaan tällaista mediaa.",
+  "plugin.capture.media.insert": "Lisää toistopäähän (,)",
+  "plugin.capture.media.overwrite": "Korvaa toistopäässä (.)",
+  "plugin.capture.media.empty": "Ei vielä mediaa",
+  "plugin.capture.media.emptyHint": "Lisää videoita, ääniä ja kuvia tai vedä niitä tänne Tiedostoista.",
+  "plugin.capture.media.uses": "Aikajanalla {n}×",
+  "plugin.capture.media.newTracks": "Toistopäähän uusille raidoille",
+  "plugin.capture.media.remove": "Poista projektista"
 }

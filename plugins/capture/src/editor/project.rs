@@ -792,43 +792,64 @@ impl Project {
     /// video track, and each of its audio streams (a recording's mic and
     /// desktop sound, else the first stream) on an audio track.
     pub fn place_media(&mut self, media: &str, at: f64) -> Vec<String> {
-        let ids = self.place_media_inner(media, at);
-        // The picture and its sound move together (Premiere's linked clips).
-        if ids.len() > 1 {
-            let link = new_id("l");
-            for c in &mut self.clips {
-                if ids.contains(&c.id) {
-                    c.link = link.clone();
-                }
-            }
-        }
-        ids
+        self.place_media_on(media, at, None).unwrap_or_default()
     }
 
-    fn place_media_inner(&mut self, media: &str, at: f64) -> Vec<String> {
-        let Some(m) = self.media(media).cloned() else {
-            return Vec::new();
+    /// [`Self::place_media`] aimed at a track, as a drop on the timeline
+    /// does. `track` is where the drop landed: a video track takes the
+    /// picture (the sound goes from the first audio track down), an audio
+    /// track takes the first stream (the picture goes on the first video
+    /// track), and `"new"` makes fresh tracks for both, like a drop below
+    /// the last track. Missing audio tracks are created, so two streams
+    /// never share one.
+    pub fn place_media_on(
+        &mut self,
+        media: &str,
+        at: f64,
+        track: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        let m = self
+            .media(media)
+            .cloned()
+            .ok_or_else(|| format!("no media {media}"))?;
+        let visual = m.info.has_video || m.info.kind == "image";
+        let new = track == Some("new");
+        let target = match track {
+            Some(t) if !new => Some(self.track(t).ok_or_else(|| format!("no track {t}"))?.clone()),
+            _ => None,
         };
-        let mut ids = Vec::new();
-        let dur = if m.info.kind == "image" {
-            5.0
-        } else {
-            m.info.duration
-        };
-        if m.info.has_video || m.info.kind == "image" {
-            if let Some(t) = self.first_track("video") {
-                let id = new_id("c");
-                self.clips.push(Clip {
-                    id: id.clone(),
-                    track: t,
-                    media: m.id.clone(),
-                    at,
-                    out: dur,
-                    volume: 0.0,
-                    ..Clip::default()
-                });
-                ids.push(id);
+        if let Some(t) = &target {
+            if t.locked {
+                return Err(format!("track {} is locked", t.id));
             }
+            match t.kind.as_str() {
+                "video" if !visual => return Err("a sound goes on an audio track".into()),
+                "video" | "audio" => {}
+                _ => return Err(format!("track {} does not take media", t.id)),
+            }
+        }
+        let mut ids = Vec::new();
+        let dur = if m.info.kind == "image" { 5.0 } else { m.info.duration };
+        if visual {
+            let t = match &target {
+                Some(t) if t.kind == "video" => t.id.clone(),
+                _ if new => super::edit::add_track(self, "video", None),
+                _ => match self.first_track("video") {
+                    Some(t) => t,
+                    None => super::edit::add_track(self, "video", None),
+                },
+            };
+            let id = new_id("c");
+            self.clips.push(Clip {
+                id: id.clone(),
+                track: t,
+                media: m.id.clone(),
+                at,
+                out: dur,
+                volume: 0.0,
+                ..Clip::default()
+            });
+            ids.push(id);
         }
         // A recording's separate sources come after its mix: put each on
         // its own track, so levels can be fixed afterwards.
@@ -840,19 +861,24 @@ impl Project {
             } else {
                 Vec::new()
             };
-        let audio_tracks: Vec<String> = self
-            .tracks
-            .iter()
-            .filter(|t| t.kind == "audio")
-            .map(|t| t.id.clone())
-            .collect();
+        let audio = |p: &Project| -> Vec<String> {
+            p.tracks.iter().filter(|t| t.kind == "audio").map(|t| t.id.clone()).collect()
+        };
+        let first = match &target {
+            Some(t) if t.kind == "audio" => audio(self).iter().position(|x| *x == t.id).unwrap_or(0),
+            _ if new => audio(self).len(),
+            _ => 0,
+        };
         for (i, s) in streams.iter().enumerate() {
-            let Some(t) = audio_tracks
-                .get(i.min(audio_tracks.len().saturating_sub(1)))
-                .cloned()
-            else {
-                break;
-            };
+            let mut have = audio(self);
+            while have.len() <= first + i {
+                super::edit::add_track(self, "audio", None);
+                have = audio(self);
+            }
+            let t = have[first + i].clone();
+            if self.track(&t).is_some_and(|x| x.locked) {
+                continue;
+            }
             let id = new_id("c");
             self.clips.push(Clip {
                 id: id.clone(),
@@ -865,7 +891,16 @@ impl Project {
             });
             ids.push(id);
         }
-        ids
+        // The picture and its sound move together (Premiere's linked clips).
+        if ids.len() > 1 {
+            let link = new_id("l");
+            for c in &mut self.clips {
+                if ids.contains(&c.id) {
+                    c.link = link.clone();
+                }
+            }
+        }
+        Ok(ids)
     }
 }
 
@@ -1035,8 +1070,20 @@ pub fn apply(p: &mut Project, op: &Value) -> Result<Vec<String>, String> {
             if p.media(media).is_none() {
                 return Err(format!("no media {media}"));
             }
-            let at = num(op, "at").unwrap_or_else(|| p.duration());
-            created = p.place_media(media, at);
+            let at = num(op, "at").unwrap_or_else(|| p.duration()).max(0.0);
+            created = p.place_media_on(media, at, s(op, "track"))?;
+        }
+        "remove_media" => {
+            // Out of the project, with every clip that uses it.
+            let media = s(op, "media").ok_or("missing \"media\"")?;
+            if p.media(media).is_none() {
+                return Err(format!("no media {media}"));
+            }
+            if let Some(c) = p.clips.iter().find(|c| c.media == media && p.track(&c.track).is_some_and(|t| t.locked)) {
+                return Err(format!("track {} is locked", c.track));
+            }
+            p.clips.retain(|c| c.media != media);
+            p.media.retain(|m| m.id != media);
         }
         "set_clip" => {
             let i = clip_idx(p, op)?;

@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Zooma in",
   "plugin.capture.trans.radial": "Radiell",
   "plugin.capture.trans.pixelize": "Pixelera",
-  "plugin.capture.trans.blur": "Oskärpa"
+  "plugin.capture.trans.blur": "Oskärpa",
+  "plugin.capture.editor.media": "Media",
+  "plugin.capture.media.newTrack": "Släpp här för nya spår",
+  "plugin.capture.track.target": "Mål för infoga (,) och skriv över (.)",
+  "plugin.capture.media.pickFirst": "Välj först något i panelen Media.",
+  "plugin.capture.media.wrongTrack": "Det spåret tar inte emot den här sortens media.",
+  "plugin.capture.media.insert": "Infoga vid spelhuvudet (,)",
+  "plugin.capture.media.overwrite": "Skriv över vid spelhuvudet (.)",
+  "plugin.capture.media.empty": "Inga media ännu",
+  "plugin.capture.media.emptyHint": "Lägg till videor, ljud och bilder, eller dra hit dem från Filer.",
+  "plugin.capture.media.uses": "På tidslinjen {n}×",
+  "plugin.capture.media.newTracks": "Vid spelhuvudet på nya spår",
+  "plugin.capture.media.remove": "Ta bort från projektet"
 }

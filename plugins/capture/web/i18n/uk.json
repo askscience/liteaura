@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Наближення",
   "plugin.capture.trans.radial": "Радіальний",
   "plugin.capture.trans.pixelize": "Пікселізація",
-  "plugin.capture.trans.blur": "Розмиття"
+  "plugin.capture.trans.blur": "Розмиття",
+  "plugin.capture.editor.media": "Медіа",
+  "plugin.capture.media.newTrack": "Перетягніть сюди для нових доріжок",
+  "plugin.capture.track.target": "Ціль для вставлення (,) і перезапису (.)",
+  "plugin.capture.media.pickFirst": "Спершу виберіть щось на панелі «Медіа».",
+  "plugin.capture.media.wrongTrack": "Ця доріжка не приймає такий тип медіа.",
+  "plugin.capture.media.insert": "Вставити біля курсора (,)",
+  "plugin.capture.media.overwrite": "Перезаписати біля курсора (.)",
+  "plugin.capture.media.empty": "Медіа ще немає",
+  "plugin.capture.media.emptyHint": "Додайте відео, звуки та зображення або перетягніть їх сюди з «Файлів».",
+  "plugin.capture.media.uses": "На таймлайні {n}×",
+  "plugin.capture.media.newTracks": "Біля курсора на нових доріжках",
+  "plugin.capture.media.remove": "Прибрати з проєкту"
 }

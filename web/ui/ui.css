@@ -1084,6 +1084,11 @@ html[data-motion='depth'] .ui-panes.is-stacked .ui-pane:not(.is-floor) { transit
 .ui-tl-marks { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .ui-tl-mark { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .ui-tl-mark.is-cut { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--error) 30%, transparent) 0 6px, transparent 6px 12px); }
+.ui-tl-newlane { display: none; height: 40px; margin-left: var(--tl-head); align-items: center; padding-left: 12px; border: 1px dashed color-mix(in srgb, var(--text) 25%, transparent); border-radius: var(--radius-xs, 4px); font: 500 11px/1 var(--font-body); color: var(--muted, var(--text)); }
+.ui-timeline.is-dropping .ui-tl-newlane { display: flex; }
+.ui-tl-newlane.is-drop { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.ui-tl-lane.is-drop .ui-tl-lane-body { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.ui-tl-drop { display: none; position: absolute; left: 0; top: 0; width: 2px; margin-left: -1px; background: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); z-index: 5; pointer-events: none; }
 @media (pointer: coarse) { .ui-tl-edge { width: 14px; } }
 
 /* ── Autocomplete (components/autocomplete.js) ────────────────

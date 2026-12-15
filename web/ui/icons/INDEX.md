@@ -132,6 +132,7 @@ Core UI and the Files plugin: windows, folders, file types, navigation. Folder a
 | ![](ui/incognito.svg) | `ui/incognito` | `— in-house` |
 | ![](ui/indent.svg) | `ui/indent` | `— in-house` |
 | ![](ui/info.svg) | `ui/info` | `— in-house` |
+| ![](ui/insert.svg) | `ui/insert` | `— in-house` |
 | ![](ui/inverse.svg) | `ui/inverse` | `— in-house` |
 | ![](ui/invert.svg) | `ui/invert` | `— in-house` |
 | ![](ui/italic.svg) | `ui/italic` | `— in-house` |
@@ -170,6 +171,7 @@ Core UI and the Files plugin: windows, folders, file types, navigation. Folder a
 | ![](ui/network.svg) | `ui/network` | `— in-house` |
 | ![](ui/noise.svg) | `ui/noise` | `— in-house` |
 | ![](ui/outdent.svg) | `ui/outdent` | `— in-house` |
+| ![](ui/overwrite.svg) | `ui/overwrite` | `— in-house` |
 | ![](ui/owl.svg) | `ui/owl` | `— in-house` |
 | ![](ui/page-break.svg) | `ui/page-break` | `— in-house` |
 | ![](ui/paint-bucket.svg) | `ui/paint-bucket` | `— in-house` |

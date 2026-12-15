@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Přiblížení",
   "plugin.capture.trans.radial": "Radiální",
   "plugin.capture.trans.pixelize": "Pixelizace",
-  "plugin.capture.trans.blur": "Rozostření"
+  "plugin.capture.trans.blur": "Rozostření",
+  "plugin.capture.editor.media": "Média",
+  "plugin.capture.media.newTrack": "Pusťte sem pro nové stopy",
+  "plugin.capture.track.target": "Cíl pro vložení (,) a přepsání (.)",
+  "plugin.capture.media.pickFirst": "Nejprve vyberte něco na panelu Média.",
+  "plugin.capture.media.wrongTrack": "Tato stopa nepřijímá tento druh médií.",
+  "plugin.capture.media.insert": "Vložit na pozici přehrávací hlavy (,)",
+  "plugin.capture.media.overwrite": "Přepsat na pozici přehrávací hlavy (.)",
+  "plugin.capture.media.empty": "Zatím žádná média",
+  "plugin.capture.media.emptyHint": "Přidejte videa, zvuky a obrázky, nebo je sem přetáhněte ze Souborů.",
+  "plugin.capture.media.uses": "Na časové ose {n}×",
+  "plugin.capture.media.newTracks": "Na pozici přehrávací hlavy na nové stopy",
+  "plugin.capture.media.remove": "Odebrat z projektu"
 }

@@ -114,5 +114,17 @@
   "plugin.capture.trans.zoom_in": "Приближаване",
   "plugin.capture.trans.radial": "Радиален",
   "plugin.capture.trans.pixelize": "Пикселизиране",
-  "plugin.capture.trans.blur": "Размазване"
+  "plugin.capture.trans.blur": "Размазване",
+  "plugin.capture.editor.media": "Медия",
+  "plugin.capture.media.newTrack": "Пуснете тук за нови писти",
+  "plugin.capture.track.target": "Цел за вмъкване (,) и презаписване (.)",
+  "plugin.capture.media.pickFirst": "Първо изберете нещо в панела Медия.",
+  "plugin.capture.media.wrongTrack": "Тази писта не приема този вид медия.",
+  "plugin.capture.media.insert": "Вмъкни при курсора (,)",
+  "plugin.capture.media.overwrite": "Презапиши при курсора (.)",
+  "plugin.capture.media.empty": "Все още няма медия",
+  "plugin.capture.media.emptyHint": "Добавете видеа, звуци и изображения или ги плъзнете тук от Файлове.",
+  "plugin.capture.media.uses": "Във времевата линия {n}×",
+  "plugin.capture.media.newTracks": "При курсора на нови писти",
+  "plugin.capture.media.remove": "Премахни от проекта"
 }
