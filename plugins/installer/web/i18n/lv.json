@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Nodalījumu izmanto sistēma (šifrēšana, LVM vai RAID)",
   "plugin.installer.disk.reason.unknown": "Šo disku neizdevās pārbaudīt. Atsvaidziniet sarakstu",
   "plugin.installer.account.fullName.invalid": "Vārds nedrīkst saturēt \":\"",
-  "plugin.installer.account.username.root": "Pirmo kontu nedrīkst saukt par root"
+  "plugin.installer.account.username.root": "Pirmo kontu nedrīkst saukt par root",
+  "plugin.installer.profile.localAi": "Piedāvāt asistenta lokālo modeli (Qwen4 uz {gpu}): pēc pieteikšanās Iestatījumi › Asistents lejupielādē apmēram 35 GB."
 }

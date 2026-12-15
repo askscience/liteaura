@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "A partition is in use by the system (encryption, LVM or RAID)",
   "plugin.installer.disk.reason.unknown": "Could not check this disk. Refresh the list",
   "plugin.installer.account.fullName.invalid": "The name cannot contain \":\"",
-  "plugin.installer.account.username.root": "The first account cannot be called root"
+  "plugin.installer.account.username.root": "The first account cannot be called root",
+  "plugin.installer.profile.localAi": "Offer the local assistant model (Qwen4 on the {gpu}): after sign-in, Settings › Assistant downloads about 35 GB."
 }

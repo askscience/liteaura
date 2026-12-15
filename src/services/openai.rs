@@ -83,7 +83,10 @@ impl OpenAiClient {
             client: reqwest::Client::builder()
                 // Never let a slow/hostile endpoint pin a request forever.
                 .connect_timeout(std::time::Duration::from_secs(10))
-                .timeout(std::time::Duration::from_secs(120))
+                // The local model may load first (a minute or two from disk).
+                .timeout(std::time::Duration::from_secs(
+                    if crate::services::local_ai::is_local_endpoint(&base_url) { 900 } else { 120 },
+                ))
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new()),
             base_url: normalize_base_url(&base_url),
@@ -182,6 +185,10 @@ impl OpenAiClient {
             Some(false) => Some("none"),
             _ => opts.effort,
         };
+        // The local model's server starts when it is first needed.
+        crate::services::local_ai::before_request(&self.base_url)
+            .await
+            .map_err(AppError::Internal)?;
         // The reasoning fields go out until the endpoint refuses them once.
         let mut send_reasoning = effort.is_some() && !refused;
 
@@ -286,6 +293,12 @@ impl OpenAiClient {
     }
 
     pub async fn list_models(&self) -> Result<Vec<String>, AppError> {
+        // The local model's server starts on the first chat, not for a list.
+        if crate::services::local_ai::is_local_endpoint(&self.base_url)
+            && crate::services::local_ai::health().await.is_none()
+        {
+            return Ok(vec![self.model.clone()]);
+        }
         let resp = self
             .request("GET", "/models")
             .send()
@@ -322,6 +335,9 @@ impl OpenAiClient {
     }
 
     pub async fn is_available(&self) -> bool {
+        if crate::services::local_ai::is_local_endpoint(&self.base_url) {
+            return crate::services::local_ai::Ctx::from_env().model_ready();
+        }
         self.request("GET", "/models")
             .send()
             .await

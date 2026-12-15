@@ -1126,3 +1126,12 @@ html:is([data-orb-style='dark'], [data-orb-style='light']) .orb-preview {
   background: #e8a317;
   box-shadow: 0 0 0 1.5px #fff;
 }
+
+/* Settings › Assistant › Local model (settings/localModel.js) */
+.settings-local-ai { display: flex; flex-direction: column; gap: 8px; }
+.settings-local-ai-head { margin: 0; font: 500 13px/1.4 var(--font-body); color: var(--text); }
+.settings-local-ai-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.settings-local-ai-row .ui-progress { flex: 1 1 160px; }
+.settings-local-ai-idle { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-local-ai .settings-error { color: var(--danger, var(--error)); }
+.settings-local-ai-label { font: 400 13px/1.4 var(--font-body); color: var(--muted, var(--text)); }

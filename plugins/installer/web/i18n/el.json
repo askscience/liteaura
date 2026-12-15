@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Ένα διαμέρισμα χρησιμοποιείται από το σύστημα (κρυπτογράφηση, LVM ή RAID)",
   "plugin.installer.disk.reason.unknown": "Δεν ήταν δυνατός ο έλεγχος του δίσκου. Ανανεώστε τη λίστα",
   "plugin.installer.account.fullName.invalid": "Το όνομα δεν μπορεί να περιέχει «:»",
-  "plugin.installer.account.username.root": "Ο πρώτος λογαριασμός δεν μπορεί να λέγεται root"
+  "plugin.installer.account.username.root": "Ο πρώτος λογαριασμός δεν μπορεί να λέγεται root",
+  "plugin.installer.profile.localAi": "Πρόταση του τοπικού μοντέλου του βοηθού (Qwen4 στην {gpu}): μετά τη σύνδεση, οι Ρυθμίσεις › Βοηθός κατεβάζουν περίπου 35 GB."
 }

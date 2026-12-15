@@ -932,6 +932,10 @@ unless told otherwise: on the Radeon 5500M that cost 8 to 23 s a call. `GET
 /api/ai/thinking` reports `supported: true` for every OpenAI-compatible model
 and gates the chat's brain button and the voice-bar menu entry for Ollama.
 
+**Local model.** An endpoint at `127.0.0.1:8092` is LiteAura's own Strata
+(see [Local model](local-ai.md)): the client starts its server before the
+request when it is down, and waits up to 15 minutes while the model loads.
+
 **Side calls.** `AiClient::chat_quick` asks without reasoning and with a token
 cap (OpenAI-compatible; Ollama gets `think: false` when the model can think).
 The chat title uses it: two to four words in the message's language, at most

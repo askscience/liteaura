@@ -100,6 +100,13 @@ partitions read-only. `web/plugin.js` only translates the current wizard state i
 the model and back. The Region step asks the helper for the live system's locale,
 keyboard and timezone lists, so the wizard uses menus instead of free text.
 
+The Profile step also offers the local assistant model when the probe finds
+an AMD RDNA1 card (`GpuInfo::local_ai`) and the AI tier has the assistant:
+the plan's `local_ai` writes `LITEAURA_LOCAL_AI=strata` into
+`/etc/default/liteaura`, and Settings › Assistant offers the model after
+sign-in ([Local model](../../docs/core/local-ai.md)). Nothing is downloaded
+during the install.
+
 The Profile step detects NVIDIA GPUs. The open driver is the default; the proprietary
 driver and optional CUDA are separate opt-ins with separate license links and acceptance
 records in `InstallPlan.licenses`. NVIDIA is never preinstalled in the generic profile,

@@ -26,6 +26,7 @@ small number of areas; each area has its own index and cross-links.
 | Document | What it covers |
 |---|---|
 | [Agent](core/agent.md) | The Ollama agent loop, tool dispatch, system prompt, stops. |
+| [Local model](core/local-ai.md) | Qwen4 on an RDNA1 Radeon through Strata: package, download, on-demand service. |
 | [Chat](core/chat.md) | Conversations, message history, memory. |
 | [Voice](core/voice.md) | faster-whisper / Vosk STT, Supertonic / Qwen TTS, the voice bar. |
 | [Desktop](core/desktop.md) | Window manager, workspaces, layouts, focus mode, HUD, launcher, gestures. |

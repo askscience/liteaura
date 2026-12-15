@@ -36,6 +36,14 @@ rm -f "$REPO_DIR/pool/main/p/liteaura/"*.deb
 rm -f "$REPO_DIR/pool/main/p/liteaura-archive-keyring/"*.deb
 cp -f "$DEB_DIR/out/liteaura_${VERSION}_amd64.deb" "$REPO_DIR/pool/main/p/liteaura/"
 cp -f "$DEB_DIR/out/liteaura-archive-keyring_${VERSION}_all.deb" "$REPO_DIR/pool/main/p/liteaura-archive-keyring/"
+# The local model's engine (scripts/build-strata-deb.sh), when built: the
+# newest one only. Settings › Assistant installs it on demand.
+STRATA_DEB=$(ls -t "$DEB_DIR/out"/liteaura-strata-rdna1_*_amd64.deb 2>/dev/null | head -1 || true)
+if [ -n "$STRATA_DEB" ]; then
+    mkdir -p "$REPO_DIR/pool/main/p/liteaura-strata-rdna1"
+    rm -f "$REPO_DIR/pool/main/p/liteaura-strata-rdna1/"*.deb
+    cp -f "$STRATA_DEB" "$REPO_DIR/pool/main/p/liteaura-strata-rdna1/"
+fi
 cp -f "$KEYRING" "$REPO_DIR/liteaura-archive.gpg"
 GNUPGHOME="$GNUPGHOME" gpg --export --armor > "$REPO_DIR/liteaura-archive.asc"
 

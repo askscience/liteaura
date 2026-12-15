@@ -147,3 +147,85 @@ pub async fn delete_profile(
     crate::services::ai_profiles::delete(&state.pool, &traveler.id, &id).await?;
     Ok(Json(serde_json::json!({ "success": true, "data": null })))
 }
+
+/* ── the local model (Strata on an RDNA1 Radeon) ────────────────── */
+
+use crate::services::local_ai;
+
+/// GET /api/ai/local — hardware, package, model, download and server state.
+pub async fn local_status() -> Result<Json<serde_json::Value>, AppError> {
+    let ctx = local_ai::Ctx::from_env();
+    let st = local_ai::status(&ctx).await;
+    Ok(Json(serde_json::json!({ "success": true, "data": st })))
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+pub struct LocalInstall {
+    /// The administrator password, needed only when the engine package is
+    /// missing. Piped to `sudo -S`, never stored.
+    pub password: Option<String>,
+}
+
+/// POST /api/ai/local/install — install the engine package if needed, then
+/// download and convert the model. When it is ready, a "Qwen4 · local"
+/// setup is saved for this user and made current.
+pub async fn local_install(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+    Json(body): Json<LocalInstall>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let pool = state.pool.clone();
+    let user = traveler.id.clone();
+    let started = local_ai::start_install(body.password.filter(|p| !p.is_empty()), move || async move {
+        if let Err(e) = crate::services::ai_profiles::save_endpoint_and_apply(
+            &pool,
+            &user,
+            local_ai::PROFILE_NAME,
+            &local_ai::base_url(),
+            local_ai::MODEL_NAME,
+        )
+        .await
+        {
+            tracing::warn!("local model: could not save its AI setup: {e}");
+        }
+    });
+    if !started {
+        return Err(AppError::BadRequest("an installation is already running".into()));
+    }
+    Ok(Json(serde_json::json!({ "success": true, "data": local_ai::job() })))
+}
+
+/// POST /api/ai/local/cancel — stop the download or conversion (a download
+/// resumes where it stopped next time).
+pub async fn local_cancel() -> Result<Json<serde_json::Value>, AppError> {
+    local_ai::cancel();
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
+}
+
+/// POST /api/ai/local/start — start the server now (the model loads with
+/// the first request).
+pub async fn local_start() -> Result<Json<serde_json::Value>, AppError> {
+    local_ai::start(&local_ai::Ctx::from_env()).await.map_err(AppError::BadRequest)?;
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
+}
+
+/// POST /api/ai/local/stop — stop the server and free its memory.
+pub async fn local_stop() -> Result<Json<serde_json::Value>, AppError> {
+    local_ai::stop().await;
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
+}
+
+/// PUT /api/ai/local/settings `{idle_minutes}`.
+pub async fn local_settings(
+    Json(body): Json<local_ai::Settings>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    local_ai::set_settings(&local_ai::Ctx::from_env(), body).await.map_err(AppError::BadRequest)?;
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
+}
+
+/// DELETE /api/ai/local — delete the model's files (the engine stays).
+pub async fn local_remove() -> Result<Json<serde_json::Value>, AppError> {
+    local_ai::remove(&local_ai::Ctx::from_env()).await.map_err(AppError::BadRequest)?;
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
+}

@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Egy partíciót a rendszer használ (titkosítás, LVM vagy RAID)",
   "plugin.installer.disk.reason.unknown": "A lemezt nem sikerült ellenőrizni. Frissítse a listát",
   "plugin.installer.account.fullName.invalid": "A név nem tartalmazhat „:” karaktert",
-  "plugin.installer.account.username.root": "Az első fiók neve nem lehet root"
+  "plugin.installer.account.username.root": "Az első fiók neve nem lehet root",
+  "plugin.installer.profile.localAi": "A helyi asszisztensmodell felajánlása (Qwen4 a következőn: {gpu}): bejelentkezés után a Beállítások › Asszisztens kb. 35 GB-ot tölt le."
 }

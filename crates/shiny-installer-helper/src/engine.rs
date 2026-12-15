@@ -800,6 +800,12 @@ fn machine_defaults(plan: &InstallPlan) -> String {
         AI_TIER_NONE => ("on", false, false),
         _ => ("on", true, true),
     };
+    // Settings › Assistant then offers the local model first.
+    let local = if plan.local_ai && tier != AI_TIER_OFF && tier != AI_TIER_NONE {
+        "LITEAURA_LOCAL_AI=strata\n"
+    } else {
+        ""
+    };
     format!(
         "# Written by the LiteAura installer. Read by every account's session\n\
          # (shiny-session) and server (systemd user unit shiny.service).\n\
@@ -808,7 +814,7 @@ fn machine_defaults(plan: &InstallPlan) -> String {
          AUTO_START_WHISPER={voice_start}\n\
          AUTO_START_SUPERTONIC={voice_start}\n\
          WHISPER_AUTO_INSTALL={voice_install}\n\
-         SUPERTONIC_AUTO_INSTALL={voice_install}\n"
+         SUPERTONIC_AUTO_INSTALL={voice_install}\n{local}"
     )
 }
 
@@ -996,6 +1002,9 @@ mod tests {
         assert!(none.contains("LITEAURA_AI_DEFAULT=on\n") && none.contains("AUTO_START_SUPERTONIC=false\n"));
         plan.ai_tier = AI_TIER_LOCAL.into();
         assert!(machine_defaults(&plan).contains("WHISPER_AUTO_INSTALL=true\n"));
+        assert!(!machine_defaults(&plan).contains("LITEAURA_LOCAL_AI"));
+        plan.local_ai = true;
+        assert!(machine_defaults(&plan).ends_with("LITEAURA_LOCAL_AI=strata\n"));
         plan.ai_tier = "bogus".into();
         assert!(machine_defaults(&plan).contains("LITEAURA_AI_TIER=voice\n"));
         // Every line is KEY=VALUE or a comment: systemd's EnvironmentFile reads it.

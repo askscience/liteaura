@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Süsteem kasutab partitsiooni (krüpteering, LVM või RAID)",
   "plugin.installer.disk.reason.unknown": "Ketast ei õnnestunud kontrollida. Värskenda loendit",
   "plugin.installer.account.fullName.invalid": "Nimi ei tohi sisaldada märki \":\"",
-  "plugin.installer.account.username.root": "Esimese konto nimi ei tohi olla root"
+  "plugin.installer.account.username.root": "Esimese konto nimi ei tohi olla root",
+  "plugin.installer.profile.localAi": "Paku assistendi kohalikku mudelit (Qwen4, {gpu}): pärast sisselogimist laadib Seaded › Assistent alla umbes 35 GB."
 }

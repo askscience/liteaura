@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Oddíl používá systém (šifrování, LVM nebo RAID)",
   "plugin.installer.disk.reason.unknown": "Disk se nepodařilo zkontrolovat. Obnovte seznam",
   "plugin.installer.account.fullName.invalid": "Jméno nesmí obsahovat „:“",
-  "plugin.installer.account.username.root": "První účet se nesmí jmenovat root"
+  "plugin.installer.account.username.root": "První účet se nesmí jmenovat root",
+  "plugin.installer.profile.localAi": "Nabídnout místní model asistenta (Qwen4 na {gpu}): po přihlášení stáhne Nastavení › Asistent asi 35 GB."
 }

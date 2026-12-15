@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Razdelek uporablja sistem (šifriranje, LVM ali RAID)",
   "plugin.installer.disk.reason.unknown": "Diska ni bilo mogoče preveriti. Osvežite seznam",
   "plugin.installer.account.fullName.invalid": "Ime ne sme vsebovati »:«",
-  "plugin.installer.account.username.root": "Prvi račun ne sme biti root"
+  "plugin.installer.account.username.root": "Prvi račun ne sme biti root",
+  "plugin.installer.profile.localAi": "Ponudi lokalni model pomočnika (Qwen4 na {gpu}): po prijavi Nastavitve › Pomočnik prenese približno 35 GB."
 }

@@ -176,6 +176,41 @@ pub async fn save_current(pool: &SqlitePool, user_id: &str, name: &str) -> Resul
     Ok(id)
 }
 
+/// Save an OpenAI-compatible setup under `name` (overwriting one of that
+/// name) and make it the current one, as the local model does once it is
+/// ready. Returns its id.
+pub async fn save_endpoint_and_apply(
+    pool: &SqlitePool,
+    user_id: &str,
+    name: &str,
+    base_url: &str,
+    model: &str,
+) -> Result<String, AppError> {
+    let name = clean_name(name);
+    let existing: Option<String> =
+        sqlx::query_scalar("SELECT id FROM ai_profiles WHERE user_id = ? AND name = ?")
+            .bind(user_id)
+            .bind(&name)
+            .fetch_optional(pool)
+            .await?;
+    let id = existing.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    sqlx::query(
+        "INSERT INTO ai_profiles (id, user_id, name, provider, base_url, api_key, model)
+         VALUES (?, ?, ?, 'openai', ?, '', ?)
+         ON CONFLICT(id) DO UPDATE SET provider = excluded.provider, base_url = excluded.base_url,
+           api_key = excluded.api_key, model = excluded.model",
+    )
+    .bind(&id)
+    .bind(user_id)
+    .bind(&name)
+    .bind(base_url)
+    .bind(model)
+    .execute(pool)
+    .await?;
+    apply(pool, user_id, &id).await?;
+    Ok(id)
+}
+
 /// Make a saved setup the current one: its fields go into the preferences.
 /// An Ollama setup keeps the endpoint fields as they are, so switching back
 /// to the endpoint later still finds them.

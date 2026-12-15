@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Partizzjoni qed tintuża mis-sistema (kriptaġġ, LVM jew RAID)",
   "plugin.installer.disk.reason.unknown": "Ma setax jiġi ċċekkjat dan id-diska. Aġġorna l-lista",
   "plugin.installer.account.fullName.invalid": "L-isem ma jistax ikun fih \":\"",
-  "plugin.installer.account.username.root": "L-ewwel kont ma jistax jissejjaħ root"
+  "plugin.installer.account.username.root": "L-ewwel kont ma jistax jissejjaħ root",
+  "plugin.installer.profile.localAi": "Offri l-mudell lokali tal-assistent (Qwen4 fuq il-{gpu}): wara d-dħul, Settings › Assistent iniżżel madwar 35 GB."
 }

@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Partycja jest używana przez system (szyfrowanie, LVM lub RAID)",
   "plugin.installer.disk.reason.unknown": "Nie udało się sprawdzić dysku. Odśwież listę",
   "plugin.installer.account.fullName.invalid": "Nazwa nie może zawierać „:”",
-  "plugin.installer.account.username.root": "Pierwsze konto nie może nazywać się root"
+  "plugin.installer.account.username.root": "Pierwsze konto nie może nazywać się root",
+  "plugin.installer.profile.localAi": "Zaproponuj lokalny model asystenta (Qwen4 na {gpu}): po zalogowaniu Ustawienia › Asystent pobiorą około 35 GB."
 }

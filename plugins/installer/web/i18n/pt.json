@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Uma partição está em uso pelo sistema (encriptação, LVM ou RAID)",
   "plugin.installer.disk.reason.unknown": "Não foi possível verificar este disco. Atualize a lista",
   "plugin.installer.account.fullName.invalid": "O nome não pode conter «:»",
-  "plugin.installer.account.username.root": "A primeira conta não pode chamar-se root"
+  "plugin.installer.account.username.root": "A primeira conta não pode chamar-se root",
+  "plugin.installer.profile.localAi": "Oferecer o modelo local do assistente (Qwen4 na {gpu}): depois de iniciar sessão, Definições › Assistente transfere cerca de 35 GB."
 }

@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Раздел используется системой (шифрование, LVM или RAID)",
   "plugin.installer.disk.reason.unknown": "Не удалось проверить диск. Обновите список",
   "plugin.installer.account.fullName.invalid": "Имя не может содержать «:»",
-  "plugin.installer.account.username.root": "Первую учётную запись нельзя назвать root"
+  "plugin.installer.account.username.root": "Первую учётную запись нельзя назвать root",
+  "plugin.installer.profile.localAi": "Предложить локальную модель ассистента (Qwen4 на {gpu}): после входа «Настройки › Ассистент» загрузит около 35 ГБ."
 }

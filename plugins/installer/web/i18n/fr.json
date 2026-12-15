@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Une partition est utilisée par le système (chiffrement, LVM ou RAID)",
   "plugin.installer.disk.reason.unknown": "Impossible de vérifier ce disque. Actualisez la liste",
   "plugin.installer.account.fullName.invalid": "Le nom ne peut pas contenir « : »",
-  "plugin.installer.account.username.root": "Le premier compte ne peut pas s’appeler root"
+  "plugin.installer.account.username.root": "Le premier compte ne peut pas s’appeler root",
+  "plugin.installer.profile.localAi": "Proposer le modèle local de l'assistant (Qwen4 sur la {gpu}) : après la connexion, Réglages › Assistant télécharge environ 35 Go."
 }

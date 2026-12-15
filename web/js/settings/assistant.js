@@ -3,6 +3,7 @@ import { input, select, toggleRow, revealRegion, disposeMotion, iconButton, row,
 import { t, tp } from '../i18n.js';
 import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, isAiEnabled, setAiEnabled, loadUserPreferences, getThinkLevel, setThinkLevel, THINK_LEVELS } from '../preferences.js';
 import { el, field } from './controls.js';
+import { createLocalModelField } from './localModel.js';
 
 /**
  * The models the AI provider offers, as select options with the server's
@@ -255,6 +256,8 @@ export function createAssistantSection({ on, cleanups, resources }) {
         details: providerDetails,
         hint: t('settings.assistant.providerHint', null, 'Ollama runs entirely on this device. An OpenAI-compatible endpoint works with OpenAI, OpenRouter, LM Studio, vLLM and other servers.'),
       }),
+      // Qwen4 on this machine's Radeon (only shown where it can run).
+      createLocalModelField({ on, cleanups, onUsed: () => { refreshFields(); void loadSaved(); } }),
     ];
 
     // "No slop": the whole assistant can be switched off. Off hides its

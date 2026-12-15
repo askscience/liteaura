@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "En partition används av systemet (kryptering, LVM eller RAID)",
   "plugin.installer.disk.reason.unknown": "Det gick inte att kontrollera disken. Uppdatera listan",
   "plugin.installer.account.fullName.invalid": "Namnet får inte innehålla \":\"",
-  "plugin.installer.account.username.root": "Det första kontot får inte heta root"
+  "plugin.installer.account.username.root": "Det första kontot får inte heta root",
+  "plugin.installer.profile.localAi": "Erbjud assistentens lokala modell (Qwen4 på {gpu}): efter inloggning hämtar Inställningar › Assistent cirka 35 GB."
 }

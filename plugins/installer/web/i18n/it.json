@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Una partizione è in uso dal sistema (cifratura, LVM o RAID)",
   "plugin.installer.disk.reason.unknown": "Impossibile controllare questo disco. Aggiorna l'elenco",
   "plugin.installer.account.fullName.invalid": "Il nome non può contenere \":\"",
-  "plugin.installer.account.username.root": "Il primo account non può chiamarsi root"
+  "plugin.installer.account.username.root": "Il primo account non può chiamarsi root",
+  "plugin.installer.profile.localAi": "Proponi il modello locale dell'assistente (Qwen4 sulla {gpu}): dopo l'accesso, Impostazioni › Assistente scarica circa 35 GB."
 }

@@ -159,6 +159,7 @@ function initialState() {
     manualRootGiB: 0,
     gpuDriver: 'nouveau',
     installCuda: false,
+    localAi: true,
     acceptedLicenses: {},
     mokAccepted: false,
     selectedDiskPath: '',
@@ -618,6 +619,7 @@ function buildPlan() {
     ai_tier: state.aiTier,
     nvidia: buildNvidia(),
     licenses: acceptedLicenseList(),
+    local_ai: localAiOffered() && state.localAi,
   };
 }
 
@@ -1732,8 +1734,36 @@ function renderProfile() {
     }));
   }
   wrap.appendChild(tiers);
+  if (localAiOffered()) wrap.appendChild(renderLocalAi());
   wrap.appendChild(renderNvidiaSection());
   return wrap;
+}
+
+/** An AMD RDNA1 card (the 16" MacBook Pro's Radeon Pro 5500M) runs the
+ *  local model, and the chosen tier has the assistant. */
+function localAiOffered() {
+  const gpus = state.health?.hardware?.gpus || [];
+  return gpus.some((gpu) => gpu.local_ai) && (state.aiTier === 'voice' || state.aiTier === 'local');
+}
+
+function renderLocalAi() {
+  const gpu = (state.health?.hardware?.gpus || []).find((g) => g.local_ai);
+  const row = el('label', 'installer-confirm-check installer-consent');
+  const check = input({ type: 'checkbox' });
+  check.checked = state.localAi;
+  check.addEventListener('change', () => {
+    state.localAi = check.checked;
+    invalidateValidation();
+    renderMain();
+    renderFooter();
+    renderManifest();
+  });
+  row.append(check, el('span', 'installer-confirm-check-text', T(
+    'profile.localAi',
+    'Offer the local assistant model (Qwen4 on the {gpu}): after sign-in, Settings › Assistant downloads about 35 GB.',
+    { gpu: gpu?.model || 'Radeon' },
+  )));
+  return row;
 }
 
 function renderNvidiaSection() {

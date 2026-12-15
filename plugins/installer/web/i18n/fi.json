@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Järjestelmä käyttää osiota (salaus, LVM tai RAID)",
   "plugin.installer.disk.reason.unknown": "Levyä ei voitu tarkistaa. Päivitä luettelo",
   "plugin.installer.account.fullName.invalid": "Nimessä ei voi olla merkkiä \":\"",
-  "plugin.installer.account.username.root": "Ensimmäisen tilin nimi ei voi olla root"
+  "plugin.installer.account.username.root": "Ensimmäisen tilin nimi ei voi olla root",
+  "plugin.installer.profile.localAi": "Tarjoa avustajan paikallinen malli (Qwen4, {gpu}): kirjautumisen jälkeen Asetukset › Avustaja lataa noin 35 Gt."
 }

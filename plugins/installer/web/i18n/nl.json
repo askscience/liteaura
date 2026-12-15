@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Een partitie is in gebruik door het systeem (versleuteling, LVM of RAID)",
   "plugin.installer.disk.reason.unknown": "Deze schijf kon niet worden gecontroleerd. Vernieuw de lijst",
   "plugin.installer.account.fullName.invalid": "De naam mag geen \":\" bevatten",
-  "plugin.installer.account.username.root": "Het eerste account mag niet root heten"
+  "plugin.installer.account.username.root": "Het eerste account mag niet root heten",
+  "plugin.installer.profile.localAi": "Het lokale assistentmodel aanbieden (Qwen4 op de {gpu}): na het aanmelden downloadt Instellingen › Assistent ongeveer 35 GB."
 }

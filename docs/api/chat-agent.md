@@ -307,6 +307,12 @@ in `ai_profiles`; API keys never leave it.
 | `POST` | `/api/ai/profiles` | Body `{name}`. Saves the current AI preferences under that name, replacing a profile with the same name. Returns `{id}`. 400 when an OpenAI-compatible setup has no endpoint. |
 | `POST` | `/api/ai/profiles/:id/apply` | Writes the profile back into the AI preferences (`ai.provider`, `ai.openai_*` or `ai.ollama_model`). |
 | `DELETE` | `/api/ai/profiles/:id` | Removes the profile. 404 if it is not the user's. |
+| `GET` | `/api/ai/local` | The local model ([Local model](../core/local-ai.md)): `{hardware {gpu, ram, disk_free, problems, warnings}, package, suggested, model_ready, job {phase, item, done, total, rate, error}, server: stopped\|unloaded\|loaded, settings {idle_minutes}, base_url, model, download_bytes}`. |
+| `POST` | `/api/ai/local/install` | Body `{password?}` (needed only when the engine package is missing; piped to `sudo -S`). Installs the package, downloads and converts the model in the background, then saves and applies the "Qwen4 · local (Strata)" setup. 400 while one runs. |
+| `POST` | `/api/ai/local/cancel` | Stops the download or conversion; a download resumes next time. |
+| `POST` | `/api/ai/local/start`, `/api/ai/local/stop` | Starts the server unloaded, or stops it and frees its memory. |
+| `PUT` | `/api/ai/local/settings` | Body `{idle_minutes}` (0: never unload). |
+| `DELETE` | `/api/ai/local` | Deletes the model's files; the package stays. |
 
 ---
 

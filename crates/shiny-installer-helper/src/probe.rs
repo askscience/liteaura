@@ -194,6 +194,9 @@ pub fn validate(plan: &InstallPlan) -> Result<ValidationResult, String> {
     }
 
     validate_nvidia(plan, &probe.hardware, &mut errors, &mut warnings);
+    if plan.local_ai && !probe.hardware.gpus.iter().any(|g| g.local_ai) {
+        errors.push("the local model needs an AMD RDNA1 graphics card (Radeon RX 5000 / Pro 5000M)".into());
+    }
 
     if plan.is_t2() && !probe.hardware.is_t2 {
         errors.push("the T2 profile was requested on a non-T2 machine".into());
@@ -699,6 +702,7 @@ fn detect_gpus() -> Vec<GpuInfo> {
             pci_model(&slot).unwrap_or_else(|| format!("{} {}", vendor_name(&vendor), device));
         let is_nvidia = vendor == "0x10de";
         let is_datacenter = is_nvidia && datacenter_model(&model);
+        let local_ai = vendor == "0x1002" && rdna1_device(&device);
         gpus.push(GpuInfo {
             vendor: vendor_name(&vendor).into(),
             model,
@@ -706,6 +710,7 @@ fn detect_gpus() -> Vec<GpuInfo> {
             is_nvidia,
             is_hybrid: false,
             is_datacenter,
+            local_ai,
         });
     }
     let has_nvidia = gpus.iter().any(|gpu| gpu.is_nvidia);
@@ -721,6 +726,15 @@ fn detect_gpus() -> Vec<GpuInfo> {
     }
     gpus.sort_by(|a, b| a.pci_id.cmp(&b.pci_id));
     gpus
+}
+
+/// AMD Navi 10, 12 and 14 (RDNA1, gfx1010-gfx1012) PCI device ids.
+fn rdna1_device(device: &str) -> bool {
+    matches!(
+        device.trim().to_ascii_lowercase().as_str(),
+        "0x7310" | "0x7312" | "0x7318" | "0x7319" | "0x731a" | "0x731b" | "0x731e" | "0x731f"
+            | "0x7340" | "0x7341" | "0x7343" | "0x7347" | "0x734f" | "0x7360" | "0x7362"
+    )
 }
 
 fn read_path_trim(path: &Path) -> String {
@@ -1109,6 +1123,14 @@ mod tests {
         assert_eq!(canonical_locale("de_DE.UTF-8"), Some("de_DE.UTF-8".into()));
         assert_eq!(canonical_locale("C"), None);
         assert_eq!(canonical_locale("POSIX"), None);
+    }
+
+    #[test]
+    fn the_rdna1_cards_are_known_by_device_id() {
+        assert!(rdna1_device("0x7340"));
+        assert!(rdna1_device("0x731F"));
+        assert!(!rdna1_device("0x73bf")); // Navi 21 (RDNA2)
+        assert!(!rdna1_device(""));
     }
 
     #[test]

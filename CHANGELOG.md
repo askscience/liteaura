@@ -29,6 +29,14 @@
 
 ### Added
 
+- A local assistant model for the 16" MacBook Pro and other machines with
+  an AMD RDNA1 Radeon (8 GB): Settings › Assistant › Local model installs
+  the Strata engine package (`liteaura-strata-rdna1`, built for gfx1010
+  against Debian's ROCm with the patches that make it fast there),
+  downloads Qwen4-35B-A3B from Hugging Face (about 35 GB, checksummed,
+  resumable; files already on disk are reused) and converts it. The engine
+  starts when the assistant first needs it and frees RAM and VRAM after an
+  idle time the user picks. The installer offers it on such machines.
 - Capture's editor has a Media panel: imported files wait there with a
   thumbnail, length and use count, and drag onto any video or audio track
   (overwrite, Ctrl to insert) or below the last track for new ones. Files

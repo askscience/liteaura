@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "O partiție este folosită de sistem (criptare, LVM sau RAID)",
   "plugin.installer.disk.reason.unknown": "Discul nu a putut fi verificat. Reîmprospătați lista",
   "plugin.installer.account.fullName.invalid": "Numele nu poate conține „:”",
-  "plugin.installer.account.username.root": "Primul cont nu se poate numi root"
+  "plugin.installer.account.username.root": "Primul cont nu se poate numi root",
+  "plugin.installer.profile.localAi": "Oferă modelul local al asistentului (Qwen4 pe {gpu}): după autentificare, Setări › Asistent descarcă aproximativ 35 GB."
 }

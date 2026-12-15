@@ -86,6 +86,9 @@ pub struct GpuInfo {
     pub is_nvidia: bool,
     pub is_hybrid: bool,
     pub is_datacenter: bool,
+    /// An AMD RDNA1 card (Navi 10/12/14, e.g. the 16" MacBook Pro's Radeon
+    /// Pro 5500M): it can run the local model (`liteaura-strata-rdna1`).
+    pub local_ai: bool,
 }
 
 /// One `lsblk` node. Whole disks are returned in `ProbeResponse::disks`;
@@ -381,6 +384,10 @@ pub struct InstallPlan {
     pub ai_tier: String,
     pub nvidia: NvidiaPlan,
     pub licenses: Vec<LicenseAcceptance>,
+    /// Offer the local model (Qwen4 on the RDNA1 Radeon) first thing after
+    /// sign-in: Settings › Assistant installs the engine and downloads the
+    /// model (about 35 GB) on the installed system, not during the install.
+    pub local_ai: bool,
 }
 
 impl Default for InstallPlan {
@@ -409,6 +416,7 @@ impl Default for InstallPlan {
             ai_tier: AI_TIER_VOICE.into(),
             nvidia: NvidiaPlan::default(),
             licenses: Vec::new(),
+            local_ai: false,
         }
     }
 }
@@ -620,6 +628,9 @@ impl InstallPlan {
         }
         if self.install_voice && matches!(self.ai_tier.as_str(), AI_TIER_OFF | AI_TIER_NONE) {
             errors.push("install_voice requires the voice AI tier".into());
+        }
+        if self.local_ai && matches!(self.ai_tier.as_str(), AI_TIER_OFF | AI_TIER_NONE) {
+            errors.push("the local model needs an AI tier with the assistant".into());
         }
 
         errors
@@ -1216,6 +1227,16 @@ mod tests {
             .basic_errors()
             .iter()
             .any(|error| error.contains("NVIDIA driver license")));
+    }
+
+    #[test]
+    fn the_local_model_needs_the_assistant() {
+        let mut plan = valid_plan();
+        plan.local_ai = true;
+        assert!(plan.basic_errors().is_empty());
+        plan.ai_tier = AI_TIER_OFF.into();
+        plan.install_voice = false;
+        assert!(plan.basic_errors().iter().any(|e| e.contains("local model")));
     }
 
     #[test]

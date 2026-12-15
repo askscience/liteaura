@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Eine Partition wird vom System verwendet (Verschlüsselung, LVM oder RAID)",
   "plugin.installer.disk.reason.unknown": "Dieses Laufwerk konnte nicht geprüft werden. Liste aktualisieren",
   "plugin.installer.account.fullName.invalid": "Der Name darf kein „:“ enthalten",
-  "plugin.installer.account.username.root": "Das erste Konto darf nicht root heißen"
+  "plugin.installer.account.username.root": "Das erste Konto darf nicht root heißen",
+  "plugin.installer.profile.localAi": "Das lokale Assistentenmodell anbieten (Qwen4 auf der {gpu}): Nach der Anmeldung lädt Einstellungen › Assistent etwa 35 GB herunter."
 }

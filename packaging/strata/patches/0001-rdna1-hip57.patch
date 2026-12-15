@@ -1,0 +1,157 @@
+diff --git a/engine/include/strata/hip_compat/cublas_v2.h b/engine/include/strata/hip_compat/cublas_v2.h
+index b617007..92d010a 100644
+--- a/engine/include/strata/hip_compat/cublas_v2.h
++++ b/engine/include/strata/hip_compat/cublas_v2.h
+@@ -22,6 +22,8 @@
+ #define cublasSetStream rocblas_set_stream
+ #define cublasSetWorkspace rocblas_set_workspace
+ #define cublasStatus_t rocblas_status
++#define cublasSgemm rocblas_sgemm
++#define cublasSgemmStridedBatched rocblas_sgemm_strided_batched
+ 
+ inline rocblas_status cublasSetMathMode(rocblas_handle h, int mode) {
+     // This API has only its default arithmetic; GEMM below explicitly selects
+@@ -39,6 +41,16 @@ inline rocblas_status cublasGemmEx(rocblas_handle h, rocblas_operation trans_a,
+         a, a_type, lda, b, b_type, ldb, beta, c, c_type, ldc,
+         c, c_type, ldc, compute_type, algo, 0, 0);
+ }
++inline rocblas_status cublasGemmStridedBatchedEx(rocblas_handle h, rocblas_operation trans_a,
++    rocblas_operation trans_b, int m, int n, int k, const void* alpha,
++    const void* a, rocblas_datatype a_type, int lda, long long stride_a,
++    const void* b, rocblas_datatype b_type, int ldb, long long stride_b, const void* beta,
++    void* c, rocblas_datatype c_type, int ldc, long long stride_c, int batch,
++    rocblas_datatype compute_type, rocblas_gemm_algo algo) {
++    return rocblas_gemm_strided_batched_ex(h, trans_a, trans_b, m, n, k, alpha,
++        a, a_type, lda, stride_a, b, b_type, ldb, stride_b, beta, c, c_type, ldc, stride_c,
++        c, c_type, ldc, stride_c, batch, compute_type, algo, 0, 0);
++}
+ #else
+ #define CUBLAS_COMPUTE_32F HIPBLAS_COMPUTE_32F
+ #define CUBLAS_DEFAULT_MATH HIPBLAS_DEFAULT_MATH
+diff --git a/engine/include/strata/hip_compat/cuda_runtime.h b/engine/include/strata/hip_compat/cuda_runtime.h
+index db5dc66..c8796fa 100644
+--- a/engine/include/strata/hip_compat/cuda_runtime.h
++++ b/engine/include/strata/hip_compat/cuda_runtime.h
+@@ -176,3 +176,8 @@ inline hipError_t cudaGraphInstantiate(hipGraphExec_t* exec, hipGraph_t graph,
+ #define cudaMemcpyFromSymbol(dst, symbol, ...) hipMemcpyFromSymbol(dst, HIP_SYMBOL(symbol), __VA_ARGS__)
+ 
+ #include "intrinsics.hpp"
++
++#if defined(__HIPCC__) && HIP_VERSION_MAJOR < 6
++// HIP 5.x has __ldg only for vector/half types: a plain read for the rest.
++template <typename T> __device__ __forceinline__ T __ldg(const T* p) { return *p; }
++#endif
+diff --git a/engine/include/strata/hip_compat/dp4a_rdna1.hpp b/engine/include/strata/hip_compat/dp4a_rdna1.hpp
+index 2e8dd78..73028cd 100644
+--- a/engine/include/strata/hip_compat/dp4a_rdna1.hpp
++++ b/engine/include/strata/hip_compat/dp4a_rdna1.hpp
+@@ -15,19 +15,17 @@
+ namespace strata::hip_compat {
+ 
+ __device__ __forceinline__ int dp4a_rdna1(int a, int b, int c) {
+-    const uint32_t ua = (uint32_t)a, ub = (uint32_t)b;
+-    int p0 = (int)(int8_t)(ua) * (int)(int8_t)(ub);
+-    int p1 = (int)(int8_t)(ua >> 8) * (int)(int8_t)(ub >> 8);
+-    int p2 = (int)(int8_t)(ua >> 16) * (int)(int8_t)(ub >> 16);
+-    int p3 = (int)(int8_t)(ua >> 24) * (int)(int8_t)(ub >> 24);
+-    // An empty asm on each product keeps the back end from fusing the four products into a dot instruction (gfx1012 would
+-    // otherwise get one): the byte multiplies stay SDWA multiplies and the sum stays three-input adds.
+-    asm("" : "+v"(p0));
+-    asm("" : "+v"(p1));
+-    asm("" : "+v"(p2));
+-    asm("" : "+v"(p3));
+-    // unsigned adds keep the wrap-around defined
+-    return (int)((uint32_t)c + (uint32_t)p0 + (uint32_t)p1 + (uint32_t)p2 + (uint32_t)p3);
++    // Local change: the 0.2.23 SDWA sequence (issue #8208). On a Radeon Pro 5500M it reads prompts
++    // 16-26% faster than the plain C++ body, which the compiler spreads over more VGPRs.
++    int lo, hi;
++    asm("v_mul_i32_i24 %1, sext(%3), sext(%4) dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:BYTE_0 src1_sel:BYTE_0\n"
++        "v_mul_i32_i24 %2, sext(%3), sext(%4) dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:BYTE_1 src1_sel:BYTE_1\n"
++        "v_add3_u32 %0, %1, %2, %0\n"
++        "v_mul_i32_i24 %1, sext(%3), sext(%4) dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:BYTE_2 src1_sel:BYTE_2\n"
++        "v_mul_i32_i24 %2, sext(%3), sext(%4) dst_sel:DWORD dst_unused:UNUSED_PAD src0_sel:BYTE_3 src1_sel:BYTE_3\n"
++        "v_add3_u32 %0, %1, %2, %0\n"
++        : "+&v"(c), "=&v"(lo), "=&v"(hi) : "v"(a), "v"(b));
++    return c;
+ }
+ 
+ }  // namespace strata::hip_compat
+diff --git a/engine/src/kernels/cuda/rdna_gr.cu b/engine/src/kernels/cuda/rdna_gr.cu
+index 059bba0..3b5749a 100644
+--- a/engine/src/kernels/cuda/rdna_gr.cu
++++ b/engine/src/kernels/cuda/rdna_gr.cu
+@@ -108,6 +108,8 @@ __device__ __forceinline__ int dot8i(uint2 w, uint2 a) {
+     defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1200__) || defined(__gfx1201__)
+     return __builtin_amdgcn_sudot4(true, (int) w.y, true, (int) a.y,
+                                    __builtin_amdgcn_sudot4(true, (int) w.x, true, (int) a.x, 0, false), false);
++#elif defined(__gfx1010__)
++    return strata::hip_compat::dp4a((int) w.y, (int) a.y, strata::hip_compat::dp4a((int) w.x, (int) a.x, 0));
+ #else
+     return __builtin_amdgcn_sdot4((int) w.y, (int) a.y, __builtin_amdgcn_sdot4((int) w.x, (int) a.x, 0, false), false);
+ #endif
+diff --git a/engine/src/kernels/cuda/rdna_mmvq.cu b/engine/src/kernels/cuda/rdna_mmvq.cu
+index 94b5a8c..841752c 100644
+--- a/engine/src/kernels/cuda/rdna_mmvq.cu
++++ b/engine/src/kernels/cuda/rdna_mmvq.cu
+@@ -71,6 +71,8 @@ __device__ __forceinline__ int dot4_s8(int w, int a, int acc) {
+ #if defined(__gfx1100__) || defined(__gfx1101__) || defined(__gfx1102__) || defined(__gfx1103__) || \
+     defined(__gfx1150__) || defined(__gfx1151__) || defined(__gfx1200__) || defined(__gfx1201__)
+     return __builtin_amdgcn_sudot4(true, w, true, a, acc, false);
++#elif defined(__gfx1010__)
++    return strata::hip_compat::dp4a(w, a, acc);
+ #else
+     return __builtin_amdgcn_sdot4(w, a, acc, false);
+ #endif
+diff --git a/engine/src/prefill/gemm.cu b/engine/src/prefill/gemm.cu
+index 44f3bc7..714ea9b 100644
+--- a/engine/src/prefill/gemm.cu
++++ b/engine/src/prefill/gemm.cu
+@@ -1132,7 +1132,7 @@ bool Gemm::rdna2_sgemm(const uint16_t* X, const uint16_t* W, float* Y, int64_t T
+         const int64_t n = std::min<int64_t>(rows, T - t0);
+         rdna2_widen(X + t0 * K, xf, n * K, bf16, (cudaStream_t) stream_);
+         // every slice is a disjoint block of Y, so each gets the caller's beta
+-        ck(hipblasSgemm((hipblasHandle_t) handle_, HIPBLAS_OP_T, HIPBLAS_OP_N, (int) N, (int) n, (int) K, &alpha, wf,
++        ck(cublasSgemm((cublasHandle_t) handle_, CUBLAS_OP_T, CUBLAS_OP_N, (int) N, (int) n, (int) K, &alpha, wf,
+                         (int) K, xf, (int) K, &beta, Y + t0 * ldy, (int) ldy),
+            "hipblasSgemm (RDNA2)");
+     }
+diff --git a/engine/src/qwen35/q36_engine.cu b/engine/src/qwen35/q36_engine.cu
+index ac52083..d264555 100644
+--- a/engine/src/qwen35/q36_engine.cu
++++ b/engine/src/qwen35/q36_engine.cu
+@@ -341,7 +341,7 @@ __global__ void k_attn_prep(const float* qg, const float* kx, const float* vx, c
+     const int half = n_rot / 2;
+     if (i < n_rot) {
+         const int p = i < half ? i : i - half;
+-        const int rp = mtab ? __ldg(mtab + (size_t) pos * 3 + p % 3) : pos + dl;
++        const int rp = mtab ? mtab[(size_t) pos * 3 + p % 3] : pos + dl;
+         const float theta = (float) rp * powf(base, -2.0f * (float) p / (float) n_rot);
+         float sn, cs;
+         sincosf(theta, &sn, &cs);
+@@ -385,7 +385,7 @@ __global__ void k_attn_prep_h(const float* qg, const float* kx, const float* vx,
+     const int half = n_rot / 2;
+     if (i < n_rot) {
+         const int p = i < half ? i : i - half;
+-        const int rp = mtab ? __ldg(mtab + (size_t) pos * 3 + p % 3) : pos + dl;
++        const int rp = mtab ? mtab[(size_t) pos * 3 + p % 3] : pos + dl;
+         const float theta = (float) rp * powf(base, -2.0f * (float) p / (float) n_rot);
+         float sn, cs;
+         sincosf(theta, &sn, &cs);
+@@ -432,7 +432,7 @@ __global__ void k_attn_prep_q8(const float* qg, const float* kx, const float* vx
+     const int half = n_rot / 2;
+     if (i < n_rot) {
+         const int p = i < half ? i : i - half;
+-        const int rp = mtab ? __ldg(mtab + (size_t) pos * 3 + p % 3) : pos + dl;
++        const int rp = mtab ? mtab[(size_t) pos * 3 + p % 3] : pos + dl;
+         const float theta = (float) rp * powf(base, -2.0f * (float) p / (float) n_rot);
+         float sn, cs;
+         sincosf(theta, &sn, &cs);
+@@ -489,7 +489,7 @@ __global__ void k_attn_prep_q4(const float* qg, const float* kx, const float* vx
+     const int half = n_rot / 2;
+     if (i < n_rot) {
+         const int p = i < half ? i : i - half;
+-        const int rp = mtab ? __ldg(mtab + (size_t) pos * 3 + p % 3) : pos + dl;
++        const int rp = mtab ? mtab[(size_t) pos * 3 + p % 3] : pos + dl;
+         const float theta = (float) rp * powf(base, -2.0f * (float) p / (float) n_rot);
+         float sn, cs;
+         sincosf(theta, &sn, &cs);

@@ -445,5 +445,6 @@
   "plugin.installer.disk.reason.busy": "Tá deighilt in úsáid ag an gcóras (criptiú, LVM nó RAID)",
   "plugin.installer.disk.reason.unknown": "Níorbh fhéidir an diosca a sheiceáil. Athnuaigh an liosta",
   "plugin.installer.account.fullName.invalid": "Ní féidir \":\" a bheith san ainm",
-  "plugin.installer.account.username.root": "Ní féidir root a thabhairt ar an gcéad chuntas"
+  "plugin.installer.account.username.root": "Ní féidir root a thabhairt ar an gcéad chuntas",
+  "plugin.installer.profile.localAi": "Tairg samhail áitiúil an chúntóra (Qwen4 ar an {gpu}): tar éis síniú isteach, íoslódálann Socruithe › Cúntóir thart ar 35 GB."
 }
