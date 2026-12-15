@@ -2006,5 +2006,8 @@
   "settings.assistant.local.stop": "Pysäytä ja vapauta muisti",
   "settings.assistant.local.start": "Käynnistä nyt",
   "settings.assistant.local.remove": "Poista malli",
-  "settings.assistant.local.removeAsk": "Poistetaanko paikallinen malli? Noin 35 Gt vapautuu; uusi asennus lataa ne uudelleen."
+  "settings.assistant.local.removeAsk": "Poistetaanko paikallinen malli? Noin 35 Gt vapautuu; uusi asennus lataa ne uudelleen.",
+  "settings.system.countme": "Laske tämä tietokone",
+  "settings.system.countmeHint": "Kerran viikossa kertoo liteaura.eu:lle, että käytössä on yksi LiteAura lisää: vain version, kuinka kauan se on ollut asennettuna ja onko se live-ISO. Ei nimeä, ei tunnistetta.",
+  "settings.system.countmeFailed": "Asetusta ei voitu tallentaa"
 }

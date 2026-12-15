@@ -2006,5 +2006,8 @@
   "settings.assistant.local.stop": "Διακοπή και αποδέσμευση μνήμης",
   "settings.assistant.local.start": "Έναρξη τώρα",
   "settings.assistant.local.remove": "Διαγραφή μοντέλου",
-  "settings.assistant.local.removeAsk": "Διαγραφή του τοπικού μοντέλου; Ελευθερώνονται περίπου 35 GB· η επανεγκατάσταση τα κατεβάζει ξανά."
+  "settings.assistant.local.removeAsk": "Διαγραφή του τοπικού μοντέλου; Ελευθερώνονται περίπου 35 GB· η επανεγκατάσταση τα κατεβάζει ξανά.",
+  "settings.system.countme": "Μέτρηση αυτού του υπολογιστή",
+  "settings.system.countmeHint": "Μία φορά την εβδομάδα λέει στο liteaura.eu ότι χρησιμοποιείται ένα ακόμη LiteAura: μόνο την έκδοση, πόσο καιρό είναι εγκατεστημένο και αν είναι το live ISO. Χωρίς όνομα, χωρίς αναγνωριστικό.",
+  "settings.system.countmeFailed": "Η ρύθμιση δεν αποθηκεύτηκε"
 }

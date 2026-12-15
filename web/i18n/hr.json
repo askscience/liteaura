@@ -2029,5 +2029,8 @@
   "settings.assistant.local.stop": "Zaustavi i oslobodi memoriju",
   "settings.assistant.local.start": "Pokreni sada",
   "settings.assistant.local.remove": "Izbriši model",
-  "settings.assistant.local.removeAsk": "Izbrisati lokalni model? Oslobađa se oko 35 GB; ponovna instalacija ih ponovno preuzima."
+  "settings.assistant.local.removeAsk": "Izbrisati lokalni model? Oslobađa se oko 35 GB; ponovna instalacija ih ponovno preuzima.",
+  "settings.system.countme": "Ubroji ovo računalo",
+  "settings.system.countmeHint": "Jednom tjedno javlja liteaura.eu da se koristi još jedna LiteAura: samo verziju, koliko je dugo instalirana i je li to live ISO. Bez imena, bez identifikatora.",
+  "settings.system.countmeFailed": "Postavka se nije mogla spremiti"
 }

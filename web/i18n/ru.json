@@ -2052,5 +2052,8 @@
   "settings.assistant.local.stop": "Остановить и освободить память",
   "settings.assistant.local.start": "Запустить сейчас",
   "settings.assistant.local.remove": "Удалить модель",
-  "settings.assistant.local.removeAsk": "Удалить локальную модель? Освободится около 35 ГБ; повторная установка загрузит их снова."
+  "settings.assistant.local.removeAsk": "Удалить локальную модель? Освободится около 35 ГБ; повторная установка загрузит их снова.",
+  "settings.system.countme": "Учитывать этот компьютер",
+  "settings.system.countmeHint": "Раз в неделю сообщает liteaura.eu, что используется ещё одна LiteAura: только версию, как давно она установлена и не live ISO ли это. Ни имени, ни идентификатора.",
+  "settings.system.countmeFailed": "Не удалось сохранить настройку"
 }

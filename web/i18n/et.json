@@ -2006,5 +2006,8 @@
   "settings.assistant.local.stop": "Peata ja vabasta mälu",
   "settings.assistant.local.start": "Käivita kohe",
   "settings.assistant.local.remove": "Kustuta mudel",
-  "settings.assistant.local.removeAsk": "Kas kustutada kohalik mudel? Vabaneb umbes 35 GB; uus paigaldus laadib need uuesti alla."
+  "settings.assistant.local.removeAsk": "Kas kustutada kohalik mudel? Vabaneb umbes 35 GB; uus paigaldus laadib need uuesti alla.",
+  "settings.system.countme": "Loe see arvuti",
+  "settings.system.countmeHint": "Kord nädalas teatab liteaura.eu-le, et kasutusel on veel üks LiteAura: ainult versioon, kui kaua see on paigaldatud ja kas see on live-ISO. Ei nime ega tunnust.",
+  "settings.system.countmeFailed": "Seadet ei õnnestunud salvestada"
 }

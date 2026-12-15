@@ -2069,5 +2069,8 @@
   "settings.assistant.local.stop": "Stop agus saor an chuimhne",
   "settings.assistant.local.start": "Tosaigh anois",
   "settings.assistant.local.remove": "Scrios an tsamhail",
-  "settings.assistant.local.removeAsk": "An tsamhail áitiúil a scriosadh? Saortar thart ar 35 GB; íoslódálann athshuiteáil arís iad."
+  "settings.assistant.local.removeAsk": "An tsamhail áitiúil a scriosadh? Saortar thart ar 35 GB; íoslódálann athshuiteáil arís iad.",
+  "settings.system.countme": "Comhair an ríomhaire seo",
+  "settings.system.countmeHint": "Uair sa tseachtain, insíonn sé do liteaura.eu go bhfuil LiteAura eile in úsáid: an leagan amháin, cé chomh fada atá sé suiteáilte agus an é an ISO beo é. Gan ainm, gan aitheantóir.",
+  "settings.system.countmeFailed": "Níorbh fhéidir an socrú a shábháil"
 }

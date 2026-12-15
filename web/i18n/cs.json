@@ -2052,5 +2052,8 @@
   "settings.assistant.local.stop": "Zastavit a uvolnit paměť",
   "settings.assistant.local.start": "Spustit nyní",
   "settings.assistant.local.remove": "Smazat model",
-  "settings.assistant.local.removeAsk": "Smazat místní model? Uvolní se asi 35 GB; nová instalace je stáhne znovu."
+  "settings.assistant.local.removeAsk": "Smazat místní model? Uvolní se asi 35 GB; nová instalace je stáhne znovu.",
+  "settings.system.countme": "Započítat tento počítač",
+  "settings.system.countmeHint": "Jednou týdně sdělí liteaura.eu, že se používá další LiteAura: jen verzi, jak dlouho je nainstalovaná a zda jde o live ISO. Žádné jméno, žádný identifikátor.",
+  "settings.system.countmeFailed": "Nastavení se nepodařilo uložit"
 }

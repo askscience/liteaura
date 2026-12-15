@@ -2026,5 +2026,8 @@
   "settings.assistant.local.stop": "Parar e libertar a memória",
   "settings.assistant.local.start": "Iniciar agora",
   "settings.assistant.local.remove": "Eliminar o modelo",
-  "settings.assistant.local.removeAsk": "Eliminar o modelo local? Libertam-se cerca de 35 GB; reinstalá-lo transfere-os de novo."
+  "settings.assistant.local.removeAsk": "Eliminar o modelo local? Libertam-se cerca de 35 GB; reinstalá-lo transfere-os de novo.",
+  "settings.system.countme": "Contar este computador",
+  "settings.system.countmeHint": "Uma vez por semana, diz a liteaura.eu que há mais uma LiteAura em uso: só a versão, há quanto tempo está instalada e se é a ISO live. Sem nome, sem identificador.",
+  "settings.system.countmeFailed": "Não foi possível guardar a definição"
 }

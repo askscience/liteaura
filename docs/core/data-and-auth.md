@@ -385,6 +385,26 @@ only where the law allows it (`consent_from`).
 | `chat_conversations` / `chat_messages` | Per-user chat. |
 | Plugin tables | Owned by each plugin; scoped by `traveler_id`/`user_id`. |
 
+Two small files in `$LITEAURA_DATA_DIR` (default `~/.local/share/shiny/liteaura`)
+belong to the account whose session runs the server: `ai-state` (the "No
+slop" switch, read by the session script) and `countme.json`.
+
+### The anonymous weekly count (`countme.json`)
+
+Settings › System › "Count this computer", **off by default**
+([`src/services/countme.rs`](../../src/services/countme.rs),
+`GET`/`PUT /api/system/countme` `{ "enabled": bool }`). When on, a worker
+asks `https://liteaura.eu/countme` (or `LITEAURA_COUNTME_URL`) at most once an
+ISO week, with three values only: `v` (the server version), `age` (Fedora's
+countme buckets from the first day seen: 1 under a week, 2 under a month,
+3 under six months, 4 longer) and `kind` (`live` when `/run/live/medium`
+exists, else `installed`). No identifier, cookie or hardware detail. The
+file keeps `enabled`, `first_seen` (the mtime of `/etc/hostname`, written by
+the installer, or the first start) and `last_week`; a week is marked only
+after the site answered. Each account that turns it on counts once, so a
+computer where two people turned it on counts twice. The site's side is in
+`website/README.md` (Caddy `@countme`, `website/stats.sh`).
+
 ## Source map
 
 | Path | Role |
@@ -396,6 +416,7 @@ only where the law allows it (`consent_from`).
 | [`src/api/auth.rs`](../../src/api/auth.rs) | Register/login/logout/session/unix-users. |
 | [`src/services/auth_helper.rs`](../../src/services/auth_helper.rs) | PAM helper client. |
 | [`src/services/unix_user.rs`](../../src/services/unix_user.rs) | NSS lookups. |
+| [`src/services/countme.rs`](../../src/services/countme.rs) | The anonymous weekly count (off by default). |
 | [`crates/shiny-auth/`](../../crates/shiny-auth) | The privileged helper. |
 | [`scripts/install-linux-auth.sh`](../../scripts/install-linux-auth.sh) | Installer. |
 

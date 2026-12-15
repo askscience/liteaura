@@ -80,6 +80,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     workers.track(state.audio.start_tracked().await);
     workers.track(state.bluetooth.start_tracked().await);
     workers.track(state.battery.start_tracked().await);
+    // The anonymous weekly count: does nothing unless turned on in Settings.
+    workers.track(Some(shiny::services::countme::start()));
     // Mouse/touchpad options: applied when X comes up and on every hotplug.
     state.pointer.start();
     state.hw_keyboard.start();

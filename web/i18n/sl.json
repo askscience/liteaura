@@ -2052,5 +2052,8 @@
   "settings.assistant.local.stop": "Ustavi in sprosti pomnilnik",
   "settings.assistant.local.start": "Zaženi zdaj",
   "settings.assistant.local.remove": "Izbriši model",
-  "settings.assistant.local.removeAsk": "Izbrišem lokalni model? Sprosti se približno 35 GB; ponovna namestitev jih znova prenese."
+  "settings.assistant.local.removeAsk": "Izbrišem lokalni model? Sprosti se približno 35 GB; ponovna namestitev jih znova prenese.",
+  "settings.system.countme": "Štej ta računalnik",
+  "settings.system.countmeHint": "Enkrat na teden sporoči liteaura.eu, da je v uporabi še ena LiteAura: samo različico, kako dolgo je nameščena in ali gre za živi ISO. Brez imena, brez identifikatorja.",
+  "settings.system.countmeFailed": "Nastavitve ni bilo mogoče shraniti"
 }

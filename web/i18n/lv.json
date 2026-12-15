@@ -2029,5 +2029,8 @@
   "settings.assistant.local.stop": "Apturēt un atbrīvot atmiņu",
   "settings.assistant.local.start": "Startēt tagad",
   "settings.assistant.local.remove": "Dzēst modeli",
-  "settings.assistant.local.removeAsk": "Dzēst lokālo modeli? Tiks atbrīvoti apmēram 35 GB; atkārtota instalēšana tos lejupielādēs vēlreiz."
+  "settings.assistant.local.removeAsk": "Dzēst lokālo modeli? Tiks atbrīvoti apmēram 35 GB; atkārtota instalēšana tos lejupielādēs vēlreiz.",
+  "settings.system.countme": "Skaitīt šo datoru",
+  "settings.system.countmeHint": "Reizi nedēļā paziņo liteaura.eu, ka tiek lietota vēl viena LiteAura: tikai versiju, cik ilgi tā ir instalēta un vai tā ir live ISO. Bez vārda, bez identifikatora.",
+  "settings.system.countmeFailed": "Iestatījumu neizdevās saglabāt"
 }

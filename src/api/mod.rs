@@ -2,6 +2,7 @@ pub mod health;
 mod diagnostics;
 pub mod artifacts;
 pub mod auth;
+pub mod countme;
 pub mod background;
 pub mod imagegen;
 pub mod songgen;
@@ -873,6 +874,7 @@ pub fn build_router(state: AppState) -> Router {
         // Settings > Users, through the root helper shiny-users-helper.
         .route("/api/users", get(users::list).post(users::create))
         .route("/api/users/me", get(users::me))
+        .route("/api/system/countme", get(countme::get).put(countme::put))
         .route("/api/users/unlock", post(users::unlock))
         .route("/api/users/:name", delete(users::remove))
         .route("/api/users/:name/password", put(users::set_password))

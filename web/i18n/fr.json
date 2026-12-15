@@ -2026,5 +2026,8 @@
   "settings.assistant.local.stop": "Arrêter et libérer la mémoire",
   "settings.assistant.local.start": "Démarrer maintenant",
   "settings.assistant.local.remove": "Supprimer le modèle",
-  "settings.assistant.local.removeAsk": "Supprimer le modèle local ? Environ 35 Go sont libérés ; le réinstaller les télécharge à nouveau."
+  "settings.assistant.local.removeAsk": "Supprimer le modèle local ? Environ 35 Go sont libérés ; le réinstaller les télécharge à nouveau.",
+  "settings.system.countme": "Compter cet ordinateur",
+  "settings.system.countmeHint": "Une fois par semaine, indique à liteaura.eu qu’une LiteAura de plus est utilisée : seulement la version, depuis quand elle est installée et s’il s’agit de l’ISO live. Aucun nom, aucun identifiant.",
+  "settings.system.countmeFailed": "Le réglage n’a pas pu être enregistré"
 }

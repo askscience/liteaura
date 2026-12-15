@@ -1,4 +1,4 @@
-import { getVoiceLang, logoutSession, syncVoiceLangWithLocale } from '../api.js';
+import { apiFetch, getVoiceLang, logoutSession, syncVoiceLangWithLocale } from '../api.js';
 import { button, select, toast, toggleRow } from '../../ui/index.js';
 import { getAvailableLocales, t } from '../i18n.js';
 import { flushPreferencesNow, getLinkPlugin, getRemember, setLinkPlugin, setRemember, getUiLocale, setUiLocale } from '../preferences.js';
@@ -33,6 +33,28 @@ export function createSystemSection({ on, cleanups, resources }) {
       checked: getRemember(),
       onChange: (checked) => setRemember(checked),
     });
+
+    // The anonymous weekly count (Fedora's "countme"): off until turned on.
+    const count = toggleRow({
+      label: t('settings.system.countme', null, 'Count this computer'),
+      hint: t('settings.system.countmeHint', null, 'Once a week, tell liteaura.eu that one more LiteAura is in use: only the version, how long it has been installed and whether it is the live ISO. No name, no identifier.'),
+      checked: false,
+      onChange: async (checked) => {
+        try {
+          await apiFetch('/api/system/countme', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: checked }),
+          });
+        } catch {
+          count.toggle.setChecked(!checked, { silent: true });
+          toast(t('settings.system.countmeFailed', null, 'The setting could not be saved'), { type: 'error' });
+        }
+      },
+    });
+    void apiFetch('/api/system/countme')
+      .then((body) => { if (body?.data?.enabled) count.toggle.setChecked(true, { silent: true }); })
+      .catch(() => {});
 
     // Which plugin opens links is an app-wide choice, not a browser-plugin
     // setting: list every installed plugin declaring the `open-urls` capability.
@@ -94,6 +116,7 @@ export function createSystemSection({ on, cleanups, resources }) {
       remember,
       el('p', 'settings-hint', t('settings.system.rememberBody', null, 'On: your windows, layout and workspaces come back exactly as you left them. Off: each sign-in starts with a clean desktop.')),
       links,
+      count,
       heading(t('settings.system.session', null, 'Session')),
       actions,
       logoutHint,

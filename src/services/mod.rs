@@ -41,6 +41,7 @@ pub mod ask;
 pub mod plugin_dev;
 pub mod terminal_guard;
 pub mod chat_memory;
+pub mod countme;
 pub mod tool_cards;
 pub mod display;
 pub mod touchbar;

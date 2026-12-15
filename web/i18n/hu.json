@@ -2006,5 +2006,8 @@
   "settings.assistant.local.stop": "Leállítás és memória felszabadítása",
   "settings.assistant.local.start": "Indítás most",
   "settings.assistant.local.remove": "Modell törlése",
-  "settings.assistant.local.removeAsk": "Törlöd a helyi modellt? Kb. 35 GB szabadul fel; az újratelepítés újra letölti."
+  "settings.assistant.local.removeAsk": "Törlöd a helyi modellt? Kb. 35 GB szabadul fel; az újratelepítés újra letölti.",
+  "settings.system.countme": "Számold ezt a számítógépet",
+  "settings.system.countmeHint": "Hetente egyszer jelzi a liteaura.eu-nak, hogy eggyel több LiteAura van használatban: csak a verziót, hogy mióta van telepítve, és hogy a live ISO-e. Se név, se azonosító.",
+  "settings.system.countmeFailed": "A beállítást nem sikerült menteni"
 }

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Settings › System › "Count this computer", off by default. When turned on,
+  LiteAura tells liteaura.eu once a week that one more system is in use,
+  with only the version, how long it has been installed (this week, up to a
+  month, up to six months, longer) and whether it is the live ISO: no
+  identifier, no cookie, nothing about the hardware. It is how the project
+  can learn how many people use it, for those who agree.
+
 ### Fixed
 
 - A right-click on something in an app that opens its own menu (a clip in
