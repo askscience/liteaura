@@ -1725,6 +1725,15 @@ void stage_call(const char *method) {
 }
 }  // namespace
 
+/// Give the keyboard back to the app view. A page view that had the focus and
+/// is hidden (the lock screen covering a Browser page) loses it, and Qt Quick
+/// hands it to nobody: the lock screen then saw the mouse but no key, so the
+/// password could not be typed.
+static void focus_app_view() {
+    if (!g_ctx) return;
+    if (auto *app = qobject_cast<QQuickItem *>(g_ctx->app_view)) app->forceActiveFocus();
+}
+
 void IpcBridge::postMessage(const QString &body) {
     // The stage view (an update prepared behind the lock screen) says one
     // thing only: that its lock screen is painted. Nothing else it posts
@@ -1765,6 +1774,9 @@ void IpcBridge::postMessage(const QString &body) {
         }
         // Unlocked while the stage was still loading: nothing to hide behind.
         if (body == QLatin1String("liteaura:unlocked")) stage_call("stageAbort");
+        // The lock screen lives in the app view: its keys must land there,
+        // wherever the focus was when it came up.
+        if (body == QLatin1String("liteaura:locked")) focus_app_view();
     }
     if (callback_) callback_(userdata_, body.toUtf8().constData());
 }
@@ -2288,7 +2300,11 @@ void liteaura_qt_view_visible(const char *id, int visible) {
         // a busy page) and freezes the rest, so a background tab keeps
         // playing instead of going silent. Writing lifecycleState here would
         // fight that binding.
+        QQuickItem *focused = view->window() ? view->window()->activeFocusItem() : nullptr;
+        const bool hadFocus = !visible && focused
+                && (focused == view || view->isAncestorOf(focused));
         view->setVisible(visible != 0);
+        if (hadFocus) focus_app_view();
     }
 }
 

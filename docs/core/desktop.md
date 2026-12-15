@@ -629,7 +629,10 @@ nothing of the desktop shows through.
   `Super+L` / `Ctrl+Alt+L`, and on a `lock:now` event. Once the stage covers
   the desktop, `#app` is made inert and invisible and `body.lock-active` sends
   the Browser's native page away; keys typed on the stage never reach the
-  desktop's shortcuts. A phone (or any coarse pointer) swipes up to wake — the
+  desktop's shortcuts. The kiosk shell gives the keyboard back to the app view
+  on `liteaura:locked`, and whenever it hides a page view that had the focus:
+  Qt Quick hands a hidden item's focus to nobody, so a lock that came up over a
+  focused Browser page used to wake on the mouse but take no key. A phone (or any coarse pointer) swipes up to wake — the
   stage follows the finger and leaves from there; a desktop wakes on a mouse
   move, a click, a scroll or a key. With the password off that unlocks; with it
   on the panel asks for it, checked by `POST /api/auth/verify-password` (PAM or

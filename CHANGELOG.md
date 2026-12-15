@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- The lock screen takes the password again after a lock over a Browser
+  page: the kiosk gives the keyboard back to the app when it locks and
+  when it hides a page that had the focus. The keys used to go nowhere,
+  so only a restart got the desktop back.
 - Files search finds documents in a real home: it walks breadth first
   and does not walk hidden folders or build output, where it used to
   spend its budget in `~/.cache` or a repo and miss
