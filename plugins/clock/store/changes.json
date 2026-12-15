@@ -1,83 +1,83 @@
 {
-  "version": "0.1.5",
+  "version": "0.1.6",
   "changes": {
     "en": [
-      "The alarm widget shows the whole time at its small size, AM and PM included"
+      "The alarm widget's time also fits on the phone and with wider theme fonts such as Ink"
     ],
     "bg": [
-      "Джаджата за аларма показва целия час и в малък размер, включително AM и PM"
+      "Часът в джаджата за аларма се побира и на телефона, и с по-широки шрифтове на темата като Ink"
     ],
     "cs": [
-      "Widget budíku ukazuje celý čas i v malé velikosti, včetně AM a PM"
+      "Čas ve widgetu budíku se vejde i na telefonu a s širšími písmy motivu, jako je Ink"
     ],
     "da": [
-      "Alarm-widgetten viser hele klokkeslættet også i den lille størrelse, AM og PM med"
+      "Tiden i alarm-widgetten passer også på telefonen og med bredere temaskrifttyper som Ink"
     ],
     "de": [
-      "Das Wecker-Widget zeigt die ganze Uhrzeit auch in der kleinen Größe, AM und PM inklusive"
+      "Die Uhrzeit im Wecker-Widget passt auch auf dem Telefon und mit breiteren Theme-Schriften wie Ink"
     ],
     "el": [
-      "Το widget ξυπνητηριού δείχνει ολόκληρη την ώρα και στο μικρό μέγεθος, μαζί με AM και PM"
+      "Η ώρα στο widget ξυπνητηριού χωράει και στο τηλέφωνο και με πιο φαρδιές γραμματοσειρές θέματος όπως το Ink"
     ],
     "es": [
-      "El widget de alarma muestra la hora completa también en tamaño pequeño, con AM y PM"
+      "La hora del widget de alarma también cabe en el teléfono y con fuentes de tema más anchas como Ink"
     ],
     "et": [
-      "Äratuse vidin näitab kogu kellaaega ka väikeses suuruses, koos AM ja PM-iga"
+      "Äratuse vidina kellaaeg mahub ka telefonis ja laiemate teemafontidega nagu Ink"
     ],
     "fi": [
-      "Hälytyswidget näyttää koko kellonajan myös pienessä koossa, AM ja PM mukaan lukien"
+      "Hälytyswidgetin kellonaika mahtuu myös puhelimessa ja leveämmillä teemafonteilla, kuten Inkillä"
     ],
     "fr": [
-      "Le widget d'alarme affiche l'heure entière même en petite taille, AM et PM compris"
+      "L'heure du widget d'alarme tient aussi sur le téléphone et avec des polices de thème plus larges comme Ink"
     ],
     "ga": [
-      "Taispeánann giuirléid an aláraim an t-am ar fad fiú sa mhéid bheag, AM agus PM san áireamh"
+      "Luíonn am ghiuirléid an aláraim ar an bhfón freisin agus le clónna téama níos leithne ar nós Ink"
     ],
     "hr": [
-      "Widget alarma prikazuje cijelo vrijeme i u maloj veličini, uključujući AM i PM"
+      "Vrijeme u widgetu alarma stane i na telefonu te sa širim fontovima teme poput Inka"
     ],
     "hu": [
-      "Az ébresztő widget kis méretben is a teljes időt mutatja, AM és PM jelöléssel együtt"
+      "Az ébresztő widget ideje a telefonon és szélesebb témabetűkkel, például az Inkkel is elfér"
     ],
     "it": [
-      "Il widget della sveglia mostra l'ora intera anche nella misura piccola, AM e PM compresi"
+      "L'ora del widget della sveglia ci sta anche sul telefono e con i caratteri più larghi di temi come Ink"
     ],
     "lt": [
-      "Žadintuvo valdiklis rodo visą laiką ir mažo dydžio, įskaitant AM ir PM"
+      "Žadintuvo valdiklio laikas telpa ir telefone, ir su platesniais temos šriftais, pavyzdžiui, Ink"
     ],
     "lv": [
-      "Modinātāja logrīks rāda visu laiku arī mazajā izmērā, ieskaitot AM un PM"
+      "Modinātāja logrīka laiks ietilpst arī tālrunī un ar platākiem motīva fontiem, piemēram, Ink"
     ],
     "mt": [
-      "Il-widget tal-allarm juri l-ħin kollu anke fid-daqs żgħir, inkluż AM u PM"
+      "Il-ħin tal-widget tal-allarm jidħol ukoll fuq it-telefon u b'fonts tat-tema usa' bħal Ink"
     ],
     "nl": [
-      "De wekkerwidget toont de hele tijd ook op het kleine formaat, AM en PM inbegrepen"
+      "De tijd in de wekker-widget past ook op de telefoon en met bredere themalettertypen zoals Ink"
     ],
     "pl": [
-      "Widżet budzika pokazuje pełną godzinę także w małym rozmiarze, razem z AM i PM"
+      "Godzina w widżecie budzika mieści się też na telefonie i z szerszymi czcionkami motywu, jak Ink"
     ],
     "pt": [
-      "O widget do alarme mostra a hora completa também no tamanho pequeno, com AM e PM"
+      "A hora do widget de alarme também cabe no telemóvel e com tipos de letra de tema mais largos, como Ink"
     ],
     "ro": [
-      "Widgetul alarmei arată ora întreagă și la dimensiunea mică, inclusiv AM și PM"
+      "Ora din widgetul de alarmă încape și pe telefon și cu fonturi de temă mai late, precum Ink"
     ],
     "ru": [
-      "Виджет будильника показывает время целиком даже в малом размере, вместе с AM и PM"
+      "Время в виджете будильника помещается и на телефоне, и с более широкими шрифтами темы, например Ink"
     ],
     "sk": [
-      "Miniaplikácia budíka ukazuje celý čas aj v malej veľkosti, vrátane AM a PM"
+      "Čas vo widgete budíka sa zmestí aj na telefóne a so širšími písmami motívu, ako je Ink"
     ],
     "sl": [
-      "Pripomoček budilke prikaže ves čas tudi v majhni velikosti, skupaj z AM in PM"
+      "Čas v pripomočku budilke se prilega tudi na telefonu in s širšimi pisavami teme, kot je Ink"
     ],
     "sv": [
-      "Alarmwidgeten visar hela tiden även i liten storlek, AM och PM inräknat"
+      "Tiden i alarmwidgeten får plats även på telefonen och med bredare temateckensnitt som Ink"
     ],
     "uk": [
-      "Віджет будильника показує час повністю навіть у малому розмірі, разом з AM і PM"
+      "Час у віджеті будильника вміщується і на телефоні, і з ширшими шрифтами теми, як-от Ink"
     ]
   }
 }
