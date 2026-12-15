@@ -140,6 +140,12 @@ case "$1" in prereqs) prereqs; exit 0 ;; esac
 . /usr/share/initramfs-tools/hook-functions
 mkdir -p "$DESTDIR/etc/modprobe.d"
 echo "blacklist amdgpu" > "$DESTDIR/etc/modprobe.d/liteaura-defer-amdgpu.conf"
+# Hooks only mark modules (manual_add_modules); they are copied after the
+# last hook, so drop amdgpu from that list and from what is already there.
+if [ -n "${__MODULES_TO_ADD:-}" ] && [ -f "$__MODULES_TO_ADD" ]; then
+    grep -v -E '(^|/)amdgpu(\.ko.*)?$' "$__MODULES_TO_ADD" > "$__MODULES_TO_ADD.tmp" || true
+    mv "$__MODULES_TO_ADD.tmp" "$__MODULES_TO_ADD"
+fi
 find "$DESTDIR/usr/lib/modules" "$DESTDIR/lib/modules" -name 'amdgpu.ko*' -delete 2>/dev/null || true
 exit 0
 EOF
