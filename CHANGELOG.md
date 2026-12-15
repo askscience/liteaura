@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- The Parchment wallpaper says LITEAURA under the 9, where it still had the
+  old name.
 - The sign-in screen no longer throws "Cannot read properties of undefined"
   when the voice dots are drawn before their first step (a resize while
   asleep): an effect with no state yet draws dark.
