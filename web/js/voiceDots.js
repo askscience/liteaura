@@ -310,10 +310,11 @@ const EFFECTS = {
       st.snakeMap = new Map();
       st.snake.forEach(([x, y], i) => st.snakeMap.set(y * g.cols + x, 1 - i / (len + 1)));
     },
-    audio(c, r, g, now, st) { return st.v[r * g.cols + c]; },
-    idle(c, r, g, now, st) { return st.v[r * g.cols + c] * 0.6; },
+    // A draw can come before the first step (a resize while asleep): no state yet is dark.
+    audio(c, r, g, now, st) { return st.v?.[r * g.cols + c] || 0; },
+    idle(c, r, g, now, st) { return (st.v?.[r * g.cols + c] || 0) * 0.6; },
     tool(c, r, g, now, st) {
-      return Math.max(st.snakeMap.get(r * g.cols + c) || 0, st.v[r * g.cols + c]);
+      return Math.max(st.snakeMap?.get(r * g.cols + c) || 0, st.v?.[r * g.cols + c] || 0);
     },
   },
 };

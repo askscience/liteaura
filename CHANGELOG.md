@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The sign-in screen no longer throws "Cannot read properties of undefined"
+  when the voice dots are drawn before their first step (a resize while
+  asleep): an effect with no state yet draws dark.
+
 ### Published plugins
 
 Clock 0.1.5: the alarm widget shows the whole time at 2x2, where a
