@@ -8,7 +8,9 @@ use parking_lot::RwLock;
 
 use shiny_plugin_sdk::errors::AppError;
 use shiny_plugin_sdk::manifest::Manifest;
-use shiny_plugin_sdk::plugin::{Plugin, PluginEntry, PLUGIN_ENTRY_SYMBOL};
+use shiny_plugin_sdk::plugin::{
+    Plugin, PluginAbiFn, PluginEntry, PLUGIN_ABI, PLUGIN_ABI_SYMBOL, PLUGIN_ENTRY_SYMBOL,
+};
 use shiny_plugin_sdk::services::PluginCtx;
 use shiny_plugin_sdk::tools::RegistryBuilder;
 
@@ -562,6 +564,23 @@ impl Loader {
                     "Failed to dlopen {}: {}", load_path.display(), e
                 )))?;
 
+            // Rust has no stable ABI: a cdylib built against another SDK,
+            // dependency set or compiler reads the host's types with the wrong
+            // layout, and its first tool call corrupts memory and takes the
+            // whole server down. Refuse it before calling into it.
+            let abi = plugin_abi(&library);
+            if abi.as_deref() != Some(PLUGIN_ABI) {
+                let found = abi.as_deref().unwrap_or("missing");
+                tracing::error!(
+                    "plugin '{}' was built for another host (ABI {found}, this host {PLUGIN_ABI}): rebuild and reinstall it",
+                    manifest.name
+                );
+                return Err(AppError::BadRequest(format!(
+                    "Plugin '{}' was built for another version of the host (ABI {found}, here {PLUGIN_ABI}); rebuild and reinstall it",
+                    manifest.name
+                )));
+            }
+
             // Honor the manifest's declared entry symbol (defaulting to the
             // standard `shiny_plugin_entry`) so the field is actually read.
             let entry_symbol = if manifest.entry_symbol.trim().is_empty() {
@@ -809,6 +828,29 @@ pub(crate) fn find_cdylib(install_dir: &Path, name: &str) -> Option<PathBuf> {
         warn_if_stale(path);
     }
     selected
+}
+
+/// The ABI fingerprint a cdylib exports (`shiny_plugin_abi`), or `None` when
+/// it has none (built before the check existed) or it is not plain ASCII.
+fn plugin_abi(library: &Library) -> Option<String> {
+    // SAFETY: the symbol is `extern "C" fn() -> *const u8` returning a pointer
+    // to a static NUL-terminated string inside the library; it takes no host
+    // types, so calling it is safe whatever the plugin was built with.
+    let f: Symbol<PluginAbiFn> = unsafe { library.get(PLUGIN_ABI_SYMBOL.as_bytes()) }.ok()?;
+    let ptr = f();
+    if ptr.is_null() {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    for i in 0..64 {
+        // SAFETY: reads at most 64 bytes of the static string, up to its NUL.
+        let b = unsafe { *ptr.add(i) };
+        if b == 0 {
+            return String::from_utf8(bytes).ok().filter(|s| s.is_ascii());
+        }
+        bytes.push(b);
+    }
+    None
 }
 
 /// Security floor for plugin binaries. Anything built before this timestamp

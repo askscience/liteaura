@@ -34,6 +34,19 @@ compatibility validation. Use matching SDK sources, compiler and target for new
 native plugin builds. A stable C or process-based ABI would be a separate versioned
 migration, not an incidental cleanup.
 
+**The loader enforces it.** The SDK's `build.rs` hashes its own source, the
+workspace `Cargo.lock` (every dependency whose types cross the boundary), the
+`rustc -vV` output and the target into `PLUGIN_ABI`. Every cdylib exports it
+as `shiny_plugin_abi` (`ctx_plugin!` does it; a hand-written
+`shiny_plugin_entry` needs `shiny_plugin_sdk::export_plugin_abi!()` beside
+it). Before calling `shiny_plugin_entry` the loader compares it with its own
+and refuses a missing or different fingerprint with `Plugin '…' was built for
+another version of the host`. Without the check, a terminal plugin built a
+week before the server returned `data: null` from `terminal_exec` and then
+segfaulted the whole server on the next long output. In-process plugins are
+therefore always rebuilt and installed together with the server (the `.deb`
+does this); process plugins are not affected.
+
 Optional build diagnostics may be included in `plugin.toml`, parsed host-side
 without extending the SDK's `Manifest`:
 

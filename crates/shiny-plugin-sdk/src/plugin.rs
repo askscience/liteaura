@@ -13,6 +13,35 @@ use crate::services::PluginCtx;
 
 pub const PLUGIN_ENTRY_SYMBOL: &str = "shiny_plugin_entry";
 
+/// The symbol an in-process plugin exports with its [`PLUGIN_ABI`]; the
+/// loader compares it with its own before calling `shiny_plugin_entry`.
+pub const PLUGIN_ABI_SYMBOL: &str = "shiny_plugin_abi";
+
+/// Fingerprint of this SDK's source, the workspace's dependency versions and
+/// the compiler (see `build.rs`). Host and cdylib plugin must agree on it:
+/// Rust lays out the types crossing `dlopen` from exactly these inputs.
+pub const PLUGIN_ABI: &str = env!("SHINY_PLUGIN_ABI");
+
+/// Signature of [`PLUGIN_ABI_SYMBOL`]: a NUL-terminated ASCII fingerprint.
+pub type PluginAbiFn = extern "C" fn() -> *const u8;
+
+/// [`PLUGIN_ABI`] with a trailing NUL, for [`PLUGIN_ABI_SYMBOL`].
+pub fn plugin_abi_cstr() -> &'static [u8] {
+    concat!(env!("SHINY_PLUGIN_ABI"), "\0").as_bytes()
+}
+
+/// Export [`PLUGIN_ABI_SYMBOL`] from a cdylib plugin. `ctx_plugin!` does it;
+/// a plugin with a hand-written `shiny_plugin_entry` calls this beside it.
+#[macro_export]
+macro_rules! export_plugin_abi {
+    () => {
+        #[no_mangle]
+        pub extern "C" fn shiny_plugin_abi() -> *const u8 {
+            $crate::plugin::plugin_abi_cstr().as_ptr()
+        }
+    };
+}
+
 /// The trait every plugin implements.
 #[async_trait]
 pub trait Plugin: Send + Sync {

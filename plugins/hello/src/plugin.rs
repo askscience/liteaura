@@ -34,3 +34,5 @@ impl Plugin for HelloPlugin {
 pub extern "C" fn shiny_plugin_entry() -> *mut dyn Plugin {
     Box::into_raw(Box::new(HelloPlugin))
 }
+
+shiny_plugin_sdk::export_plugin_abi!();

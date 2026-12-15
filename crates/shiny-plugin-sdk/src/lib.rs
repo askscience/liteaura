@@ -92,6 +92,8 @@ macro_rules! ctx_plugin {
         pub extern "C" fn shiny_plugin_entry() -> *mut dyn $crate::plugin::Plugin {
             ::std::boxed::Box::into_raw(::std::boxed::Box::new(<$name>::new()))
         }
+
+        $crate::export_plugin_abi!();
     };
 }
 

@@ -31,6 +31,14 @@
 
 ### Fixed
 
+- The assistant's terminal commands crashed the server ("network error", then
+  "reconnecting to the server"): the in-process Terminal plugin installed on
+  this machine had been built a week before the server, and Rust gives no
+  stable ABI across `dlopen`, so `terminal_exec` read the host's types with
+  the old layout. The loader now compares an ABI fingerprint (SDK source,
+  `Cargo.lock`, compiler, target) exported by every in-process plugin and
+  refuses a mismatch with a clear error instead of loading it.
+
 - A right-click on something in an app that opens its own menu (a clip in
   Capture's timeline) no longer opens the window menu on top of it.
 - The assistant can draw in an open Craft app window again. Craft 0.25 apps

@@ -55,3 +55,5 @@ impl Plugin for TravelerPlugin {
 pub extern "C" fn shiny_plugin_entry() -> *mut dyn Plugin {
     Box::into_raw(Box::new(TravelerPlugin))
 }
+
+shiny_plugin_sdk::export_plugin_abi!();

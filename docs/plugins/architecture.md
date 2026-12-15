@@ -103,7 +103,8 @@ hidden dirs and leftover `_staging-*` dirs are skipped.
 2. Validate `api_level` and (optional) `target_triple`.
 3. **Native** (`kind = "native"`, the default): locate the cdylib inside the
    archive, copy it to a versioned name so re-installs are safe even on Windows,
-   and `dlopen` it; resolve `shiny_plugin_entry` and call it to receive
+   and `dlopen` it; check its `shiny_plugin_abi` fingerprint against the host's
+   ([Runtime & ABI](runtime-abi.md)), then resolve `shiny_plugin_entry` and call it to receive
    `*mut dyn Plugin`. **Web-app** (`kind = "web"`): no cdylib is looked for and
    nothing is loaded — the plugin is a static site, and the loader builds a
    no-op `Plugin` handle so the rest of the pipeline is unchanged. A web app
