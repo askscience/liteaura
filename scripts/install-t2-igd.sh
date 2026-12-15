@@ -20,6 +20,10 @@
 #     (softdep), otherwise amdgpu can bind the panel first;
 #   - linux-t2 7.3.5-1 was built without force_igd, so a DKMS build of
 #     apple-gmux with it is installed for that kernel (t2-igd/dkms);
+#   - amdgpu is left out of the initrd (an initramfs hook blacklists it
+#     there): its probe takes about 9 s on a MacBookPro16,1, and in the
+#     initrd it held the root mount and the boot splash behind it. It loads
+#     from the root filesystem instead, while the system starts;
 #   - after a resume i915 restores the eDP pipe but the panel stays black
 #     until the output is powered off and on: liteaura-igd-resume.service
 #     cycles DPMS once after every sleep.
@@ -38,6 +42,9 @@ LIBEXEC=/usr/local/lib/liteaura
 MODPROBE=/etc/modprobe.d/liteaura-t2-igd.conf
 MODULES=/etc/initramfs-tools/modules
 UNIT=liteaura-igd-resume.service
+# zz: it runs after the plymouth hook, which adds the DRM drivers.
+HOOK=/etc/initramfs-tools/hooks/zz-liteaura-defer-amdgpu
+OLD_HOOK=/etc/initramfs-tools/hooks/liteaura-defer-amdgpu
 
 log() { echo "install-t2-igd: $*"; }
 
@@ -59,7 +66,7 @@ rebuild_initrds() {
 
 if [ "$uninstall" = 1 ]; then
     systemctl disable "$UNIT" 2>/dev/null || true
-    rm -f "/etc/systemd/system/$UNIT" "$LIBEXEC/liteaura-igd-resume" "$MODPROBE"
+    rm -f "/etc/systemd/system/$UNIT" "$LIBEXEC/liteaura-igd-resume" "$MODPROBE" "$HOOK" "$OLD_HOOK"
     if [ -f "$MODULES" ]; then
         sed -i '/^apple_gmux$/d; /^i915$/d' "$MODULES"
     fi
@@ -122,7 +129,24 @@ for module in apple_gmux i915; do
     grep -qx "$module" "$MODULES" || echo "$module" >> "$MODULES"
 done
 
-# 3. Bring the panel back after every resume.
+# 3. amdgpu after the root mount: the panel does not need it to boot.
+cat > "$HOOK" <<'EOF'
+#!/bin/sh
+# Written by install-t2-igd.sh: the panel runs on the iGPU, so amdgpu waits
+# for the root filesystem; its slow probe held the boot splash in the initrd.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+. /usr/share/initramfs-tools/hook-functions
+mkdir -p "$DESTDIR/etc/modprobe.d"
+echo "blacklist amdgpu" > "$DESTDIR/etc/modprobe.d/liteaura-defer-amdgpu.conf"
+find "$DESTDIR/usr/lib/modules" "$DESTDIR/lib/modules" -name 'amdgpu.ko*' -delete 2>/dev/null || true
+exit 0
+EOF
+chmod 0755 "$HOOK"
+rm -f "$OLD_HOOK"
+
+# 4. Bring the panel back after every resume.
 install -D -m 0755 "$SRC/liteaura-igd-resume" "$LIBEXEC/liteaura-igd-resume"
 install -m 0644 "$SRC/$UNIT" "/etc/systemd/system/$UNIT"
 systemctl enable "$UNIT" >/dev/null 2>&1 || true

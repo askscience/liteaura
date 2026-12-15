@@ -1,10 +1,14 @@
-// LiteAura boot splash: the aura (still), the 9 drawn by
-// its stroke and fills in, LITEAURA settles its spacing, a thin bar follows
-// the boot. Images: packaging/boot/theme-src/render.mjs (sizes for a
-// 1080-line screen, scaled to this one).
+// LiteAura boot splash: black, and a line running around the outline of
+// the 9 in a loop of 2.4 s, never closing it. The loop has no beginning or
+// end, so a quick boot and a slow one both look finished.
+//
+// The script plugin draws in software and redraws the area of every sprite
+// that changes: only the line's small frame changes, 25 times a second.
+// Images: packaging/boot/theme-src/render.mjs, sized for a 1080-line screen
+// and scaled once to this one.
 
-Window.SetBackgroundTopColor(0.027, 0.027, 0.043);
-Window.SetBackgroundBottomColor(0.027, 0.027, 0.043);
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
 
 W = Window.GetWidth();
 H = Window.GetHeight();
@@ -12,160 +16,61 @@ X0 = Window.GetX();
 Y0 = Window.GetY();
 s = Math.Clamp(H / 1080, 0.6, 1.6);
 cx = X0 + W / 2;
-cy = Y0 + H * 0.46;
+cy = Y0 + H / 2;
 
 fun load(name) {
     local.img = Image(name);
     return local.img.Scale(Math.Int(local.img.GetWidth() * s), Math.Int(local.img.GetHeight() * s));
-}
-fun ease(t) {
-    if (t <= 0) return 0;
-    if (t >= 1) return 1;
-    local.u = 1 - t;
-    return 1 - local.u * local.u * local.u;
 }
 fun place(sprite, x, y) {   // centre the sprite's image on x, y
     sprite.SetX(Math.Int(x - sprite.GetImage().GetWidth() / 2));
     sprite.SetY(Math.Int(y - sprite.GetImage().GetHeight() / 2));
 }
 
-// One still aura: redrawing screen-sized sprites every frame is what made
-// a software-drawn splash stutter, so only small sprites move.
-aura = Sprite(load("aura.png"));
-aura.SetZ(1);
-place(aura, cx, cy);
-
-STROKES = 40;
+LINES = 60;
 i = 0;
-while (i < STROKES) {
-    stroke_img[i] = load("stroke-" + i + ".png");
+while (i < LINES) {
+    line_img[i] = load("line-" + i + ".png");
     i = i + 1;
 }
-stroke = Sprite(stroke_img[0]);
-stroke.SetZ(11);
-place(stroke, cx, cy);
-logo = Sprite(load("logo.png"));
-logo.SetZ(10);
-logo.SetOpacity(0);
-place(logo, cx, cy);
+line = Sprite(line_img[0]);
+line.SetZ(10);
+place(line, cx, cy);
 
-WORDS = 12;
-i = 0;
-while (i < WORDS) {
-    word_img[i] = load("word-" + i + ".png");
-    i = i + 1;
-}
-word = Sprite(word_img[0]);
-word.SetZ(10);
-word.SetOpacity(0);
-word_y = Y0 + H / 2 + 122 * s;
-place(word, cx, word_y);   // every word frame has the same size
-
-bar_y = Y0 + H / 2 + 181 * s;
-track = Sprite(load("bar-track.png"));
-track.SetZ(10);
-track.SetOpacity(0);
-place(track, cx, bar_y);
-fill_src = Image("bar-fill.png");
-bar_w = Math.Int(220 * s);
-bar_h = Math.Max(1, Math.Int(2 * s));
-fill = Sprite();
-fill.SetZ(11);
-fill.SetX(Math.Int(cx - bar_w / 2));
-fill.SetY(track.GetY());
-progress_target = 0;
-progress_shown = 0;
-progress_px = -1;
-
-// Shutdown and reboot show the finished picture at once, without the bar.
-mode = Plymouth.GetMode();
-still = (mode == "shutdown" || mode == "reboot");
 frame = 0;
-if (still) frame = 200;
-asking = 0;
-
-// Sprites change only when their value does: an unchanged sprite costs no
-// redraw. The whole entrance takes about 1.3 s, since the login screen often
-// replaces the splash soon after.
-fun set_opacity(sprite, key, value) {
-    if (global.last[key] != value) {
-        global.last[key] = value;
-        sprite.SetOpacity(value);
-    }
-}
-fun set_image(sprite, key, images, index) {
-    if (global.last[key] != index) {
-        global.last[key] = index;
-        sprite.SetImage(images[index]);
-    }
-}
-last["stroke"] = 0;
-last["stroke_o"] = -1;
-last["logo_o"] = -1;
-last["word"] = 0;
-last["word_o"] = -1;
-last["track_o"] = -1;
-last["fill_o"] = -1;
-
+shown = 0;
 fun refresh() {
     global.frame = global.frame + 1;
-    local.t = global.frame / 50;
-
-    local.p = Math.Clamp((local.t - 0.05) / 0.7, 0, 1);
-    set_image(stroke, "stroke", stroke_img, Math.Int(local.p * (STROKES - 1)));
-    set_opacity(stroke, "stroke_o", Math.Int(20 * (1 - ease((local.t - 0.8) / 0.3))) / 20);
-    set_opacity(logo, "logo_o", Math.Int(20 * ease((local.t - 0.6) / 0.3)) / 20);
-
-    if (!global.asking) {
-        local.w = Math.Clamp((local.t - 0.8) / 0.4, 0, 1);
-        set_image(word, "word", word_img, Math.Int(local.w * (WORDS - 1)));
-        set_opacity(word, "word_o", Math.Int(20 * ease(local.w)) / 20);
-        if (!still) {
-            local.b = Math.Int(20 * ease((local.t - 1.0) / 0.3)) / 20;
-            set_opacity(track, "track_o", local.b);
-            set_opacity(fill, "fill_o", local.b);
-        }
-    }
-
-    // The bar never runs back, and eases toward what systemd reports.
-    global.progress_shown = global.progress_shown + (global.progress_target - global.progress_shown) * 0.08;
-    local.px = Math.Int(bar_w * global.progress_shown);
-    if (local.px != global.progress_px && local.px > 0) {
-        global.progress_px = local.px;
-        fill.SetImage(fill_src.Scale(local.px, bar_h));
+    // Plymouth calls this 50 times a second; the line moves every other call.
+    local.index = Math.Int(global.frame / 2) % LINES;
+    if (local.index != global.shown) {
+        global.shown = local.index;
+        line.SetImage(line_img[local.index]);
     }
 }
 Plymouth.SetRefreshFunction(refresh);
 
-fun progress(duration, value) {
-    if (value > global.progress_target) global.progress_target = value;
-}
-Plymouth.SetBootProgressFunction(progress);
-
 // ── disk password ───────────────────────────────────────────────────────
+field_y = cy + 240 * s;
 field = Sprite(load("field.png"));
 field.SetZ(20);
 field.SetOpacity(0);
-place(field, cx, bar_y + 6 * s);
+place(field, cx, field_y);
 lock = Sprite(load("lock.png"));
 lock.SetZ(21);
 lock.SetOpacity(0);
-place(lock, cx, word_y - 4 * s);
+place(lock, cx, field_y - 52 * s);
 bullet_img = load("bullet.png");
 prompt = Sprite();
 prompt.SetZ(21);
 
 fun show_password(text, count) {
-    global.asking = 1;
-    word.SetOpacity(0);
-    track.SetOpacity(0);
-    fill.SetOpacity(0);
     field.SetOpacity(1);
     lock.SetOpacity(1);
     local.label = Image.Text(text, 0.93, 0.94, 0.96, 0.75);
     if (local.label) {
         prompt.SetImage(local.label);
-        place(prompt, cx, bar_y - 40 * s);
+        place(prompt, cx, field_y - 52 * s);
         prompt.SetOpacity(1);
         lock.SetOpacity(0);
     }
@@ -178,7 +83,7 @@ fun show_password(text, count) {
             global.bullets[local.n] = Sprite(bullet_img);
             global.bullets[local.n].SetZ(22);
         }
-        place(global.bullets[local.n], local.left + local.n * local.gap, field.GetY() + field.GetImage().GetHeight() / 2);
+        place(global.bullets[local.n], local.left + local.n * local.gap, field_y);
         global.bullets[local.n].SetOpacity(local.n < local.shown);
         local.n = local.n + 1;
     }
@@ -186,7 +91,6 @@ fun show_password(text, count) {
 Plymouth.SetDisplayPasswordFunction(show_password);
 
 fun show_normal() {
-    global.asking = 0;
     field.SetOpacity(0);
     lock.SetOpacity(0);
     prompt.SetOpacity(0);

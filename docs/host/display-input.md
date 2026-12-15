@@ -65,8 +65,9 @@ dual-GPU T2 Macs, `--uninstall` to go back). It writes:
 | Piece | What it does |
 |---|---|
 | `/etc/modprobe.d/liteaura-t2-igd.conf` | `options apple_gmux force_igd=1` (switch at probe) and `softdep amdgpu pre: apple_gmux`, so amdgpu never binds the panel first. |
-| `apple_gmux`, `i915` in `/etc/initramfs-tools/modules` | Both load from the initrd; amdgpu loads later from the rootfs. |
+| `apple_gmux`, `i915` in `/etc/initramfs-tools/modules` | Both load from the initrd; amdgpu loads later from the rootfs (see the hook below). |
 | DKMS `liteaura-apple-gmux` ([`scripts/t2-igd/dkms`](../../scripts/t2-igd/dkms)) | linux-t2 7.3.5-1 shipped without `force_igd`; this is its exact apple-gmux source plus the parameter. It builds only for that kernel; 7.3.8-1 and later have `force_igd` themselves. |
+| `/etc/initramfs-tools/hooks/zz-liteaura-defer-amdgpu` | Blacklists amdgpu inside the initrd and leaves its module out (`zz`: it runs after the plymouth hook, which adds the DRM drivers). Its probe takes about 9 s on a MacBookPro16,1; in the initrd it held the root mount and the boot splash behind it. It loads from the rootfs while the system starts. |
 | `liteaura-igd-resume.service` | After a resume i915 restores the eDP pipe but the panel stays black until the output is powered off and on: the service cycles DPMS once after every sleep. |
 
 Check it with `cat /sys/kernel/debug/vgaswitcheroo/switch` (IGD `+`),

@@ -17,12 +17,17 @@
   submenu with every installed kernel, safe graphics and recovery, and the
   firmware settings when the firmware offers them. With no other system the
   menu stays hidden and Esc in the first second shows it. The live ISO's menu
-  has the same look. The splash draws the 9 by its stroke inside the aura,
-  then LITEAURA and a thin progress bar; a disk password is asked on the same
+  has the same look. The splash is black with a line running around the
+  outline of the 9 in a short loop, never closing it, so it looks the same
+  on a quick boot and a slow one; a disk password is asked on the same
   screen. Installed systems get both with this package update (one
   initramfs rebuild, once).
   `scripts/install-boot-theme.sh` puts the same look on a Debian system
   that boots with Debian's own GRUB.
+- `scripts/install-t2-igd.sh` leaves amdgpu out of the initramfs: its probe
+  (about 9 s on a MacBookPro16,1) held the root mount and the boot splash
+  behind it. The panel runs on the iGPU, so amdgpu loads from the root
+  filesystem while the system starts.
 
 ### Fixed
 

@@ -158,44 +158,49 @@ h1 em{font-family:Serif;font-weight:400;font-style:italic;letter-spacing:0}
 }
 
 // ── Plymouth ────────────────────────────────────────────────────────────
-const STROKE_FRAMES = 40;
-const WORD_FRAMES = 12;
-const ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3));
+// Black, and a line running around the outline of the 9 that never closes
+// it. Plymouth's script plugin draws in software, and every changed sprite
+// costs a redraw of its area: the only thing that changes is the line, in
+// a frame the size of the logo. The loop has no beginning or end, so a
+// quick boot and a slow one both look complete.
+const LINE_FRAMES = 60;
 
 async function plymouth() {
     for (const f of safeList(PLY)) if (f.endsWith('.png')) rmSync(join(PLY, f));
     mkdirSync(PLY, { recursive: true });
 
-    // The aura is one still image: Plymouth draws in software, and moving
-    // or fading screen-sized sprites every frame made the splash stutter.
-    // Both blobs sit where the mockup's drift starts; the canvas centre is
-    // the logo's centre.
-    await shot(join(PLY, 'aura.png'), 1600, 1400, `<style>
-.b{position:absolute;width:760px;height:760px;border-radius:50%;filter:blur(70px)}
-.v{left:${800 - 380 - 30}px;top:${700 - 380 - 40}px;background:radial-gradient(circle,rgba(150,110,255,.75),transparent 62%)}
-.u{left:${800 - 380 + 38}px;top:${700 - 380 + 86}px;background:radial-gradient(circle,rgba(110,200,255,.55),transparent 62%)}
-</style><div class="b v"></div><div class="b u"></div>`);
-
-    // The 9, 190 px tall, in a 160×220 frame so the stroke never clips.
-    const frame = (inner) => `<style>svg{position:absolute;left:14px;top:15px;width:132px;height:190px;overflow:visible}</style>${inner}`;
-    await shot(join(PLY, 'logo.png'), 160, 220, frame(nine('#f4f2ff')));
-    const strokeSvg = (p) => `<svg viewBox="0 0 1186 1706"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#d8ccff"/><stop offset="1" stop-color="#aee2ff"/></linearGradient></defs>
-<path id=s fill="none" stroke="url(#g)" stroke-width="420" stroke-linecap="round" stroke-linejoin="round" d="${NINE}" ${NINE_T}/></svg>
-<script>const s=document.getElementById('s');const L=s.getTotalLength();s.style.strokeDasharray=L;s.style.strokeDashoffset=L*(1-${p});</script>`;
-    for (let i = 0; i < STROKE_FRAMES; i++) {
-        await shot(join(PLY, `stroke-${i}.png`), 160, 220, frame(strokeSvg(ease((i + 1) / STROKE_FRAMES))));
+    // A stretch of the outline in the logo's lilac-to-blue gradient, with a
+    // tail that fades out and a soft glow, one lap in LINE_FRAMES frames.
+    // 220×280, centred on the 9 (drawn 132×190, as the logo elsewhere).
+    const line9 = (head) => `<style>svg{position:absolute;left:44px;top:45px;width:132px;height:190px;overflow:visible}</style>
+<svg viewBox="0 0 1186 1706"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="11860" y2="17060">
+<stop offset="0" stop-color="#d8ccff"/><stop offset="1" stop-color="#aee2ff"/></linearGradient>
+<filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="38" result="b"/>
+<feComponentTransfer in="b" result="h"><feFuncA type="linear" slope="0.8"/></feComponentTransfer>
+<feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g id=t filter="url(#f)"></g></svg>
+<script>
+const NS='http://www.w3.org/2000/svg', g=document.getElementById('t');
+const mk=()=>{const p=document.createElementNS(NS,'path'); p.setAttribute('d',${JSON.stringify(NINE)});
+  p.setAttribute('transform','translate(0,1706) scale(0.1,-0.1)'); return p;};
+const probe=mk(); g.appendChild(probe); const L=probe.getTotalLength(); g.removeChild(probe);
+// Nested strokes from the head back, each a little longer and faint: their
+// alpha adds up to a smooth tail, with no seams between pieces.
+const parts=40, len=0.45, a=0.085;
+for(let k=0;k<parts;k++){
+  const l=L*len*(k+1)/parts;
+  const p=mk(); p.setAttribute('fill','none'); p.setAttribute('stroke','url(#g)');
+  p.setAttribute('stroke-width','420'); p.setAttribute('stroke-linecap','round'); p.setAttribute('stroke-linejoin','round');
+  p.setAttribute('opacity',String(a));
+  p.style.strokeDasharray=l+' '+(L-l);
+  p.style.strokeDashoffset=String(-((((${head})*L-l)%L+L)%L));
+  g.appendChild(p);
+}
+</script>`;
+    for (let i = 0; i < LINE_FRAMES; i++) {
+        await shot(join(PLY, `line-${i}.png`), 220, 280, line9(i / LINE_FRAMES));
     }
 
-    for (let i = 0; i < WORD_FRAMES; i++) {
-        const sp = 0.5 - 0.18 * ease((i + 1) / WORD_FRAMES);
-        await shot(join(PLY, `word-${i}.png`), 560, 60, `<style>
-.w{position:absolute;left:0;right:0;top:8px;text-align:center;font-family:'Inter Display';font-weight:600;font-size:34px;
-color:#eef0f6;letter-spacing:${sp}em;padding-left:${sp}em;line-height:44px}</style><div class=w>LITEAURA</div>`);
-    }
-
-    await shot(join(PLY, 'bar-track.png'), 220, 2, '<style>body{background:rgba(255,255,255,.12)}</style>');
-    await shot(join(PLY, 'bar-fill.png'), 220, 2, '<style>body{background:linear-gradient(90deg,#b49cff,#8fd3ff)}</style>');
     await shot(join(PLY, 'field.png'), 320, 48, `<style>.f{position:absolute;inset:0;border-radius:14px;
 background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}</style><div class=f></div>`);
     await shot(join(PLY, 'bullet.png'), 10, 10, '<svg width=10 height=10><circle cx=5 cy=5 r=4 fill="#eef0f6"/></svg>');
