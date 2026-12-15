@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Published plugins
+
+Clock 0.1.5: the alarm widget shows the whole time at 2x2, where a
+12-hour time was cut to "07…"; AM and PM are set smaller after the digits.
+
 ## [0.5.4] - 2026-12-15
 
 ### Published plugins

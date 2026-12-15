@@ -55,6 +55,23 @@ function clockText(hour, minute) {
   }
 }
 
+/** The alarm's big time: the digits, and AM/PM (where the locale has one)
+ *  smaller after them, so a 12-hour time fits a 2x2 card next to its switch. */
+function clockInto(node, hour, minute) {
+  let parts;
+  try {
+    parts = new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(2024, 0, 1, hour, minute));
+  } catch {
+    node.textContent = clockText(hour, minute);
+    return;
+  }
+  const period = parts.find((p) => p.type === 'dayPeriod');
+  const digits = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
+  node.textContent = digits;
+  node.classList.toggle('has-period', !!period);
+  if (period) node.append(el('span', 'clock-w-period', period.value));
+}
+
 function untilText(ms) {
   const { d, h, m } = untilParts(ms);
   if (d > 0) return T('until.dh', { d, h }, 'in {d} d {h} h');
@@ -199,7 +216,8 @@ const alarms = {
       const when = el('span', 'clock-w-when');
       box.append(widgetHead({ icon: 'hud/clock', label: a.label || T('alarm', null, 'Alarm'), trailing: when }));
       const line = el('div', 'clock-w-alarm-line');
-      const time = el('span', 'clock-w-time', clockText(a.hour, a.minute));
+      const time = el('span', 'clock-w-time');
+      clockInto(time, a.hour, a.minute);
       line.append(time, alarmSwitch(a));
       box.append(line);
       const sub = el('span', 'clock-w-sub', repeatText(a));

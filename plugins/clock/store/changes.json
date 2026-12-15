@@ -1,109 +1,83 @@
 {
-  "version": "0.1.4",
+  "version": "0.1.5",
   "changes": {
     "en": [
-      "Tap an alarm or timer notification to open it",
-      "Next alarm and pausable timers in a widget"
+      "The alarm widget shows the whole time at its small size, AM and PM included"
     ],
     "bg": [
-      "Докоснете известие за аларма или таймер, за да го отворите",
-      "Следващата аларма и таймери с пауза в джаджа"
+      "Джаджата за аларма показва целия час и в малък размер, включително AM и PM"
     ],
     "cs": [
-      "Klepnutím na oznámení budíku či minutky je otevřete",
-      "Příští budík a minutky s pauzou ve widgetu"
+      "Widget budíku ukazuje celý čas i v malé velikosti, včetně AM a PM"
     ],
     "da": [
-      "Tryk på en notifikation om alarm eller timer for at åbne den",
-      "Næste alarm og timere, du kan sætte på pause, i en widget"
+      "Alarm-widgetten viser hele klokkeslættet også i den lille størrelse, AM og PM med"
     ],
     "de": [
-      "Ein Tipp auf eine Wecker- oder Timer-Mitteilung öffnet sie",
-      "Nächster Wecker und pausierbare Timer im Widget"
+      "Das Wecker-Widget zeigt die ganze Uhrzeit auch in der kleinen Größe, AM und PM inklusive"
     ],
     "el": [
-      "Πατήστε μια ειδοποίηση ξυπνητηριού ή χρονομέτρου για να ανοίξει",
-      "Το επόμενο ξυπνητήρι και χρονόμετρα με παύση σε γραφικό στοιχείο"
+      "Το widget ξυπνητηριού δείχνει ολόκληρη την ώρα και στο μικρό μέγεθος, μαζί με AM και PM"
     ],
     "es": [
-      "Toca un aviso de alarma o temporizador para abrirlo",
-      "La próxima alarma y temporizadores con pausa en un widget"
+      "El widget de alarma muestra la hora completa también en tamaño pequeño, con AM y PM"
     ],
     "et": [
-      "Puuduta äratuse või taimeri teadet, et see avada",
-      "Järgmine äratus ja peatatavad taimerid vidinas"
+      "Äratuse vidin näitab kogu kellaaega ka väikeses suuruses, koos AM ja PM-iga"
     ],
     "fi": [
-      "Napauta herätyksen tai ajastimen ilmoitusta avataksesi sen",
-      "Seuraava herätys ja keskeytettävät ajastimet pienoisohjelmassa"
+      "Hälytyswidget näyttää koko kellonajan myös pienessä koossa, AM ja PM mukaan lukien"
     ],
     "fr": [
-      "Touchez une alerte de réveil ou de minuteur pour l'ouvrir",
-      "Le prochain réveil et les minuteurs, avec pause, dans un widget"
+      "Le widget d'alarme affiche l'heure entière même en petite taille, AM et PM compris"
     ],
     "ga": [
-      "Tapáil fógra aláraim nó amadóra chun é a oscailt",
-      "An chéad aláram eile agus amadóirí is féidir a chur ar sos, i ngiuirléid"
+      "Taispeánann giuirléid an aláraim an t-am ar fad fiú sa mhéid bheag, AM agus PM san áireamh"
     ],
     "hr": [
-      "Dodirnite obavijest alarma ili mjerača vremena da je otvorite",
-      "Sljedeći alarm i mjerači vremena s pauzom u widgetu"
+      "Widget alarma prikazuje cijelo vrijeme i u maloj veličini, uključujući AM i PM"
     ],
     "hu": [
-      "Koppints egy ébresztő vagy időzítő értesítésére a megnyitáshoz",
-      "A következő ébresztő és szüneteltethető időzítők widgetben"
+      "Az ébresztő widget kis méretben is a teljes időt mutatja, AM és PM jelöléssel együtt"
     ],
     "it": [
-      "Tocca la notifica di una sveglia o di un timer per aprirla",
-      "La prossima sveglia e i timer, da mettere in pausa, in un widget"
+      "Il widget della sveglia mostra l'ora intera anche nella misura piccola, AM e PM compresi"
     ],
     "lt": [
-      "Bakstelėkite žadintuvo ar laikmačio pranešimą, kad jį atvertumėte",
-      "Kitas žadintuvas ir pristabdomi laikmačiai valdiklyje"
+      "Žadintuvo valdiklis rodo visą laiką ir mažo dydžio, įskaitant AM ir PM"
     ],
     "lv": [
-      "Pieskarieties modinātāja vai taimera paziņojumam, lai to atvērtu",
-      "Nākamais modinātājs un apturami taimeri logrīkā"
+      "Modinātāja logrīks rāda visu laiku arī mazajā izmērā, ieskaitot AM un PM"
     ],
     "mt": [
-      "Agħfas notifika ta' allarm jew timer biex tiftaħha",
-      "L-allarm li jmiss u timers li tista' twaqqaf, f'widget"
+      "Il-widget tal-allarm juri l-ħin kollu anke fid-daqs żgħir, inkluż AM u PM"
     ],
     "nl": [
-      "Tik op een melding van een wekker of timer om die te openen",
-      "Volgende wekker en timers die je kunt pauzeren, in een widget"
+      "De wekkerwidget toont de hele tijd ook op het kleine formaat, AM en PM inbegrepen"
     ],
     "pl": [
-      "Stuknij powiadomienie budzika lub minutnika, aby je otworzyć",
-      "Najbliższy budzik i minutniki z pauzą w widżecie"
+      "Widżet budzika pokazuje pełną godzinę także w małym rozmiarze, razem z AM i PM"
     ],
     "pt": [
-      "Toque em um aviso de alarme ou timer para abri-lo",
-      "O próximo alarme e timers com pausa em um widget"
+      "O widget do alarme mostra a hora completa também no tamanho pequeno, com AM e PM"
     ],
     "ro": [
-      "Atinge notificarea unei alarme sau a unui cronometru ca s-o deschizi",
-      "Următoarea alarmă și cronometre cu pauză într-un widget"
+      "Widgetul alarmei arată ora întreagă și la dimensiunea mică, inclusiv AM și PM"
     ],
     "ru": [
-      "Нажмите на уведомление будильника или таймера, чтобы открыть его",
-      "Ближайший будильник и таймеры с паузой в виджете"
+      "Виджет будильника показывает время целиком даже в малом размере, вместе с AM и PM"
     ],
     "sk": [
-      "Ťuknutím na upozornenie budíka či minútky ho otvoríte",
-      "Najbližší budík a minútky s pauzou vo widgete"
+      "Miniaplikácia budíka ukazuje celý čas aj v malej veľkosti, vrátane AM a PM"
     ],
     "sl": [
-      "Tapnite obvestilo budilke ali časovnika, da ga odprete",
-      "Naslednja budilka in časovniki s premorom v gradniku"
+      "Pripomoček budilke prikaže ves čas tudi v majhni velikosti, skupaj z AM in PM"
     ],
     "sv": [
-      "Tryck på en avisering från ett alarm eller en timer för att öppna den",
-      "Nästa alarm och timrar du kan pausa, i en widget"
+      "Alarmwidgeten visar hela tiden även i liten storlek, AM och PM inräknat"
     ],
     "uk": [
-      "Торкніться сповіщення будильника чи таймера, щоб відкрити його",
-      "Найближчий будильник і таймери з паузою у віджеті"
+      "Віджет будильника показує час повністю навіть у малому розмірі, разом з AM і PM"
     ]
   }
 }

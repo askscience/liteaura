@@ -32,7 +32,10 @@
 .clock-w-sub { font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Only the alarm: it takes the card, a little bigger. */
 .clock-w-body.is-alarm-only { justify-content: center; }
-.clock-w-body.is-alarm-only .clock-w-time { font-size: clamp(32px, 28cqh, 56px); }
+/* Bounded by the width too: at 2x2 the switch leaves room for about four digits. */
+.clock-w-body.is-alarm-only .clock-w-time { font-size: clamp(24px, min(28cqh, 20cqw), 56px); }
+.clock-w-body.is-alarm-only .clock-w-time.has-period { font-size: clamp(22px, min(28cqh, 15cqw), 56px); }
+.clock-w-period { margin-left: 0.15em; font-size: 0.4em; font-weight: 600; letter-spacing: 0; }
 .clock-w[data-size='4x2'] .clock-w-body.is-alarm-only { display: flex; }
 
 /* Timers and the stopwatch. */
