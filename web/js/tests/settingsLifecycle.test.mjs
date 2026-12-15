@@ -100,11 +100,17 @@ globalThis.document = Object.assign(new Target(), {
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '', fontFamily: 'sans-serif' });
 globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {};
+/** When set, /api/users/me answers "admin" once this promise resolves. */
+let adminReply = null;
 globalThis.fetch = async (path, options = {}) => {
   assert.ok(!options.method || options.method === 'GET', `mount must not mutate ${path}`);
   if (!String(path).startsWith('/api/')) {
     try { return new Response(readFileSync(new URL(`../../${String(path).replace(/^\//, '')}`, import.meta.url))); }
     catch { return new Response('', { status: 404 }); }
+  }
+  if (path === '/api/users/me' && adminReply) {
+    await adminReply;
+    return new Response(JSON.stringify({ success: true, data: { admin: true, available: true } }), { headers: { 'Content-Type': 'application/json' } });
   }
   const data = path === '/api/plugins' || path === '/api/fonts' ? [] : {};
   return new Response(JSON.stringify({ success: true, data }), { headers: { 'Content-Type': 'application/json' } });
@@ -173,4 +179,23 @@ settings.unmount();
 await new Promise((resolve) => setImmediate(resolve));
 assert.equal(timers.size, 0, 'late async replies cannot leave polls behind after unmount');
 assert.equal(window.count(), baseline);
+
+// An administrator asks for Users while the window is open but before the
+// server has said they are one: the window goes to Users once it has.
+let answerAdmin;
+adminReply = new Promise((resolve) => { answerAdmin = resolve; });
+{
+  const element = settings.mount();
+  selectSettingsSection('users');
+  answerAdmin();
+  for (let i = 0; i < 20 && !element.querySelectorAll('.settings-nav-item').some((item) => item.dataset.panelTarget === 'users'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  await new Promise((resolve) => setImmediate(resolve));
+  const active = element.querySelectorAll('.settings-panel').find((panel) => panel.classList.contains('is-active'));
+  assert.equal(active?.dataset.panel, 'users', 'a Users request made before the admin check lands on Users');
+  settings.unmount();
+  await new Promise((resolve) => setImmediate(resolve));
+}
+adminReply = null;
 console.log('All settings sections mount, rerender and dispose cleanly');

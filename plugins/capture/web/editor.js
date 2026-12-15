@@ -436,6 +436,38 @@ function trackHead(tr) {
   return box;
 }
 
+/** The bottom edge a menu may reach: the viewport, or the top of a dock or
+ * bar laid over the bottom of the screen, whichever is higher. */
+function menuFloor() {
+  let floor = window.innerHeight;
+  for (const id of ['hud-dock', 'hud-top']) {
+    const r = document.getElementById(id)?.getBoundingClientRect();
+    if (!r || r.height === 0 || r.width === 0) continue;
+    if (r.top > window.innerHeight / 2 && r.top < floor) floor = r.top;
+  }
+  return floor;
+}
+
+/** Open a menu at the pointer, kept on screen: it flips above the pointer
+ * when it does not fit below, and scrolls when it fits neither way. */
+function placeAtPointer(el, x, y) {
+  const pad = 8;
+  const floor = menuFloor() - pad;
+  const w = el.offsetWidth;
+  const below = floor - y;
+  const above = y - pad;
+  const h = el.offsetHeight;
+  let top = y;
+  if (h > below) {
+    if (above > below) top = Math.max(pad, y - Math.min(h, above));
+    el.style.maxHeight = `${Math.max(120, Math.max(above, below))}px`;
+    el.style.overflowY = 'auto';
+    if (top + Math.min(h, el.offsetHeight) > floor) top = Math.max(pad, floor - el.offsetHeight);
+  }
+  el.style.left = `${Math.max(pad, Math.min(x, window.innerWidth - w - pad))}px`;
+  el.style.top = `${top}px`;
+}
+
 function popMenu(e, entries) {
   const surface = menuSurface({ className: 'capture-menu', onEscape: () => surface.remove() });
   for (const en of entries) {
@@ -444,8 +476,7 @@ function popMenu(e, entries) {
   }
   surface.classList.remove('hidden');
   document.body.appendChild(surface);
-  surface.style.left = `${e.clientX}px`;
-  surface.style.top = `${e.clientY}px`;
+  placeAtPointer(surface, e.clientX, e.clientY);
   surface.focusFirst?.();
   setTimeout(() => document.addEventListener('pointerdown', function off(ev) {
     if (!surface.contains(ev.target)) { surface.remove(); document.removeEventListener('pointerdown', off, true); }

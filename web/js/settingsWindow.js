@@ -404,7 +404,7 @@ function mountSettings() {
 
   // Users is for administrators only: it joins after Account once the server
   // confirms, and a request for it made before then is kept until it does.
-  const wantsUsers = pendingSection === 'users';
+  let wantsUsers = pendingSection === 'users';
   // A child's account (family settings): the system sections stay with the
   // parent; the server refuses those changes anyway.
   let managedByParent = false;
@@ -654,11 +654,17 @@ function mountSettings() {
     sections.splice(sections.findIndex((section) => section.id === 'account') + 1, 0, USERS_SECTION);
     render();
     if (wantsUsers) show('users', { open: true });
+    wantsUsers = false;
   }).catch(() => {});
   // A section asked for before the window opened (the battery menu's "Power
   // settings") is what the window shows, over the list on a phone.
   if (requested) panes.show('main');
-  selectSectionFn = (id) => show(id, { open: true });
+  selectSectionFn = (id) => {
+    // Users joins only once /api/users/me answers: a request for it made
+    // while the window is open but before then waits for that answer.
+    wantsUsers = id === 'users' && !sections.some((section) => section.id === 'users');
+    if (!wantsUsers) show(id, { open: true });
+  };
   touchBarFn = () => sections.map((section) => ({
     id: section.id,
     label: t(section.labelKey),

@@ -70,6 +70,10 @@ together.
 (video) or mute and solo (audio), lock; double-click renames; right click
 adds a video or audio track, moves or deletes one.
 
+**Menus** (right click on a clip, a track head or a media card) open at the
+pointer and stay on screen: with no room below they open above it, never
+under the shell's dock, and scroll when they fit neither way.
+
 **More clips, more tracks.** Any number of video tracks (a lower track in the
 list draws on top: picture in picture, logos) and audio tracks (all mixed).
 "Add media" on an empty project lays the files out in a row; otherwise they

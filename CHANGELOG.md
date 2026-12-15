@@ -12,6 +12,9 @@
   the window was open. Each app's port now has a random token, handed to the
   app's CLI and checked by the port, so no other local program can drive the
   window through it.
+- Settings opens on Users when an administrator asks for it while the
+  window is already open and the server has not yet said they are one; it
+  went to Account and stayed there.
 - The Parchment wallpaper says LITEAURA under the 9, where it still had the
   old name.
 - The sign-in screen no longer throws "Cannot read properties of undefined"
@@ -25,6 +28,13 @@ Clock 0.1.5: the alarm widget shows the whole time at 2x2, where a
 
 Clock 0.1.6: the alarm widget's 12-hour time also fits on the phone and with
 a wider theme font (Ink), where it was still cut to "07:0…".
+
+Capture 0.2.6: the clip menu stays on screen. With no room under the
+pointer it opens above it, clear of the dock, and scrolls when it fits
+neither way; its last items (Speed, Delete) ran under the dock.
+
+Traveler 0.2.3: on the phone the map credits and the zoom buttons move up
+over the place card, where the credits' "i" hid under it.
 
 ## [0.5.4] - 2026-12-15
 

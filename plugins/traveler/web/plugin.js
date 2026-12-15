@@ -1516,6 +1516,9 @@ function renderPeek() {
   if (!peekEl) return;
   const show = !!ui.place && !nav.active && !!panes?.isStacked?.() && !panes?.isOpen?.('panel');
   peekEl.hidden = !show;
+  // The map's attribution sits in the bottom-right corner, where the peek
+  // card goes: lift it over the card while the card shows.
+  stageEl?.classList.toggle('has-peek', show);
   if (!show) return;
   peekEl.replaceChildren();
   const text = el('button', 'traveler-peek-text');
@@ -1523,6 +1526,7 @@ function renderPeek() {
   text.append(el('span', 'traveler-peek-name', ui.place.name), el('span', 'traveler-peek-sub', [ui.place.address, distanceFromMe(ui.place)].filter(Boolean).join(' · ')));
   text.addEventListener('click', () => panes?.show('panel'));
   peekEl.append(text, button({ icon: 'ui/route', label: m('action.directions', null, 'Directions'), onClick: () => openDirections({ to: ui.place }) }));
+  stageEl?.style.setProperty('--traveler-peek-h', `${peekEl.offsetHeight}px`);
 }
 
 /* ── Events ─────────────────────────────────────────────────── */

@@ -1,83 +1,83 @@
 {
-  "version": "0.2.2",
+  "version": "0.2.3",
   "changes": {
-    "en": [
-      "On a child's account, routes, saved places, continents and the whole Earth in view count for trophies"
-    ],
     "bg": [
-      "В детски акаунт маршрутите, запазените места, континентите и цялата Земя на екрана носят трофеи"
+      "На телефона надписът за авторските права и бутоните на картата се качват над картата на мястото, вместо да се крият под нея"
     ],
     "cs": [
-      "Na dětském účtu se za trasy, uložená místa, kontinenty a celou Zemi v záběru získávají trofeje"
+      "Na telefonu se údaje o autorech mapy a tlačítka mapy posunou nad kartu místa, místo aby se pod ní schovávaly"
     ],
     "da": [
-      "På en børnekonto giver ruter, gemte steder, kontinenter og hele Jorden i billedet trofæer"
+      "På telefonen rykker kortets kreditering og knapper op over stedkortet i stedet for at gemme sig under det"
     ],
     "de": [
-      "Auf einem Kinderkonto zählen Routen, gespeicherte Orte, Kontinente und die ganze Erde im Blick für Trophäen"
+      "Auf dem Telefon rücken die Kartennachweise und die Kartenknöpfe über die Ortskarte, statt darunter zu verschwinden"
     ],
     "el": [
-      "Σε παιδικό λογαριασμό, διαδρομές, αποθηκευμένα μέρη, ήπειροι και όλη η Γη στην οθόνη μετράνε για τρόπαια"
+      "Στο τηλέφωνο, οι αναφορές και τα κουμπιά του χάρτη ανεβαίνουν πάνω από την κάρτα του τόπου αντί να κρύβονται από κάτω"
+    ],
+    "en": [
+      "On the phone, the map credits and the map buttons move up over the place card instead of hiding under it"
     ],
     "es": [
-      "En una cuenta infantil, las rutas, los lugares guardados, los continentes y la Tierra entera en pantalla cuentan para trofeos"
+      "En el teléfono, los créditos y los botones del mapa suben por encima de la tarjeta del lugar en vez de quedar debajo"
     ],
     "et": [
-      "Lapse kontol annavad marsruudid, salvestatud kohad, mandrid ja kogu Maa vaates auhindu"
+      "Telefonis liiguvad kaardi autoriõiguse märge ja nupud koha kaardi kohale, mitte selle alla peitu"
     ],
     "fi": [
-      "Lapsen tilillä reitit, tallennetut paikat, mantereet ja koko maapallo näkyvissä tuovat palkintoja"
+      "Puhelimessa kartan tekijätiedot ja painikkeet nousevat paikkakortin yläpuolelle eivätkä jää sen alle"
     ],
     "fr": [
-      "Sur un compte enfant, itinéraires, lieux enregistrés, continents et la Terre entière à l'écran comptent pour des trophées"
+      "Sur le téléphone, les crédits et les boutons de la carte remontent au-dessus de la fiche du lieu au lieu de passer dessous"
     ],
     "ga": [
-      "Ar chuntas linbh, tuilleann bealaí, áiteanna sábháilte, ilchríocha agus an Domhan ar fad ar an scáileán trófaithe"
+      "Ar an bhfón, bogann creidiúintí agus cnaipí an léarscáil suas os cionn chárta na háite seachas dul i bhfolach faoi"
     ],
     "hr": [
-      "Na dječjem računu rute, spremljena mjesta, kontinenti i cijela Zemlja u prikazu donose trofeje"
+      "Na telefonu se oznaka autora i gumbi karte pomiču iznad kartice mjesta umjesto da se skrivaju ispod nje"
     ],
     "hu": [
-      "Gyerekfiókban az útvonalak, mentett helyek, kontinensek és az egész Föld a képen trófeákat érnek"
+      "Telefonon a térkép forrásmegjelölése és gombjai a helykártya fölé kerülnek, nem bújnak alá"
     ],
     "it": [
-      "Su un account per bambini, percorsi, luoghi salvati, continenti e la Terra intera in vista valgono trofei"
+      "Sul telefono, i crediti e i pulsanti della mappa salgono sopra la scheda del luogo invece di finirci sotto"
     ],
     "lt": [
-      "Vaiko paskyroje už maršrutus, išsaugotas vietas, žemynus ir visą Žemę vaizde gaunami trofėjai"
+      "Telefone žemėlapio autorių nuoroda ir mygtukai pakyla virš vietos kortelės, užuot pasislėpę po ja"
     ],
     "lv": [
-      "Bērna kontā par maršrutiem, saglabātām vietām, kontinentiem un visu Zemi skatā var nopelnīt trofejas"
+      "Tālrunī kartes atsauces un pogas paceļas virs vietas kartītes, nevis paslēpjas zem tās"
     ],
     "mt": [
-      "Fuq kont ta' tifel jew tifla, rotot, postijiet maħżuna, kontinenti u d-Dinja kollha fil-veduta jgħoddu għal trofej"
+      "Fuq it-telefon, il-krediti u l-buttuni tal-mappa jitilgħu fuq il-karta tal-post minflok jinħbew taħtha"
     ],
     "nl": [
-      "Op een kinderaccount tellen routes, opgeslagen plekken, continenten en de hele aarde in beeld mee voor trofeeën"
+      "Op de telefoon schuiven de bronvermelding en de knoppen van de kaart boven de plaatskaart in plaats van eronder te verdwijnen"
     ],
     "pl": [
-      "Na koncie dziecka trasy, zapisane miejsca, kontynenty i cała Ziemia w widoku liczą się do trofeów"
+      "Na telefonie informacja o autorach i przyciski mapy przesuwają się nad kartę miejsca, zamiast chować się pod nią"
     ],
     "pt": [
-      "Numa conta de criança, percursos, locais guardados, continentes e a Terra inteira à vista contam para troféus"
+      "No telemóvel, os créditos e os botões do mapa sobem acima do cartão do local em vez de ficarem por baixo"
     ],
     "ro": [
-      "Pe un cont de copil, traseele, locurile salvate, continentele și tot Pământul în imagine contează pentru trofee"
+      "Pe telefon, mențiunile și butoanele hărții urcă deasupra cardului locului în loc să se ascundă sub el"
     ],
     "ru": [
-      "В детском аккаунте за маршруты, сохранённые места, континенты и всю Землю на экране можно получить награды"
+      "На телефоне подпись об источниках и кнопки карты поднимаются над карточкой места, а не прячутся под ней"
     ],
     "sk": [
-      "Na detskom účte sa za trasy, uložené miesta, kontinenty a celú Zem v zábere získavajú trofeje"
+      "Na telefóne sa údaje o autoroch mapy a tlačidlá mapy posunú nad kartu miesta, namiesto aby sa pod ňou skrývali"
     ],
     "sl": [
-      "Na otroškem računu poti, shranjena mesta, celine in cela Zemlja v pogledu prinesejo trofeje"
+      "Na telefonu se navedba avtorjev in gumbi zemljevida premaknejo nad kartico kraja, namesto da bi se skrili pod njo"
     ],
     "sv": [
-      "På ett barnkonto ger rutter, sparade platser, kontinenter och hela jorden i bild troféer"
+      "På telefonen flyttar kartans upphovsuppgifter och knappar upp ovanför platskortet i stället för att gömma sig under det"
     ],
     "uk": [
-      "У дитячому обліковому записі за маршрути, збережені місця, континенти й усю Землю на екрані можна отримати нагороди"
+      "На телефоні підпис про джерела та кнопки мапи піднімаються над карткою місця, а не ховаються під нею"
     ]
   }
 }

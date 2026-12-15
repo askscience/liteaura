@@ -487,6 +487,8 @@
 /* MapLibre's attribution, quiet */
 .traveler-map .maplibregl-ctrl-attrib { font-size: 10px; }
 .traveler-map .maplibregl-ctrl-bottom-right { z-index: 1; }
+.traveler-stage.has-peek .maplibregl-ctrl-bottom-right { bottom: calc(var(--traveler-peek-h, 64px) + 14px); }
+.traveler-stage.has-peek .traveler-controls { bottom: calc(var(--traveler-peek-h, 64px) + 48px); }
 
 /* ── Narrow window and phone: map is the floor, panel slides over ── */
 

@@ -34,7 +34,8 @@ comes back and sends positions.
   bottom of the map with Directions.
 - **Map controls** (right, over the map): point north (while rotated), my
   position, zoom in and out; while navigating, Re-centre after the map was
-  moved by hand. MapLibre's attribution is the (i) at the bottom right.
+  moved by hand. MapLibre's attribution is the (i) at the bottom right;
+  while the place card shows, it and the controls sit above the card.
 
 ## Sections
 
