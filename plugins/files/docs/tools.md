@@ -14,7 +14,7 @@ Reads are capped at 256 KB.
 | `file_copy` | `copy_file`, `duplicate_file` | `{ from, to }` | `{ from, to }` |
 | `file_delete` | `delete_file`, `remove_file`, `trash_file` | `{ path: string }` | `{ trashed }` (or `{ deleted }` when already in `.Trash`); moves to Trash |
 | `file_restore` | `restore_file`, `undelete_file` | `{ name: string }` (or `path`) | `{ restored }` — `name` is the entry name inside `.Trash` or the `.Trash/<name>` path `file_delete` returned; restores to the home root |
-| `file_search` | `search_files`, `find_file` | `{ query: string, path?: string }` | `{ query, results, count }` — case-insensitive name contains, min 2 chars, max 100; results are entries as in `file_list`; skips `.Trash` and `.cache` |
+| `file_search` | `search_files`, `find_file` | `{ query: string, path?: string }` | `{ query, results, count }` — case-insensitive name contains, min 2 chars, max 100; results are entries as in `file_list`; breadth first (shallow hits first), skips `.Trash` and `.cache`, matches but does not walk hidden folders, `node_modules`, `target` and `__pycache__` |
 | `file_info` | `stat_file`, `file_details` | `{ path: string }` | `{ path, kind, size, modified, mime, is_image, is_text, is_pdf, is_office }` |
 | `file_compress` | `zip_files`, `compress_files`, `make_archive` | `{ paths: string[] (or path), name?, format?: zip\|tar\|tar.gz, to? }` | `{ path, format, files, dirs, bytes, size, skipped }`; never overwrites |
 | `file_extract` | `unzip_file`, `extract_archive`, `decompress_file` | `{ path: string, to?: string }` | `{ path, files, dirs, bytes, skipped }` (`path` = the new folder) |

@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Files search finds documents in a real home: it walks breadth first
+  and does not walk hidden folders or build output, where it used to
+  spend its budget in `~/.cache` or a repo and miss
+  `~/Documents/Scacchi: la partita infinita.odp`.
 - Qwen4 on Strata calls tools again: its XML form
   `<function=file_search><parameter=query>…` runs as a tool call, where
   it used to show up in the chat as text and the turn ended.

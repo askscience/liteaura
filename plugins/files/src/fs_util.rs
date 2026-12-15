@@ -513,13 +513,17 @@ pub async fn search(
     limit: usize,
 ) -> Result<Vec<Value>, AppError> {
     const MAX_DEPTH: usize = 8;
-    const MAX_NODES: usize = 20_000;
+    const MAX_NODES: usize = 50_000;
     let needle = query.to_lowercase();
     let mut out: Vec<Value> = Vec::new();
-    let mut stack: Vec<(PathBuf, usize)> = vec![(start.to_path_buf(), 0)];
+    // Breadth first, so `~/Documents/x` is found before the walk spends its
+    // node budget inside a source tree; a depth-first walk of a real home ran
+    // out in `~/.cache` or a repo and missed a document one level down.
+    let mut queue: std::collections::VecDeque<(PathBuf, usize)> =
+        std::collections::VecDeque::from([(start.to_path_buf(), 0)]);
     let mut visited = 0usize;
 
-    while let Some((dir, depth)) = stack.pop() {
+    while let Some((dir, depth)) = queue.pop_front() {
         if depth > MAX_DEPTH || out.len() >= limit || visited >= MAX_NODES {
             break;
         }
@@ -547,12 +551,19 @@ pub async fn search(
                 .await
                 .map(|t| t.is_dir())
                 .unwrap_or(false);
-            if is_dir {
-                stack.push((path, depth + 1));
+            // Hidden folders and build output are matched by name but not
+            // walked: they hold most of a home's entries and none of its documents.
+            if is_dir && !search_skips(&name) {
+                queue.push_back((path, depth + 1));
             }
         }
     }
     Ok(out)
+}
+
+fn search_skips(dir_name: &str) -> bool {
+    dir_name.starts_with('.')
+        || matches!(dir_name, "node_modules" | "target" | "__pycache__")
 }
 
 /// The most recently modified files under the classic home folders (Desktop,
@@ -652,6 +663,26 @@ mod tests {
         assert_eq!(trash_entry_rel("./.Trash/x").unwrap(), "x");
         assert!(trash_entry_rel(".Trash").is_err());
         assert!(trash_entry_rel(".Trash/../y").is_err());
+    }
+
+    #[tokio::test]
+    async fn search_finds_a_shallow_document_past_a_huge_hidden_tree() {
+        let home = std::env::temp_dir().join(format!("shiny-files-search-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("Documents")).unwrap();
+        std::fs::write(home.join("Documents/Scacchi: la partita infinita.odp"), b"x").unwrap();
+        // More entries than the node budget, where a depth-first walk went first.
+        for tree in [".local/share/big", "repo/target/debug"] {
+            let dir = home.join(tree);
+            std::fs::create_dir_all(&dir).unwrap();
+            for i in 0..30_000 {
+                std::fs::write(dir.join(format!("f{i}")), b"").unwrap();
+            }
+        }
+        let hits = search(&home, &home, "scacchi", 100).await.unwrap();
+        assert_eq!(hits.len(), 1, "{hits:?}");
+        assert!(hits[0].to_string().contains("partita infinita"));
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[tokio::test]
