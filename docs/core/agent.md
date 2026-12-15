@@ -328,7 +328,11 @@ What those tools act on is decided per app at turn start. When the page showing
 an app exposes the vendor's documented page API (`window.<app>.request`), the
 shell attaches it to the core's control-channel proxy (`plugins::craft_control`)
 and the CLI is started with `--connect` — **live**: tool calls change the document
-in the window the user sees. Otherwise the host runs `<app>-cli mcp` **headless**
+in the window the user sees. Each app's port has a random token, handed to the CLI
+in the vendor's `<APP>_CONTROL_TOKEN` (`VECTORCRAFT_CONTROL_TOKEN`); the CLI's first
+line, `{"method":"auth","params":{"token"}}`, is answered by the proxy and never
+reaches the page, and a wrong token closes the connection. Since the 0.25 Craft
+builds a CLI without the token exits before its first call. Otherwise the host runs `<app>-cli mcp` **headless**
 (the automation roots it passes imply it): the tools edit the app's engine in that
 process, *not* the window, which is the vendor's separate web build. For headless
 apps the prompt tells the model to save or export the document and hand over the

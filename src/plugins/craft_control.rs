@@ -14,6 +14,13 @@
 //! attached the host keeps its headless server, so the feature degrades to what
 //! the app can do without a live channel.
 //!
+//! **The port asks for a token.** Each link has a random token of its own;
+//! the host hands it to the CLI in `<APP>_CONTROL_TOKEN` (the vendor's
+//! variable) and the CLI's first line is `{"method":"auth","params":{"token"}}`,
+//! answered here and never forwarded. A wrong token closes the connection, so
+//! another local program cannot drive the window through the port. A CLI from
+//! before the token (no `auth` line) is still served as before.
+//!
 //! The page side lives in `web/js/webAppSurface.js`: an `EventSource` on
 //! [`events`] receives `{"request": {…}}` and POSTs the answer to [`reply`].
 
@@ -64,8 +71,16 @@ impl CraftControl {
     /// The MCP host asks this before spawning an app's CLI: `Some(port)` means
     /// `--connect`, `None` means the headless fallback.
     pub async fn live_port(&self, app: &str) -> Option<u16> {
+        self.live_target(app).await.map(|target| target.port)
+    }
+
+    /// The port and its token for `app`, when a page is attached.
+    pub async fn live_target(&self, app: &str) -> Option<LiveTarget> {
         let link = self.link(app).await.ok()?;
-        link.has_page().then_some(link.port)
+        link.has_page().then(|| LiveTarget {
+            port: link.port,
+            token: link.token.clone(),
+        })
     }
 
     /// The link for one app, started on first use. Binding loopback here is why
@@ -93,7 +108,9 @@ impl CraftControl {
         let accept = link.clone();
         tokio::spawn(async move {
             loop {
-                let Ok((socket, _)) = listener.accept().await else { return };
+                let Ok((socket, _)) = listener.accept().await else {
+                    return;
+                };
                 let link = accept.clone();
                 tokio::spawn(async move {
                     let _ = serve_connection(socket, link).await;
@@ -104,10 +121,19 @@ impl CraftControl {
     }
 }
 
+/// Where an app's CLI connects in live mode, and the token it proves itself with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiveTarget {
+    pub port: u16,
+    pub token: String,
+}
+
 /// One app's control link: the vendor's line protocol on one side, the page's
 /// SSE stream on the other.
 pub struct Link {
     port: u16,
+    /// The secret the CLI sends in its `auth` line.
+    token: String,
     /// Requests waiting for the page's answer, keyed by the vendor's request id.
     pending: Mutex<HashMap<u64, oneshot::Sender<Value>>>,
     /// Attached pages (usually one; more than one is harmless).
@@ -119,6 +145,7 @@ impl Link {
     fn new(port: u16) -> Self {
         Self {
             port,
+            token: uuid::Uuid::new_v4().simple().to_string(),
             pending: Mutex::new(HashMap::new()),
             pages: Mutex::new(Vec::new()),
             next_page: AtomicU64::new(1),
@@ -154,7 +181,9 @@ impl Link {
         }
         match tokio::time::timeout(timeout, receiver).await {
             Ok(Ok(answer)) => answer,
-            Ok(Err(_)) => json!({ "id": id, "ok": false, "error": "the window dropped the request" }),
+            Ok(Err(_)) => {
+                json!({ "id": id, "ok": false, "error": "the window dropped the request" })
+            }
             Err(_) => {
                 self.pending.lock().remove(&id);
                 json!({ "id": id, "ok": false, "error": "timeout: the window did not answer" })
@@ -165,7 +194,9 @@ impl Link {
     /// The page's answer to one request, shaped the way the vendor's channel
     /// answers (`{id, ok, result}` / `{id, ok: false, error}`).
     fn complete(&self, id: u64, ok: bool, result: Option<Value>, error: Option<String>) {
-        let Some(sender) = self.pending.lock().remove(&id) else { return };
+        let Some(sender) = self.pending.lock().remove(&id) else {
+            return;
+        };
         let reply = if ok {
             json!({ "id": id, "ok": true, "result": result.unwrap_or(Value::Null) })
         } else {
@@ -195,6 +226,7 @@ impl Link {
 async fn serve_connection(socket: TcpStream, link: Arc<Link>) -> std::io::Result<()> {
     let (reader, mut writer): (OwnedReadHalf, OwnedWriteHalf) = socket.into_split();
     let mut lines = BufReader::new(reader).lines();
+    let mut first = true;
     while let Some(line) = lines.next_line().await? {
         if line.len() > MAX_LINE_BYTES {
             let reply = json!({ "ok": false, "error": "the control request is too long" });
@@ -204,10 +236,38 @@ async fn serve_connection(socket: TcpStream, link: Arc<Link>) -> std::io::Result
         if line.trim().is_empty() {
             continue;
         }
+        // The CLI's `auth` line is answered here, never sent to the page.
+        if let Some((id, token)) = auth_request(&line) {
+            if !first || token != link.token {
+                let reply = json!({ "id": id, "ok": false, "error": "not a control token" });
+                write_line(&mut writer, &reply).await?;
+                return Ok(());
+            }
+            first = false;
+            write_line(&mut writer, &json!({ "id": id, "ok": true, "result": {} })).await?;
+            continue;
+        }
+        first = false;
         let reply = link.dispatch(&line, REQUEST_TIMEOUT).await;
         write_line(&mut writer, &reply).await?;
     }
     Ok(())
+}
+
+/// `{"id", "method": "auth", "params": {"token"}}`: the id and the token.
+fn auth_request(line: &str) -> Option<(Value, String)> {
+    let request = serde_json::from_str::<Value>(line).ok()?;
+    if request.get("method").and_then(Value::as_str) != Some("auth") {
+        return None;
+    }
+    let token = request
+        .pointer("/params/token")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    Some((
+        request.get("id").cloned().unwrap_or(Value::Null),
+        token.to_string(),
+    ))
 }
 
 async fn write_line(writer: &mut OwnedWriteHalf, value: &Value) -> std::io::Result<()> {
@@ -231,10 +291,7 @@ pub async fn events(
     State(state): State<AppState>,
     Extension(_traveler): Extension<Traveler>,
     Query(query): Query<EventsQuery>,
-) -> Result<
-    Sse<impl Stream<Item = Result<Event, std::convert::Infallible>>>,
-    AppError,
-> {
+) -> Result<Sse<impl Stream<Item = Result<Event, std::convert::Infallible>>>, AppError> {
     let stream = page_events(&state, query.app.trim(), None).await?;
     let stream = stream.take_until(crate::api::sse::draining());
     Ok(Sse::new(stream.map(Ok)).keep_alive(KeepAlive::default()))
@@ -255,7 +312,10 @@ pub async fn page_events(
     }
     let link = state.craft_control.link(&app).await?;
     let (page, receiver) = link.attach();
-    let guard = PageGuard { link: link.clone(), page };
+    let guard = PageGuard {
+        link: link.clone(),
+        page,
+    };
     let stream = futures::stream::unfold((receiver, guard), move |(mut receiver, guard)| {
         let event = event.clone();
         async move {
@@ -359,7 +419,9 @@ mod tests {
 
         let port = link.port;
         let request = tokio::spawn(async move {
-            let mut socket = TcpStream::connect(("127.0.0.1", port)).await.expect("connect");
+            let mut socket = TcpStream::connect(("127.0.0.1", port))
+                .await
+                .expect("connect");
             socket
                 .write_all(b"{\"id\":42,\"method\":\"ui.inspect\",\"params\":{}}\n")
                 .await
@@ -369,8 +431,8 @@ mod tests {
             serde_json::from_slice::<Value>(&buffer[..count]).expect("json")
         });
 
-        let forwarded: Value = serde_json::from_str(&page.recv().await.expect("page request"))
-            .expect("request json");
+        let forwarded: Value =
+            serde_json::from_str(&page.recv().await.expect("page request")).expect("request json");
         assert_eq!(forwarded["id"], 42);
         assert_eq!(forwarded["method"], "ui.inspect");
         link.complete(42, true, Some(json!({ "tool": "ellipse" })), None);
@@ -381,6 +443,65 @@ mod tests {
         assert_eq!(reply["result"]["tool"], "ellipse");
     }
 
+    /// A CLI that proves itself with the link's token is let in; the `auth`
+    /// line never reaches the page. A wrong token closes the connection.
+    #[tokio::test]
+    async fn the_auth_line_is_checked_here_and_not_forwarded() {
+        let control = CraftControl::new();
+        let link = control.link("vectorcraft").await.expect("link");
+        let mut page = link.attach().1;
+        let target = control.live_target("vectorcraft").await.expect("live");
+        assert_eq!(target.port, link.port);
+
+        let good = format!(
+            "{{\"id\":1,\"method\":\"auth\",\"params\":{{\"token\":\"{}\"}}}}\n",
+            target.token
+        );
+        let port = link.port;
+        let session = tokio::spawn(async move {
+            let socket = TcpStream::connect(("127.0.0.1", port))
+                .await
+                .expect("connect");
+            let (reader, mut writer) = socket.into_split();
+            let mut lines = BufReader::new(reader).lines();
+            writer.write_all(good.as_bytes()).await.expect("write");
+            let auth: Value =
+                serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+            writer
+                .write_all(b"{\"id\":2,\"method\":\"document.inspect\",\"params\":{}}\n")
+                .await
+                .expect("write");
+            let answer: Value =
+                serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+            (auth, answer)
+        });
+        let forwarded: Value =
+            serde_json::from_str(&page.recv().await.expect("page request")).unwrap();
+        assert_eq!(
+            forwarded["method"], "document.inspect",
+            "the auth line went to the page"
+        );
+        link.complete(2, true, Some(json!({ "pages": 1 })), None);
+        let (auth, answer) = session.await.expect("session");
+        assert_eq!(auth["ok"], true);
+        assert_eq!(answer["result"]["pages"], 1);
+
+        let mut socket = TcpStream::connect(("127.0.0.1", link.port))
+            .await
+            .expect("connect");
+        socket
+            .write_all(b"{\"id\":1,\"method\":\"auth\",\"params\":{\"token\":\"guess\"}}\n")
+            .await
+            .expect("write");
+        let mut buffer = Vec::new();
+        socket
+            .read_to_end(&mut buffer)
+            .await
+            .expect("read until closed");
+        let refusal: Value = serde_json::from_slice(buffer.trim_ascii_end()).expect("json");
+        assert_eq!(refusal["ok"], false);
+    }
+
     /// The vendor's channel answers errors the same way it answers results.
     #[tokio::test]
     async fn a_page_error_comes_back_as_an_error_line() {
@@ -389,7 +510,9 @@ mod tests {
         let mut page = link.attach().1;
         let port = link.port;
         let request = tokio::spawn(async move {
-            let mut socket = TcpStream::connect(("127.0.0.1", port)).await.expect("connect");
+            let mut socket = TcpStream::connect(("127.0.0.1", port))
+                .await
+                .expect("connect");
             socket
                 .write_all(b"{\"id\":1,\"method\":\"engine.execute\",\"params\":{}}\n")
                 .await

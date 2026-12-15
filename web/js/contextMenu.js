@@ -1013,6 +1013,8 @@ export function initContextMenu() {
     // extended with the app's own entries (surface `contextMenu()`).
     const tile = target.closest?.('.tile');
     if (tile) {
+      // The app showed its own menu (a timeline clip, a media card): one menu, not two.
+      if (e.defaultPrevented) return;
       const name = tile.dataset.plugin;
       if (!name) return;
       e.preventDefault();

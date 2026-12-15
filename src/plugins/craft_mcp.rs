@@ -44,6 +44,7 @@ use shiny_plugin_sdk::tools::{Tool, ToolRequest};
 
 use async_trait::async_trait;
 
+use crate::plugins::craft_control::LiveTarget;
 use crate::plugins::manager::PluginManager;
 use crate::plugins::store::CraftApp;
 
@@ -132,12 +133,23 @@ impl McpClient {
     /// Start the app's CLI. `connect` is the control-channel port the page is
     /// answering on (live mode); without one the CLI runs headless, with the
     /// automation roots confining its file access.
-    fn spawn(cli: &Path, label: &str, home: &str, connect: Option<u16>) -> Result<Self, AppError> {
+    fn spawn(
+        cli: &Path,
+        app_id: &str,
+        label: &str,
+        home: &str,
+        connect: Option<&LiveTarget>,
+    ) -> Result<Self, AppError> {
         let mut command = Command::new(cli);
         command.arg("mcp");
         match connect {
-            Some(port) => {
-                command.arg("--connect").arg(format!("127.0.0.1:{port}"));
+            Some(target) => {
+                // Newer CLIs open the channel with this token (`VECTORCRAFT_CONTROL_TOKEN`);
+                // without it they exit before the first call.
+                command
+                    .arg("--connect")
+                    .arg(format!("127.0.0.1:{}", target.port))
+                    .env(control_token_var(app_id), &target.token);
             }
             None => {
                 command
@@ -154,9 +166,7 @@ impl McpClient {
             .stderr(std::process::Stdio::null())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|error| {
-                AppError::Internal(format!("could not start {label} MCP: {error}"))
-            })?;
+            .map_err(|error| AppError::Internal(format!("could not start {label} MCP: {error}")))?;
         let stdin = child
             .stdin
             .take()
@@ -311,16 +321,15 @@ impl McpClient {
     async fn stop(&self) {
         // The request may hang on a server that does not implement lifecycle
         // methods; it must not hold the window close hostage.
-        let _ = tokio::time::timeout(
-            SHUTDOWN_TIMEOUT,
-            self.request("shutdown", json!({})),
-        )
-        .await;
+        let _ = tokio::time::timeout(SHUTDOWN_TIMEOUT, self.request("shutdown", json!({}))).await;
         let _ = self.notify("exit", json!({})).await;
         // Dropping the pipe is the graceful signal for stdio transports.
         self.stdin.lock().await.take();
         let mut child = self.child.lock().await;
-        if tokio::time::timeout(STOP_GRACE, child.wait()).await.is_err() {
+        if tokio::time::timeout(STOP_GRACE, child.wait())
+            .await
+            .is_err()
+        {
             tracing::warn!("{} MCP ignored shutdown; killing it", self.label);
             let _ = child.start_kill();
             let _ = child.wait().await;
@@ -400,7 +409,10 @@ fn argument_summary(schema: &Value) -> String {
     let arguments: Vec<String> = names
         .into_iter()
         .map(|(name, spec)| {
-            let kind = spec.get("type").and_then(|value| value.as_str()).unwrap_or("any");
+            let kind = spec
+                .get("type")
+                .and_then(|value| value.as_str())
+                .unwrap_or("any");
             if required.iter().any(|required| *required == name) {
                 format!("{name} ({kind}, required)")
             } else {
@@ -494,7 +506,11 @@ impl Tool for McpTool {
         if is_error {
             return Ok(ActionOutcome::error(
                 self.registered.clone(),
-                if text.is_empty() { "the app reported an error".into() } else { text },
+                if text.is_empty() {
+                    "the app reported an error".into()
+                } else {
+                    text
+                },
             ));
         }
         let mut data = json!({ "content": text });
@@ -557,9 +573,7 @@ impl CraftMcp {
     /// Stop every running app server. Used when a fresh session starts: with
     /// "remember" off nothing from the previous sign-in may keep running.
     pub async fn stop_all(&self, manager: &PluginManager) {
-        let hosts: Vec<(String, Arc<ServerHandle>)> = {
-            self.hosts.lock().await.drain().collect()
-        };
+        let hosts: Vec<(String, Arc<ServerHandle>)> = { self.hosts.lock().await.drain().collect() };
         for (id, host) in hosts {
             host.client.stop().await;
             manager.tools().uninstall_plugin(&id);
@@ -592,9 +606,9 @@ impl CraftMcp {
         // Which apps a page is answering for right now. This also creates the
         // link's loopback port on first use; the app's CLI connects to it only
         // when a page is attached.
-        let mut live_ports: HashMap<String, Option<u16>> = HashMap::new();
+        let mut live_ports: HashMap<String, Option<LiveTarget>> = HashMap::new();
         for id in &wanted {
-            live_ports.insert(id.clone(), control.live_port(id).await);
+            live_ports.insert(id.clone(), control.live_target(id).await);
         }
 
         // Stop what is neither open nor focused — and anything whose CLI was
@@ -608,7 +622,7 @@ impl CraftMcp {
                 .filter(|(id, host)| {
                     !wanted.contains(*id)
                         || !cli_path(plugins_dir, id).is_file()
-                        || host.live != live_ports.get(*id).copied().flatten().is_some()
+                        || host.live != live_ports.get(*id).is_some_and(Option::is_some)
                 })
                 .map(|(id, host)| (id.clone(), host.clone()))
                 .collect()
@@ -619,7 +633,9 @@ impl CraftMcp {
             // exactly the MCP tools registered under this app id.
             manager.tools().uninstall_plugin(&id);
             self.hosts.lock().await.remove(&id);
-            tracing::debug!("Craft MCP for {id} stopped (window closed, AI control off, or mode changed)");
+            tracing::debug!(
+                "Craft MCP for {id} stopped (window closed, AI control off, or mode changed)"
+            );
         }
 
         // Start what is wanted and has a CLI installed.
@@ -627,7 +643,9 @@ impl CraftMcp {
             if self.hosts.lock().await.contains_key(id) {
                 continue;
             }
-            let Some(app) = CraftApp::by_id(id) else { continue };
+            let Some(app) = CraftApp::by_id(id) else {
+                continue;
+            };
             if !manager.kind_for(id).is_web() {
                 continue; // only the store's web apps carry an MCP CLI
             }
@@ -635,8 +653,8 @@ impl CraftMcp {
             if !cli.is_file() {
                 continue; // AI control was not enabled for this app
             }
-            let connect = live_ports.get(id).copied().flatten();
-            match start_server(app, &cli, home, manager, connect).await {
+            let connect = live_ports.get(id).cloned().flatten();
+            match start_server(app, &cli, home, manager, connect.as_ref()).await {
                 Ok(host) => {
                     self.hosts.lock().await.insert(id.clone(), host);
                 }
@@ -646,6 +664,14 @@ impl CraftMcp {
             }
         }
     }
+}
+
+/// The vendor's variable for the control token: `vectorcraft` → `VECTORCRAFT_CONTROL_TOKEN`.
+fn control_token_var(app_id: &str) -> String {
+    format!(
+        "{}_CONTROL_TOKEN",
+        app_id.to_ascii_uppercase().replace('-', "_")
+    )
 }
 
 /// The apps whose MCP server belongs to this turn: every open one — or, while
@@ -668,10 +694,10 @@ async fn start_server(
     cli: &Path,
     home: &str,
     manager: &PluginManager,
-    connect: Option<u16>,
+    connect: Option<&LiveTarget>,
 ) -> Result<Arc<ServerHandle>, AppError> {
     let live = connect.is_some();
-    let client = McpClient::spawn(cli, app.name, home, connect)?;
+    let client = McpClient::spawn(cli, app.id, app.name, home, connect)?;
     let initialized = tokio::time::timeout(HANDSHAKE_TIMEOUT, async {
         client
             .request(
@@ -683,7 +709,9 @@ async fn start_server(
                 }),
             )
             .await?;
-        client.notify("notifications/initialized", json!({})).await?;
+        client
+            .notify("notifications/initialized", json!({}))
+            .await?;
         client.list_tools().await
     })
     .await
@@ -762,11 +790,17 @@ mod tests {
                 }),
             ),
         );
-        assert!(doc.contains("PhotoCraft: `photocraft_command_run`"), "{doc}");
+        assert!(
+            doc.contains("PhotoCraft: `photocraft_command_run`"),
+            "{doc}"
+        );
         assert!(doc.contains("Use command_list"), "{doc}");
         assert!(doc.contains("id (string, required)"), "{doc}");
         assert!(doc.contains("wait (boolean)"), "{doc}");
-        assert!(!doc.contains("JSON Schema"), "the raw schema stays out: {doc}");
+        assert!(
+            !doc.contains("JSON Schema"),
+            "the raw schema stays out: {doc}"
+        );
         assert!(doc.len() <= MAX_DOC_BYTES);
     }
 
@@ -776,7 +810,10 @@ mod tests {
         let doc = tool_doc("App", "app_tool", &info("tool", &long, json!({})));
         assert!(doc.len() <= MAX_DOC_BYTES + 8, "{}", doc.len());
         assert!(doc.contains('…'), "the description is truncated: {doc}");
-        assert!(!doc.contains(&"x".repeat(2_000)), "not the whole description");
+        assert!(
+            !doc.contains(&"x".repeat(2_000)),
+            "not the whole description"
+        );
         assert!(truncate(&long, 100).len() <= 104);
         // A multi-byte character is never split.
         assert!(truncate(&"é".repeat(100), 7).is_char_boundary(0));
@@ -808,7 +845,8 @@ mod tests {
             .iter()
             .map(|name| name.to_string())
             .collect();
-        let focused_one: BTreeSet<String> = ["wordcraft"].iter().map(|name| name.to_string()).collect();
+        let focused_one: BTreeSet<String> =
+            ["wordcraft"].iter().map(|name| name.to_string()).collect();
 
         assert_eq!(wanted_apps(&open, &BTreeSet::new()), open);
         assert_eq!(wanted_apps(&open, &focused_one), focused_one);
@@ -863,7 +901,8 @@ mod tests {
             eprintln!("SHINY_CRAFT_CLI not set, skipping");
             return;
         };
-        let client = McpClient::spawn(Path::new(&cli), "PhotoCraft", "/tmp", None).expect("spawn");
+        let client = McpClient::spawn(Path::new(&cli), "photocraft", "PhotoCraft", "/tmp", None)
+            .expect("spawn");
         let tools = tokio::time::timeout(HANDSHAKE_TIMEOUT, async {
             client
                 .request(
@@ -875,7 +914,9 @@ mod tests {
                     }),
                 )
                 .await?;
-            client.notify("notifications/initialized", json!({})).await?;
+            client
+                .notify("notifications/initialized", json!({}))
+                .await?;
             client.list_tools().await
         })
         .await
@@ -884,9 +925,15 @@ mod tests {
         assert!(
             tools.iter().any(|tool| tool.name == "command_list"),
             "the app advertises command_list: {:?}",
-            tools.iter().map(|tool| tool.name.as_str()).collect::<Vec<_>>()
+            tools
+                .iter()
+                .map(|tool| tool.name.as_str())
+                .collect::<Vec<_>>()
         );
-        let info = tools.iter().find(|tool| tool.name == "command_list").unwrap();
+        let info = tools
+            .iter()
+            .find(|tool| tool.name == "command_list")
+            .unwrap();
         assert!(!info.description.is_empty());
         assert!(tool_doc("PhotoCraft", "photocraft_command_list", info)
             .contains("photocraft_command_list"));
@@ -910,9 +957,7 @@ mod tests {
             Some(&Value::Bool(true)),
             "command_list must not report an error"
         );
-        let text = result["content"][0]["text"]
-            .as_str()
-            .expect("text content");
+        let text = result["content"][0]["text"].as_str().expect("text content");
         assert!(
             text.trim_start().starts_with('['),
             "command_list answers a bare JSON array: {}",

@@ -4,6 +4,14 @@
 
 ### Fixed
 
+- A right-click on something in an app that opens its own menu (a clip in
+  Capture's timeline) no longer opens the window menu on top of it.
+- The assistant can draw in an open Craft app window again. Craft 0.25 apps
+  (VectorCraft 0.25.3) want a control token before the live channel answers,
+  and without it their tools never started, so the assistant had none while
+  the window was open. Each app's port now has a random token, handed to the
+  app's CLI and checked by the port, so no other local program can drive the
+  window through it.
 - The Parchment wallpaper says LITEAURA under the 9, where it still had the
   old name.
 - The sign-in screen no longer throws "Cannot read properties of undefined"
