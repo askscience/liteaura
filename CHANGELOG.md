@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- A local model server that is off and has no start command now says so in
+  the chat (start it, or add its start and stop commands in Settings ›
+  Assistant) instead of a bare "cannot reach the server". "Free the memory
+  after" is also in the details of every local setup, not only in the card
+  of the packaged model.
+
 - Chat summaries written by a model that always reasons first (such as
   LFM2.5 on Ollama) no longer contain its reasoning: it is asked for
   separately, and any left in the answer is dropped.

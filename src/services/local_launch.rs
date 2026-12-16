@@ -75,6 +75,14 @@ pub fn can_start(base_url: &str) -> bool {
     packaged(base_url) || local_key(base_url).is_some_and(|k| LAUNCH.lock().contains_key(&k))
 }
 
+/// Anything listens there (a server that wants a key still answers 401).
+async fn reachable(base_url: &str) -> bool {
+    let Ok(client) = reqwest::Client::builder().timeout(Duration::from_secs(2)).build() else {
+        return true;
+    };
+    client.get(format!("{}/models", base_url.trim_end_matches('/'))).send().await.is_ok()
+}
+
 async fn answers(base_url: &str) -> bool {
     if packaged(base_url) {
         return crate::services::local_ai::health().await.is_some();
@@ -112,6 +120,12 @@ impl Drop for Busy {
 pub async fn before_request(base_url: &str) -> Result<Option<Busy>, String> {
     let Some(key) = local_key(base_url) else { return Ok(None) };
     if !can_start(base_url) {
+        if !reachable(base_url).await {
+            return Err(format!(
+                "the local server {key} does not answer and has no start command: \
+                 start it, or add its start and stop commands in Settings › Assistant"
+            ));
+        }
         return Ok(None);
     }
     if !answers(base_url).await {
@@ -237,5 +251,14 @@ mod tests {
         assert_eq!(local_key("http://localhost:11434/v1").as_deref(), Some("localhost:11434"));
         assert_eq!(local_key("https://api.deepseek.com/v1"), None);
         assert_eq!(local_key("http://192.168.1.5:8000/v1"), None);
+    }
+
+    #[tokio::test]
+    async fn a_silent_server_without_a_start_command_says_what_to_do() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let err = super::before_request(&format!("http://127.0.0.1:{port}/v1")).await.err().unwrap();
+        assert!(err.contains("start command"), "{err}");
+        // A remote endpoint is none of this module's business.
+        assert!(super::before_request("https://api.deepseek.com/v1").await.unwrap().is_none());
     }
 }

@@ -13,7 +13,7 @@ import { el, field } from './controls.js';
 
 const GB = 1e9;
 const gb = (n) => (n / GB).toFixed(n >= 100 * GB ? 0 : 1);
-const IDLE = [0, 5, 10, 30, 60];
+export const IDLE = [0, 5, 10, 30, 60];
 
 export function createLocalModelField({ on, cleanups, onUsed }) {
   const body = el('div', 'settings-local-ai');

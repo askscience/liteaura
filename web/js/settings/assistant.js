@@ -3,7 +3,7 @@ import { input, select, toggleRow, revealRegion, disposeMotion, iconButton, row,
 import { t, tp } from '../i18n.js';
 import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, getSummaryModel, setSummaryModel, isAiEnabled, setAiEnabled, loadUserPreferences, getThinkLevel, setThinkLevel, THINK_LEVELS } from '../preferences.js';
 import { el, field } from './controls.js';
-import { createLocalModelField } from './localModel.js';
+import { createLocalModelField, IDLE } from './localModel.js';
 
 /**
  * The models the AI provider offers, as select options with the server's
@@ -164,10 +164,19 @@ export function createAssistantSection({ on, cleanups, resources }) {
     const ctxHint = el('p', 'settings-hint');
     const startInput = input({ placeholder: '~/strata/terminal/start.sh', autocomplete: 'off' });
     const stopInput = input({ placeholder: 'systemctl --user stop strata', autocomplete: 'off' });
+    // How long a local server may sit unused before it is stopped: one time
+    // for every local model (the same as the packaged model's card).
+    const idleSelect = select({
+      options: IDLE.map((m) => ({ value: String(m), label: m ? t('settings.assistant.local.idleMin', { n: m }, `${m} min`) : t('settings.assistant.local.idleNever', null, 'Never') })),
+      value: '10',
+      onChange: (v) => void apiFetch('/api/ai/local/settings', { method: 'PUT', body: JSON.stringify({ idle_minutes: Number(v) }) })
+        .catch((e) => toast(e?.message || String(e), { type: 'error' })),
+    });
     const localFields = el('div');
     localFields.append(
       field(t('settings.assistant.startCommand', null, 'Start command'), startInput),
       field(t('settings.assistant.stopCommand', null, 'Stop command'), stopInput),
+      field(t('settings.assistant.local.idle', null, 'Free the memory after'), idleSelect),
       el('p', 'settings-hint', t('settings.assistant.startStopHint', null, 'Started when a chat writes to it, stopped after the idle minutes of the local model.')),
     );
     const setupDetails = el('div', 'hidden');
@@ -190,6 +199,12 @@ export function createAssistantSection({ on, cleanups, resources }) {
       startInput.value = p.start_command || '';
       stopInput.value = p.stop_command || '';
       revealRegion(localFields, !!p.local);
+      if (p.local) {
+        void apiFetch('/api/ai/local').then((st) => {
+          const m = st?.settings?.idle_minutes ?? st?.data?.settings?.idle_minutes;
+          if (m != null) idleSelect.select.value = String(m);
+        }).catch(() => {});
+      }
       syncCtxHint();
     }
 

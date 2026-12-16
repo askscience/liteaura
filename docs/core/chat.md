@@ -199,9 +199,12 @@ A saved setup on this machine (`127.0.0.1`, `localhost`) can have a start
 and a stop command (Settings › Assistant). The first request to it runs the
 start command when the server does not answer and waits up to 5 minutes for
 `/models`; the window is read once it is up. After the idle time of
-"Free the memory after" (the local model card) with no request in flight,
-the stop command runs, whoever started the server. The packaged Strata
-uses its own service instead of commands.
+"Free the memory after" (one setting for every local model, shown both in
+the local model card and in a local setup's details; "Never" keeps it up)
+with no request in flight, the stop command runs, whoever started the
+server. The packaged Strata uses its own service instead of commands. A
+local server that does not answer and has no start command fails the
+request with a message that says to start it or to add the commands.
 
 ---
 
