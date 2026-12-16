@@ -6,7 +6,7 @@ import {
   getSphereState, waitForVoiceReady,
 } from './sphere.js';
 import { prepareVoice, startListening, cancelListening, isListening, releaseWakeHold, isWakeAwaitingCommand, markCorrectionPending, leaveConversation, isConversationOpen } from './voice.js';
-import { sendToAgent, sendToAgentCompose, stopActiveTurn, isTurnActive } from './agent.js';
+import { sendToAgent, sendToAgentCompose, stopActiveTurn, isTurnActive, currentConversationId } from './agent.js';
 import { getCurrentPosition } from './gps.js';
 import {
   initThemeLoader, initIconLoader, initAppearance, refreshAppearance,
@@ -54,6 +54,7 @@ import { initPhoneShell, setPhoneBarActions } from './phoneShell.js';
 import { initTextInput, openTextInput, isTextInputOpen, isComposeAwaiting } from './textInput.js';
 import { initChatHistory } from './chatHistory.js';
 import { initThinkToggle } from './thinkToggle.js';
+import { initChatModel, syncChatModel } from './chatModel.js';
 import { initTouchBar } from './touchbar.js';
 import { initTouchBarHost } from './touchbarHost.js';
 import { reloadUserSession } from './session.js';
@@ -214,6 +215,8 @@ async function initApp() {
   initTextInput(submitTextToAgent);
   initChatHistory(); // core chat history panel (new chat / resume old chats)
   initThinkToggle(); // brain button: Ollama thinking on/off, capability-gated
+  initChatModel(); // the chat's model selector and context gauge
+  void syncChatModel(currentConversationId());
   initHudClock(); // core chrome — works with zero plugins
   initClockMenu(); // clock popover: location time + the calendar month
   initWeatherMenu(); // weather popover: current + the next five days

@@ -30,6 +30,100 @@ pub struct ProfileSummary {
     pub has_key: bool,
     /// True when the preferences hold exactly this setup now.
     pub active: bool,
+    /// The model's window fixed by hand, 0 = ask the server.
+    pub context_tokens: i64,
+    /// True for an endpoint on this machine, which can be started on demand.
+    pub local: bool,
+    pub start_command: String,
+    pub stop_command: String,
+}
+
+/// A saved setup as a request uses it.
+#[derive(Debug, Clone)]
+pub struct Stored {
+    pub provider: String,
+    pub base_url: String,
+    pub api_key: String,
+    pub model: String,
+    pub context_tokens: i64,
+}
+
+/// One saved setup of the user, with its key.
+pub async fn load(pool: &SqlitePool, user_id: &str, id: &str) -> Result<Option<Stored>, AppError> {
+    let row: Option<(String, String, String, String, i64)> = sqlx::query_as(
+        "SELECT provider, base_url, api_key, model, context_tokens FROM ai_profiles WHERE user_id = ? AND id = ?",
+    )
+    .bind(user_id)
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(|(provider, base_url, api_key, model, context_tokens)| Stored {
+        provider,
+        base_url,
+        api_key,
+        model,
+        context_tokens,
+    }))
+}
+
+/// The window fixed by hand for the saved setup matching this endpoint and
+/// model (0 when none is, or it asks the server).
+pub async fn fixed_context(pool: &SqlitePool, user_id: &str, base_url: &str, model: &str) -> usize {
+    sqlx::query_scalar::<_, i64>(
+        "SELECT context_tokens FROM ai_profiles WHERE user_id = ? AND base_url = ? AND model = ? AND context_tokens > 0 LIMIT 1",
+    )
+    .bind(user_id)
+    .bind(base_url)
+    .bind(model)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(0)
+    .max(0) as usize
+}
+
+/// Change what a saved setup does beyond its endpoint: its window and, for
+/// a server on this machine, the commands that start and stop it.
+pub async fn update_extras(
+    pool: &SqlitePool,
+    user_id: &str,
+    id: &str,
+    context_tokens: Option<i64>,
+    start_command: Option<&str>,
+    stop_command: Option<&str>,
+) -> Result<(), AppError> {
+    let Some(stored) = load(pool, user_id, id).await? else {
+        return Err(AppError::NotFound("No saved AI setup with that id".into()));
+    };
+    let local = stored.provider == "openai" && crate::services::local_launch::local_key(&stored.base_url).is_some();
+    if !local && (start_command.is_some_and(|c| !c.trim().is_empty()) || stop_command.is_some_and(|c| !c.trim().is_empty())) {
+        return Err(AppError::BadRequest("Only a server on this machine can be started and stopped".into()));
+    }
+    if let Some(n) = context_tokens {
+        if n != 0 && !(512..=10_000_000).contains(&n) {
+            return Err(AppError::BadRequest("The context must be between 512 and 10,000,000 tokens, or 0".into()));
+        }
+        sqlx::query("UPDATE ai_profiles SET context_tokens = ? WHERE user_id = ? AND id = ?")
+            .bind(n)
+            .bind(user_id)
+            .bind(id)
+            .execute(pool)
+            .await?;
+    }
+    for (column, value) in [("start_command", start_command), ("stop_command", stop_command)] {
+        if let Some(v) = value {
+            let v: String = v.trim().chars().take(1000).collect();
+            sqlx::query(&format!("UPDATE ai_profiles SET {column} = ? WHERE user_id = ? AND id = ?"))
+                .bind(v)
+                .bind(user_id)
+                .bind(id)
+                .execute(pool)
+                .await?;
+        }
+    }
+    crate::services::local_launch::reload(pool).await;
+    Ok(())
 }
 
 /// The setup the preferences hold, in the shape a profile stores.
@@ -115,18 +209,24 @@ fn clean_name(name: &str) -> String {
 /// the current one.
 pub async fn list(pool: &SqlitePool, user_id: &str) -> Result<(Vec<ProfileSummary>, String), AppError> {
     let now = current(pool, user_id).await?;
-    let rows: Vec<(String, String, String, String, String, String)> = sqlx::query_as(
-        "SELECT id, name, provider, base_url, api_key, model FROM ai_profiles
-         WHERE user_id = ? ORDER BY name COLLATE NOCASE",
+    let rows: Vec<(String, String, String, String, String, String, i64, String, String)> = sqlx::query_as(
+        "SELECT id, name, provider, base_url, api_key, model, context_tokens, start_command, stop_command
+         FROM ai_profiles WHERE user_id = ? ORDER BY name COLLATE NOCASE",
     )
     .bind(user_id)
     .fetch_all(pool)
     .await?;
     let profiles = rows
         .into_iter()
-        .map(|(id, name, provider, base_url, api_key, model)| {
+        .map(|(id, name, provider, base_url, api_key, model, context_tokens, start_command, stop_command)| {
             let setup = Setup { provider, base_url, api_key, model }.normalized();
+            let local = setup.provider == "openai"
+                && crate::services::local_launch::local_key(&setup.base_url).is_some();
             ProfileSummary {
+                context_tokens,
+                local,
+                start_command,
+                stop_command,
                 id,
                 name,
                 host: if setup.provider == "openai" { host_of(&setup.base_url) } else { String::new() },
@@ -250,6 +350,7 @@ pub async fn delete(pool: &SqlitePool, user_id: &str, id: &str) -> Result<(), Ap
     if done.rows_affected() == 0 {
         return Err(AppError::NotFound("No saved AI setup with that id".into()));
     }
+    crate::services::local_launch::reload(pool).await;
     Ok(())
 }
 

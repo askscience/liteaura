@@ -75,24 +75,40 @@ pub async fn recent_history_window(
     max: i64,
     step: i64,
 ) -> Result<Vec<(String, String)>, AppError> {
+    // A long chat's earlier part lives on as notes (`chat_summary`): the
+    // window starts after the messages they cover, and the notes lead it.
+    let (summary, upto) = crate::services::chat_summary::current(pool, conversation_id)
+        .await
+        .unwrap_or_default();
     let total: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM chat_messages WHERE conversation_id = ?1 AND role IN ('user', 'assistant', 'system')",
+        "SELECT count(*) FROM chat_messages WHERE conversation_id = ?1 AND rowid > ?2 AND role IN ('user', 'assistant', 'system')",
     )
     .bind(conversation_id)
+    .bind(upto)
     .fetch_one(pool)
     .await
     .map_err(AppError::Database)?;
     let offset = window_start(total, max, step);
-    let rows: Vec<(String, String)> = sqlx::query_as(
+    let mut rows: Vec<(String, String)> = sqlx::query_as(
         "SELECT role, content FROM chat_messages \
-         WHERE conversation_id = ?1 AND role IN ('user', 'assistant', 'system') \
-         ORDER BY timestamp ASC, rowid ASC LIMIT -1 OFFSET ?2",
+         WHERE conversation_id = ?1 AND rowid > ?2 AND role IN ('user', 'assistant', 'system') \
+         ORDER BY timestamp ASC, rowid ASC LIMIT -1 OFFSET ?3",
     )
     .bind(conversation_id)
+    .bind(upto)
     .bind(offset)
     .fetch_all(pool)
     .await
     .map_err(AppError::Database)?;
+    if !summary.trim().is_empty() {
+        rows.insert(
+            0,
+            (
+                "system".to_string(),
+                format!("{}\n{}", crate::services::ai_context::SUMMARY_NOTE, summary.trim()),
+            ),
+        );
+    }
     Ok(rows)
 }
 

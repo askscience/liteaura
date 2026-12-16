@@ -150,6 +150,11 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     // catalogue plugins up to date, in the background.
     router_state.catalog.spawn_maintenance(router_state.clone());
 
+    // Local model servers: which ones start on demand, and stopping them
+    // once idle.
+    shiny::services::local_launch::reload(&router_state.pool).await;
+    shiny::services::local_launch::spawn_idle_reaper();
+
     // Fingerprint the running binary now, not on the first version request: a
     // package upgrade that replaced the file before anyone asked would be
     // taken for the running build, and the update never offered.

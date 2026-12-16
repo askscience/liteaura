@@ -4,6 +4,23 @@
 
 ### Added
 
+- The chat knows how much its model can read. The window comes from the
+  server (Strata, vLLM, llama.cpp, LM Studio, Ollama), from a short table
+  for APIs that do not say (DeepSeek V4: 1M tokens), or from Settings ›
+  Assistant. Requests are kept inside it, and once a chat fills 60% of it
+  (at most 128K tokens) its earlier part is folded into short notes, always
+  in English, that the next turns start from. A small ring by the send
+  button shows how full the chat is, orange once it is summarized and red
+  near the end.
+- A model selector at the top of the chat: every saved AI setup with the
+  models its server offers, whichever one Settings has chosen. Each chat
+  keeps its pick.
+- Settings › Assistant: per saved setup, the context window by hand, and for
+  a server on this computer the commands that start and stop it. A local
+  server is started when a chat writes to it and stopped after "Free the
+  memory after". "Model for summaries" picks any saved model (default: the
+  chat's own); an Ollama summarizer runs on the CPU and is unloaded as soon
+  as it answers.
 - Settings › System › "Count this computer", off by default. When turned on,
   LiteAura tells liteaura.eu once a week that one more system is in use,
   with only the version, how long it has been installed (this week, up to a

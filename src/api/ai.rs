@@ -148,6 +148,109 @@ pub async fn delete_profile(
     Ok(Json(serde_json::json!({ "success": true, "data": null })))
 }
 
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+pub struct ProfileExtras {
+    pub context_tokens: Option<i64>,
+    pub start_command: Option<String>,
+    pub stop_command: Option<String>,
+}
+
+/// PUT /api/ai/profiles/:id `{context_tokens?, start_command?, stop_command?}`
+/// — the window fixed by hand (0 = ask the server) and, for a server on this
+/// machine, the commands that start and stop it.
+pub async fn update_profile(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(body): Json<ProfileExtras>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    crate::services::ai_profiles::update_extras(
+        &state.pool,
+        &traveler.id,
+        &id,
+        body.context_tokens,
+        body.start_command.as_deref(),
+        body.stop_command.as_deref(),
+    )
+    .await?;
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
+}
+
+/// GET /api/ai/choices — every saved setup with the models its server
+/// offers, for the chat's model selector. A local server that is stopped is
+/// not started for this: it lists the model it was saved with.
+pub async fn choices(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let (profiles, _) = crate::services::ai_profiles::list(&state.pool, &traveler.id).await?;
+    let lists = futures::future::join_all(profiles.iter().map(|p| {
+        let state = state.clone();
+        let user = traveler.id.clone();
+        let id = p.id.clone();
+        let saved = p.model.clone();
+        async move {
+            let Some(ai) = crate::services::ai::resolve_choice(&state.pool, &state.ollama, &user, &id, "").await else {
+                return (Vec::new(), false);
+            };
+            let fetched = tokio::time::timeout(std::time::Duration::from_secs(5), ai.client.list_models()).await;
+            let mut models = match fetched {
+                Ok(Ok(m)) => m,
+                _ => Vec::new(),
+            };
+            let reachable = !models.is_empty();
+            if !saved.is_empty() && !models.contains(&saved) {
+                models.insert(0, saved);
+            }
+            (models, reachable)
+        }
+    }))
+    .await;
+    let out: Vec<serde_json::Value> = profiles
+        .iter()
+        .zip(lists)
+        .map(|(p, (models, reachable))| {
+            serde_json::json!({
+                "id": p.id, "name": p.name, "provider": p.provider, "host": p.host,
+                "model": p.model, "active": p.active, "local": p.local,
+                "models": models, "reachable": reachable,
+            })
+        })
+        .collect();
+    Ok(Json(serde_json::json!({ "success": true, "data": { "profiles": out } })))
+}
+
+#[derive(serde::Deserialize)]
+pub struct ContextQuery {
+    pub conversation_id: String,
+}
+
+/// GET /api/ai/context?conversation_id= — the chat's model choice and what
+/// its last request used of the model's window.
+pub async fn context(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+    axum::extract::Query(q): axum::extract::Query<ContextQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let row: Option<(String, String, i64, i64, String)> = sqlx::query_as(
+        "SELECT ai_profile_id, ai_model, context_tokens, context_limit, summary
+         FROM chat_conversations WHERE id = ? AND traveler_id = ?",
+    )
+    .bind(&q.conversation_id)
+    .bind(&traveler.id)
+    .fetch_optional(&state.pool)
+    .await?;
+    let Some((profile, model, used, limit, summary)) = row else {
+        return Err(AppError::NotFound("conversation not found".into()));
+    };
+    let gauge = crate::api::agent::ContextUse::new(used.max(0) as usize, limit.max(0) as usize);
+    Ok(Json(serde_json::json!({ "success": true, "data": {
+        "ai_profile": profile, "ai_model": model,
+        "context": gauge, "summarized": !summary.is_empty(),
+    } })))
+}
+
 /* ── the local model (Strata on an RDNA1 Radeon) ────────────────── */
 
 use crate::services::local_ai;

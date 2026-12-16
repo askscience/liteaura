@@ -358,6 +358,8 @@ pub struct AgentRunInput {
     /// The reasoning level asked for (`low`, `medium`, `high`), when on.
     pub effort: Option<&'static str>,
     pub ctx: AgentContext,
+    /// The model's window in tokens (`ai_context::limit_for`).
+    pub context_limit: usize,
     /// Craft apps whose windows the client reported open for this turn, and the
     /// home their CLIs are scoped to. The loop itself opens an app when the
     /// model calls `show_plugin`, and it has to expose that app's MCP the same
@@ -425,6 +427,8 @@ pub struct AgentRunResult {
     /// any) is a partial answer, and the caller records an invisible note so
     /// the model understands why the turn looks truncated next time.
     pub interrupted: bool,
+    /// Estimated tokens the last request of the turn used.
+    pub context_used: usize,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -469,6 +473,8 @@ where
     let mut final_reply = String::new();
     let mut turn_events: Vec<(String, String)> = Vec::new();
     let mut interrupted = false;
+    // The estimated size of the last request, for the chat's gauge.
+    let mut context_used = 0usize;
     // The last call that succeeded, and how many times in a row the model
     // asked for exactly it again (see `repeat_key`).
     let mut last_ok_call: Option<String> = None;
@@ -541,6 +547,10 @@ where
             vec![(ask.action, ask.params)]
         } else {
             let messages = crate::services::agent_steps::alternating(&continuation_messages);
+            // Inside the model's window: shorten old tool results, then drop
+            // the oldest messages, never the rules or the newest message.
+            let (messages, used) = crate::services::ai_context::fit(messages, input.context_limit.max(512));
+            context_used = used;
 
             let size = messages_char_count(&messages);
             tracing::debug!("Agent AI call #{iteration}: ~{size} chars");
@@ -1260,6 +1270,7 @@ where
         thinking: thinking_log,
         events: turn_events,
         interrupted,
+        context_used,
     })
 }
 

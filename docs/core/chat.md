@@ -114,6 +114,80 @@ to the model, so long conversations stay within context. See
 [agent](agent.md) for the exact window and prompt assembly. `008_chat_indexes.sql`
 adds the indexes that keep conversation lookups fast.
 
+### The model's window (`services/ai_context.rs`)
+
+Every turn knows how many tokens its model reads (`ai_context::limit_for`,
+cached 10 minutes):
+
+| Source | Where |
+|---|---|
+| Fixed by hand | Settings › Assistant, the saved setup's "Context window" (`ai_profiles.context_tokens`) |
+| OpenAI-compatible server | `/v1/models`: `context_length`, `max_model_len`, `max_context_length`, … (Strata, vLLM, OpenRouter) |
+| llama.cpp | `/props` → `n_ctx` |
+| LM Studio | `/api/v0/models/{model}` → `loaded_context_length` |
+| Ollama | `/api/ps` for a loaded model, else `/api/show` capped by `OLLAMA_CONTEXT_LENGTH` (8192 by default) |
+| Known families | a short table (DeepSeek V4 1M, GPT-5 400K, Claude 200K, …) for APIs that do not say |
+| Otherwise | 32,768 |
+
+Tokens are estimated from characters (about 3 per token, punctuation
+counted apart). `ai_context::fit` keeps each request within 80% of the
+window (the rest is for the answer): long middle messages are cut to their
+head and tail, then the oldest go, never the system prompt, the summary
+note or the newest message. An over-long request is not retried: a server
+that refuses it reports the error as it is.
+
+### Summaries (`services/chat_summary.rs`)
+
+After a turn whose prompt reached `ai_context::summary_threshold` (60% of
+the window, at most 128K tokens: models sold with a million-token window
+recall less well long before its end, and every turn re-sends the history),
+everything but the newest 6 messages is folded into notes, in the
+background. The notes are stored on the conversation (`summary`,
+`summary_upto`, migration 018) and the next turn's history starts with them
+("Notes on the earlier part of this chat"); the replayed agent transcript is
+dropped so the folded messages are not sent again.
+
+The notes are telegraphic and always in English (names, numbers, paths,
+decisions, open tasks; no articles, almost no verbs), at most 350 words.
+They are written by the model chosen in Settings › Assistant › "Model for
+summaries" (`ai.summary_profile` / `ai.summary_model`, any saved setup and
+model), or by the chat's own model. A summarizer on the local Ollama runs
+on the CPU (`num_gpu` 0) with a window sized to the text and `keep_alive` 0,
+so it never takes the Radeon from a local chat model and its memory is
+freed as soon as it answers.
+
+Measured on this machine (i9-9980HK, CPU only, Italian chats of 4,000 to
+6,700 tokens): `qwen3.5:0.8b` took 30 to 110 s and about 1.8 GB of RAM, and
+its notes invented facts, looped and mistranslated; `qwen3.5:2b` took 75 to
+115 s and about 3 GB, more faithful but terse. The chat's own model is the
+better default.
+
+### The chat's model selector and gauge
+
+The pill at the top of the chat (`web/js/chatModel.js`) lists every saved
+setup with the models its server offers (`GET /api/ai/choices`; a stopped
+local server lists its saved model and is not started for that). The pick
+is sent with each turn (`ai_profile`, `ai_model`), kept on the conversation
+(`chat_conversations.ai_profile_id` / `ai_model`) and restored with it
+(`GET /api/ai/context?conversation_id=`). "Settings model" follows the setup
+chosen in Settings.
+
+The ring by the send button fills with the tokens the last request used
+(`context` in the turn's `done` event: `used`, `limit`, `scale`,
+`summary_at`). `scale` is the window, or for a huge window the size whose
+summary point is 128K. It turns orange once the chat gets summarized and
+red at 85%. It has no tooltip.
+
+### Local servers started on demand (`services/local_launch.rs`)
+
+A saved setup on this machine (`127.0.0.1`, `localhost`) can have a start
+and a stop command (Settings › Assistant). The first request to it runs the
+start command when the server does not answer and waits up to 5 minutes for
+`/models`; the window is read once it is up. After the idle time of
+"Free the memory after" (the local model card) with no request in flight,
+the stop command runs, whoever started the server. The packaged Strata
+uses its own service instead of commands.
+
 ---
 
 ## Frontend

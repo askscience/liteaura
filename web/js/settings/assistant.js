@@ -1,7 +1,7 @@
 import { apiFetch } from '../api.js';
 import { input, select, toggleRow, revealRegion, disposeMotion, iconButton, row, promptDialog, confirmDialog, toast } from '../../ui/index.js';
 import { t, tp } from '../i18n.js';
-import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, isAiEnabled, setAiEnabled, loadUserPreferences, getThinkLevel, setThinkLevel, THINK_LEVELS } from '../preferences.js';
+import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, getSummaryModel, setSummaryModel, isAiEnabled, setAiEnabled, loadUserPreferences, getThinkLevel, setThinkLevel, THINK_LEVELS } from '../preferences.js';
 import { el, field } from './controls.js';
 import { createLocalModelField } from './localModel.js';
 
@@ -153,7 +153,88 @@ export function createAssistantSection({ on, cleanups, resources }) {
 
     function syncSavedButtons() {
       deleteSetup.disabled = !saved.select.value;
+      syncSetupDetails();
     }
+
+    // The chosen setup's extras: its window fixed by hand (empty = ask the
+    // server) and, for a server on this machine, how to start and stop it, so
+    // the chat starts it when it is needed and stops it when idle.
+    const ctxInput = input({ type: 'number', placeholder: t('settings.assistant.contextAuto', null, 'Automatic'), autocomplete: 'off' });
+    ctxInput.min = '512';
+    const ctxHint = el('p', 'settings-hint');
+    const startInput = input({ placeholder: '~/strata/terminal/start.sh', autocomplete: 'off' });
+    const stopInput = input({ placeholder: 'systemctl --user stop strata', autocomplete: 'off' });
+    const localFields = el('div');
+    localFields.append(
+      field(t('settings.assistant.startCommand', null, 'Start command'), startInput),
+      field(t('settings.assistant.stopCommand', null, 'Stop command'), stopInput),
+      el('p', 'settings-hint', t('settings.assistant.startStopHint', null, 'Started when a chat writes to it, stopped after the idle minutes of the local model.')),
+    );
+    const setupDetails = el('div', 'hidden');
+    setupDetails.append(field(t('settings.assistant.contextWindow', null, 'Context window (tokens)'), ctxInput), ctxHint, localFields);
+    cleanups.push(() => { disposeMotion(setupDetails); disposeMotion(localFields); });
+
+    const pagesOf = (tokens) => Math.max(1, Math.round(tokens / 500));
+    function syncCtxHint() {
+      const n = Number(ctxInput.value);
+      ctxHint.textContent = n > 0
+        ? t('settings.assistant.contextPages', { pages: pagesOf(n) }, `About ${pagesOf(n)} pages of a book.`)
+        : t('settings.assistant.contextAutoHint', null, 'Read from the server, or from the known size of the model.');
+    }
+
+    function syncSetupDetails() {
+      const p = savedList.find((x) => x.id === saved.select.value);
+      revealRegion(setupDetails, !!p);
+      if (!p) return;
+      ctxInput.value = p.context_tokens > 0 ? String(p.context_tokens) : '';
+      startInput.value = p.start_command || '';
+      stopInput.value = p.stop_command || '';
+      revealRegion(localFields, !!p.local);
+      syncCtxHint();
+    }
+
+    async function saveExtras() {
+      const p = savedList.find((x) => x.id === saved.select.value);
+      if (!p) return;
+      const body = { context_tokens: Number(ctxInput.value) || 0 };
+      if (p.local) { body.start_command = startInput.value.trim(); body.stop_command = stopInput.value.trim(); }
+      try {
+        await apiFetch(`/api/ai/profiles/${encodeURIComponent(p.id)}`, { method: 'PUT', body: JSON.stringify(body) });
+        window.dispatchEvent(new CustomEvent('shiny:ai-profiles-changed'));
+      } catch (e) {
+        toast(e?.message || t('settings.assistant.setupSaveFailed', null, 'Could not save the setup.'), { type: 'error' });
+      }
+      await loadSaved();
+      void loadSummaryChoices();
+    }
+    on(ctxInput, 'input', syncCtxHint);
+    for (const node of [ctxInput, startInput, stopInput]) on(node, 'change', () => void saveExtras());
+
+    // Long chats are summarized in a few words to stay inside the window: by
+    // the chat's own model, or by any saved setup's model (a small one).
+    const summarySelect = select({
+      onChange: (value) => {
+        const [profile, ...rest] = value ? value.split('\u0001') : [''];
+        setSummaryModel(profile, rest.join('\u0001'));
+        void flushPreferencesNow();
+      },
+    });
+    async function loadSummaryChoices() {
+      let list = [];
+      try {
+        const res = await apiFetch('/api/ai/choices');
+        list = res.data?.profiles || [];
+      } catch (_) { /* only the default below */ }
+      const options = [{ value: '', label: t('settings.assistant.summarySame', null, 'Same model as the chat') }];
+      for (const p of list) {
+        for (const m of p.models) options.push({ value: `${p.id}\u0001${m}`, label: `${p.name} · ${m}` });
+      }
+      summarySelect.setOptions(options);
+      const cur = getSummaryModel();
+      const value = cur.profile ? `${cur.profile}\u0001${cur.model}` : '';
+      summarySelect.select.value = options.some((o) => o.value === value) ? value : '';
+    }
+    void loadSummaryChoices();
 
     async function loadSaved() {
       try {
@@ -250,7 +331,11 @@ export function createAssistantSection({ on, cleanups, resources }) {
     const rest = [
       field(t('settings.assistant.name', null, 'Assistant name'), nameInput),
       nameHint,
-      field(t('settings.assistant.savedSetups', null, 'Saved setups'), savedRow, { id: 'settings-ai-saved' }),
+      field(t('settings.assistant.savedSetups', null, 'Saved setups'), savedRow, { id: 'settings-ai-saved', details: setupDetails }),
+      field(t('settings.assistant.summaryModel', null, 'Model for summaries'), summarySelect, {
+        id: 'settings-ai-summary',
+        hint: t('settings.assistant.summaryHint', null, 'Long chats are summarized in a few words so they stay inside the model\'s window.'),
+      }),
       thinkRow,
       field(t('settings.assistant.provider', null, 'AI provider'), provider, {
         details: providerDetails,

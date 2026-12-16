@@ -1,6 +1,9 @@
 pub mod ai;
 pub mod ai_profiles;
 pub mod local_ai;
+pub mod local_launch;
+pub mod ai_context;
+pub mod chat_summary;
 pub mod tool_docs;
 pub mod ai_switch;
 pub mod screen_lock;

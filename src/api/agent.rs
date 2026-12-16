@@ -37,6 +37,11 @@ pub struct AgentRequest {
     /// Conversation thread id — keeps the chat history so the model remembers
     /// earlier turns. Omit to start a new conversation.
     pub conversation_id: Option<String>,
+    /// The saved setup the chat's own selector picked (`ai_profiles.id`);
+    /// empty = the one in Settings. Absent = the chat's earlier choice.
+    pub ai_profile: Option<String>,
+    /// One of that setup's models; empty = the setup's own.
+    pub ai_model: Option<String>,
     /// True when the user spoke (STT) and the answer will be read aloud (TTS):
     /// the reply must be conversational spoken prose, not lists/markdown.
     #[serde(default)]
@@ -154,6 +159,26 @@ pub struct AgentResponse {
     /// True when the user stopped this turn before it finished.
     #[serde(default)]
     pub interrupted: bool,
+    /// How much of the model's window the turn's last request used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context: Option<ContextUse>,
+}
+
+/// Estimated tokens used and the model's window, for the chat's gauge.
+#[derive(Serialize, Clone, Copy)]
+pub struct ContextUse {
+    pub used: usize,
+    pub limit: usize,
+    /// What the gauge fills against, and where the chat gets summarized.
+    pub scale: usize,
+    pub summary_at: usize,
+}
+
+impl ContextUse {
+    pub fn new(used: usize, limit: usize) -> Self {
+        use crate::services::ai_context::{gauge_scale, summary_threshold};
+        Self { used, limit, scale: gauge_scale(limit), summary_at: summary_threshold(limit) }
+    }
 }
 
 #[derive(Serialize)]
@@ -471,6 +496,8 @@ struct PreparedAgent {
     can_approve: bool,
     /// The client can render a question, plan or choice card mid-turn.
     can_ask: bool,
+    /// The chat's own choice of setup and model (empty = Settings).
+    ai_choice: (String, String),
 }
 
 /// Should this turn be refused a shell? A remote (Iroh/Funnel) client only gets
@@ -913,6 +940,35 @@ async fn prepare_agent(
 
     let transcript = crate::services::agent_transcript::resume(&state.pool, &conversation_id, &traveler.id, &system, &history).await;
 
+    // The chat's own model: what this request picked (kept for the chat's
+    // next turns), else what the chat picked before.
+    let ai_choice = match (&body.ai_profile, &body.ai_model) {
+        (None, None) => sqlx::query_as::<_, (String, String)>(
+            "SELECT ai_profile_id, ai_model FROM chat_conversations WHERE id = ?1 AND traveler_id = ?2",
+        )
+        .bind(&conversation_id)
+        .bind(&traveler.id)
+        .fetch_optional(&state.pool)
+        .await?
+        .unwrap_or_default(),
+        (profile, model) => {
+            let choice = (
+                profile.as_deref().unwrap_or("").trim().to_string(),
+                model.as_deref().unwrap_or("").trim().to_string(),
+            );
+            sqlx::query(
+                "UPDATE chat_conversations SET ai_profile_id = ?1, ai_model = ?2 WHERE id = ?3 AND traveler_id = ?4",
+            )
+            .bind(&choice.0)
+            .bind(&choice.1)
+            .bind(&conversation_id)
+            .bind(&traveler.id)
+            .execute(&state.pool)
+            .await?;
+            choice
+        }
+    };
+
     Ok(PreparedAgent {
         trip_id: active_trip.as_ref().map(|t| t.id.clone()),
         conversation_id: conversation_id.clone(),
@@ -920,6 +976,7 @@ async fn prepare_agent(
         turn_id: body.turn_id.filter(|id| !id.trim().is_empty()),
         can_approve: body.approve_tools,
         can_ask: body.ask_cards,
+        ai_choice,
         input: AgentRunInput {
             message: body.message,
             mode,
@@ -934,6 +991,8 @@ async fn prepare_agent(
             think: body.think.as_ref().and_then(|c| c.think()),
             effort: body.think.as_ref().and_then(|c| c.effort()),
             ctx,
+            // Set by the transport handler once the model is resolved.
+            context_limit: 0,
             craft_open: open,
             craft_home,
             wearable: body.desktop.as_ref().is_some_and(|d| d.wearable),
@@ -973,7 +1032,89 @@ fn to_response(result: AgentRunResult) -> AgentResponse {
         open_file: result.open_file,
         conversation_id: None,
         interrupted: result.interrupted,
+        context: None,
     }
+}
+
+/// The client and window for a turn: the chat's own choice when it made one
+/// and it still resolves, else the Settings one.
+async fn turn_ai(
+    state: &AppState,
+    traveler_id: &str,
+    choice: &(String, String),
+    requested_model: Option<&str>,
+) -> (crate::services::ai::ResolvedAi, usize) {
+    let mut fixed = 0usize;
+    let chosen = if choice.0.is_empty() {
+        None
+    } else {
+        let r = crate::services::ai::resolve_choice(&state.pool, &state.ollama, traveler_id, &choice.0, &choice.1).await;
+        if r.is_some() {
+            fixed = crate::services::ai_profiles::load(&state.pool, traveler_id, &choice.0)
+                .await
+                .ok()
+                .flatten()
+                .map(|p| p.context_tokens.max(0) as usize)
+                .unwrap_or(0);
+        }
+        r
+    };
+    let ai = match chosen {
+        Some(ai) => ai,
+        None => {
+            let ai = state.resolve_ai(traveler_id).await;
+            if let crate::services::ai::AiClient::OpenAi(c) = &ai.client {
+                fixed = crate::services::ai_profiles::fixed_context(&state.pool, traveler_id, c.base_url(), c.default_model()).await;
+            }
+            ai
+        }
+    };
+    // A local server started on demand is started now, so its window is
+    // read from it rather than guessed.
+    if let crate::services::ai::AiClient::OpenAi(c) = &ai.client {
+        if crate::services::local_launch::is_down(c.base_url()).await {
+            if let Err(e) = crate::services::local_launch::before_request(c.base_url()).await {
+                tracing::warn!("{e}");
+            }
+        }
+    }
+    let model = if ai.client.is_openai() { None } else { requested_model.or(ai.model.as_deref()) };
+    let limit = crate::services::ai_context::limit_for(&ai.client, model, &state.config.ollama_url, fixed).await;
+    (ai, limit)
+}
+
+/// Record what the turn used for the chat's gauge, and fold a chat that
+/// grew close to the window into a summary, in the background.
+fn after_turn(
+    state: &AppState,
+    traveler_id: &str,
+    conversation_id: &str,
+    ai: &crate::services::ai::ResolvedAi,
+    used: usize,
+    limit: usize,
+) -> ContextUse {
+    let pool = state.pool.clone();
+    let ollama = state.ollama.clone();
+    let ollama_url = state.config.ollama_url.clone();
+    let traveler_id = traveler_id.to_string();
+    let conversation_id = conversation_id.to_string();
+    let ai = ai.clone();
+    tokio::spawn(async move {
+        let _ = sqlx::query(
+            "UPDATE chat_conversations SET context_tokens = ?1, context_limit = ?2 WHERE id = ?3 AND traveler_id = ?4",
+        )
+        .bind(used as i64)
+        .bind(limit as i64)
+        .bind(&conversation_id)
+        .bind(&traveler_id)
+        .execute(&pool)
+        .await;
+        crate::services::chat_summary::maybe_summarize(
+            &pool, &ollama, &ollama_url, &traveler_id, &conversation_id, &ai, used, limit,
+        )
+        .await;
+    });
+    ContextUse::new(used, limit)
 }
 
 pub async fn handle_agent(
@@ -983,7 +1124,8 @@ pub async fn handle_agent(
     Json(body): Json<AgentRequest>,
 ) -> Result<Json<AgentResponse>, AppError> {
     let mut prepared = prepare_agent(&state, &traveler, &headers, body).await?;
-    let ai = state.resolve_ai(&traveler.id).await;
+    let (ai, limit) = turn_ai(&state, &traveler.id, &prepared.ai_choice, prepared.requested_model.as_deref()).await;
+    prepared.input.context_limit = limit;
     let trip_id = prepared.trip_id.clone();
     let conversation_id = prepared.conversation_id.clone();
     let user_message = prepared.input.message.clone();
@@ -1035,6 +1177,7 @@ pub async fn handle_agent(
     )
     .await?;
 
+    let used = result.context_used;
     let stop_note = finish_turn(
         &state,
         &ai.client,
@@ -1047,9 +1190,11 @@ pub async fn handle_agent(
     )
     .await;
 
+    let context = after_turn(&state, &traveler.id, &conversation_id, &ai, used, limit);
     let mut resp = to_response(result);
     resp.conversation_id = Some(conversation_id);
     resp.interrupted = stop_note;
+    resp.context = Some(context);
     Ok(Json(resp))
 }
 
@@ -1253,8 +1398,9 @@ pub async fn handle_agent_stream(
     headers: HeaderMap,
     Json(body): Json<AgentRequest>,
 ) -> Result<Sse<impl stream::Stream<Item = Result<Event, Infallible>>>, AppError> {
-    let prepared = prepare_agent(&state, &traveler, &headers, body).await?;
-    let ai = state.resolve_ai(&traveler.id).await;
+    let mut prepared = prepare_agent(&state, &traveler, &headers, body).await?;
+    let (ai, limit) = turn_ai(&state, &traveler.id, &prepared.ai_choice, prepared.requested_model.as_deref()).await;
+    prepared.input.context_limit = limit;
     // Honor the model the client asked for on this request (Ollama only).
     let model: Option<String> = if ai.client.is_openai() {
         None
@@ -1365,6 +1511,7 @@ pub async fn handle_agent_stream(
         .await
         {
             Ok(result) => {
+                let used = result.context_used;
                 let interrupted = finish_turn(
                     &state,
                     &ai.client,
@@ -1376,9 +1523,11 @@ pub async fn handle_agent_stream(
                     turn_id.as_deref(),
                 )
                 .await;
+                let context = after_turn(&state, &traveler.id, &conversation_id, &ai, used, limit);
                 let mut data = to_response(result);
                 data.conversation_id = Some(conversation_id);
                 data.interrupted = interrupted;
+                data.context = Some(context);
                 emit(AgentStreamEvent::Done { data });
             }
             Err(e) => {

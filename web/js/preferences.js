@@ -18,6 +18,8 @@ const OLLAMA_MODEL_KEY = 'ai.ollama_model';
 const OPENAI_BASE_URL_KEY = 'ai.openai_base_url';
 const OPENAI_API_KEY_KEY = 'ai.openai_api_key';
 const OPENAI_MODEL_KEY = 'ai.openai_model';
+const SUMMARY_PROFILE_KEY = 'ai.summary_profile';
+const SUMMARY_MODEL_KEY = 'ai.summary_model';
 const PLUGIN_LAYOUT_KEY = 'plugin.layout';
 const LINK_PLUGIN_KEY = 'link.plugin';
 const DESKTOP_WORKSPACES_KEY = 'desktop.workspaces';
@@ -237,6 +239,23 @@ export function setOpenAiModel(model) {
   if (trimmed) localStorage.setItem(key, trimmed);
   else localStorage.removeItem(key);
   persist(OPENAI_MODEL_KEY, trimmed);
+}
+
+/** The saved setup and model that summarize long chats ('' = the chat's own). */
+export function getSummaryModel() {
+  return {
+    profile: localStorage.getItem(scopedKey(SUMMARY_PROFILE_KEY)) || '',
+    model: localStorage.getItem(scopedKey(SUMMARY_MODEL_KEY)) || '',
+  };
+}
+
+export function setSummaryModel(profile, model) {
+  for (const [base, value] of [[SUMMARY_PROFILE_KEY, profile || ''], [SUMMARY_MODEL_KEY, profile ? (model || '') : '']]) {
+    const key = scopedKey(base);
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+    persist(base, value);
+  }
 }
 
 /**

@@ -85,7 +85,7 @@ impl OpenAiClient {
                 .connect_timeout(std::time::Duration::from_secs(10))
                 // The local model may load first (a minute or two from disk).
                 .timeout(std::time::Duration::from_secs(
-                    if crate::services::local_ai::is_local_endpoint(&base_url) { 900 } else { 120 },
+                    if crate::services::local_launch::local_key(&base_url).is_some() { 900 } else { 120 },
                 ))
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new()),
@@ -186,7 +186,7 @@ impl OpenAiClient {
             _ => opts.effort,
         };
         // The local model's server starts when it is first needed.
-        crate::services::local_ai::before_request(&self.base_url)
+        let _busy = crate::services::local_launch::before_request(&self.base_url)
             .await
             .map_err(AppError::Internal)?;
         // The reasoning fields go out until the endpoint refuses them once.
@@ -285,6 +285,19 @@ impl OpenAiClient {
         &self.model
     }
 
+    pub fn base_url(&self) -> &str {
+        &self.base_url
+    }
+
+    pub fn api_key(&self) -> &str {
+        &self.api_key
+    }
+
+    /// The same endpoint and key with another model.
+    pub fn with_model(&self, model: &str) -> Self {
+        Self { model: model.to_string(), ..self.clone() }
+    }
+
     fn resolve_model<'a>(&'a self, override_model: Option<&'a str>) -> &'a str {
         override_model
             .map(str::trim)
@@ -293,10 +306,8 @@ impl OpenAiClient {
     }
 
     pub async fn list_models(&self) -> Result<Vec<String>, AppError> {
-        // The local model's server starts on the first chat, not for a list.
-        if crate::services::local_ai::is_local_endpoint(&self.base_url)
-            && crate::services::local_ai::health().await.is_none()
-        {
+        // A local model's server starts on the first chat, not for a list.
+        if crate::services::local_launch::is_down(&self.base_url).await {
             return Ok(vec![self.model.clone()]);
         }
         let resp = self
@@ -337,6 +348,10 @@ impl OpenAiClient {
     pub async fn is_available(&self) -> bool {
         if crate::services::local_ai::is_local_endpoint(&self.base_url) {
             return crate::services::local_ai::Ctx::from_env().model_ready();
+        }
+        // A local server that starts on demand is available while stopped.
+        if crate::services::local_launch::is_down(&self.base_url).await {
+            return true;
         }
         self.request("GET", "/models")
             .send()

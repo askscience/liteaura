@@ -226,6 +226,37 @@ pub async fn resolve_for_user(
     }
 }
 
+/// The client for a saved setup and one of its models, as the chat's own
+/// selector picks them; `None` when the setup is gone or unusable (the
+/// caller then falls back to the Settings choice).
+pub async fn resolve_choice(
+    pool: &SqlitePool,
+    ollama: &OllamaClient,
+    traveler_id: &str,
+    profile_id: &str,
+    model: &str,
+) -> Option<ResolvedAi> {
+    let stored = crate::services::ai_profiles::load(pool, traveler_id, profile_id).await.ok()??;
+    let model = match model.trim() {
+        "" => stored.model.trim().to_string(),
+        m => m.to_string(),
+    };
+    if stored.provider == "openai" {
+        let base = stored.base_url.trim();
+        if base.is_empty() || model.is_empty() || !OpenAiClient::is_safe_base_url(base) {
+            return None;
+        }
+        return Some(ResolvedAi {
+            client: AiClient::OpenAi(OpenAiClient::new(base.to_string(), stored.api_key, model)),
+            model: None,
+        });
+    }
+    Some(ResolvedAi {
+        client: AiClient::Ollama(ollama.clone()),
+        model: (!model.is_empty()).then_some(model),
+    })
+}
+
 /// The reasoning a request asks for: a level from the settings, or the
 /// on/off flag older clients send.
 #[derive(Debug, Clone, serde::Deserialize)]

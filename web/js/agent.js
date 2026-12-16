@@ -1,4 +1,5 @@
 import { apiFetch, apiRequest, getVoiceLang, getTraveler, ApiError } from './api.js';
+import { chatModelChoice, setContextUse, syncChatModel } from './chatModel.js';
 import { renderArtifact } from './artifacts.js';
 import {
   adoptArtifact,
@@ -159,6 +160,8 @@ function buildAgentBody(message, mode, context, voice = false, turnId = null, co
   body.think = getThinkLevel();
   const conversation = currentConversationId();
   if (conversation) body.conversation_id = conversation;
+  // The chat's own model selector (empty = the setup chosen in Settings).
+  Object.assign(body, chatModelChoice());
   return body;
 }
 
@@ -252,8 +255,11 @@ export function currentConversationId() {
 }
 
 export function setCurrentConversation(id) {
+  const before = currentConversationId();
   if (id) localStorage.setItem(conversationKey(), id);
   else localStorage.removeItem(conversationKey());
+  // Another chat: its own model choice and gauge.
+  if ((id || null) !== before) void syncChatModel(id || null);
 }
 
 /** Start a fresh chat (the next message opens a new conversation). */
@@ -504,6 +510,7 @@ export async function sendToAgent(message, mode, context, correction = false) {
       setCurrentConversation(res.conversation_id);
       turn.conversationId = res.conversation_id;
     }
+    if (res?.context) setContextUse(res.context);
 
     await ingestAgentArtifacts(res.artifacts);
 
@@ -644,6 +651,7 @@ export async function sendToAgentCompose(message, context, { onStream, onDone, o
       setCurrentConversation(res.conversation_id);
       turn.conversationId = res.conversation_id;
     }
+    if (res?.context) setContextUse(res.context);
 
     clearImagePlaceholder();
     await streamText(res.reply || '', onStream, 12, () => activeTurn !== turn);

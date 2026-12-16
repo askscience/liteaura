@@ -196,6 +196,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "017_agent_transcripts.sql",
         include_str!("../../migrations/017_agent_transcripts.sql"),
     ),
+    (
+        18,
+        "018_ai_context.sql",
+        include_str!("../../migrations/018_ai_context.sql"),
+    ),
 ];
 
 pub async fn run_migrations(conn: &mut SqliteConnection) -> Result<(), AppError> {
@@ -264,7 +269,7 @@ async fn apply_legacy_migration(
     sql: &str,
 ) -> Result<(), AppError> {
     match version {
-        3 | 9 | 13 => {
+        3 | 9 | 13 | 18 => {
             if version == 3 {
                 // A complete legacy migration must be adopted without running
                 // its data backfill again. A user may have intentionally kept
