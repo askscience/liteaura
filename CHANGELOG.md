@@ -4,6 +4,14 @@
 
 ### Fixed
 
+- A typed answer still running behind a closed chat can be reopened with a
+  tap on the voice bar: the tap was ignored until the answer ended.
+
+- The assistant no longer ends a long piece of work with a bare "Done.".
+  When it runs out of steps, repeats itself or writes a tool call that
+  cannot be read, it is asked once more, tools off, to say what it did and
+  what is left; an unreadable call first gets one retry.
+
 - A local model server that is off and has no start command now says so in
   the chat (start it, or add its start and stop commands in Settings ›
   Assistant) instead of a bare "cannot reach the server". "Free the memory
@@ -15,6 +23,9 @@
   separately, and any left in the answer is dropped.
 
 ### Changed
+
+- The chat's model selector is a small line of text under the field that
+  names the model in use, instead of a pill reading "Settings model".
 
 - The local model learns which of its experts your chats use. Strata records
   the expert numbers it routes (never the text), and LiteAura turns them
@@ -28,6 +39,11 @@
   pick it up on their next start.
 
 ### Added
+
+- Write to the assistant while it works: the chat field stays open during an
+  answer, and what you type reaches the model before its next step, shown
+  in the thread where you said it. A message that arrives too late is sent
+  as the next question.
 
 - The chat knows how much its model can read. The window comes from the
   server (Strata, vLLM, llama.cpp, LM Studio, Ollama), from a short table

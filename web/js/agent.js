@@ -239,6 +239,26 @@ export async function stopActiveTurn(reason = 'user') {
   return true;
 }
 
+/**
+ * Add a message to the answer in flight (steering): the core hands it to the
+ * model before its next step. Resolves to 'sent', or 'over' when there is no
+ * running turn left to take it (the caller then sends it as a new question).
+ */
+export async function steerActiveTurn(message) {
+  const turn = activeTurn;
+  if (!turn) return 'over';
+  try {
+    await apiFetch('/api/agent/steer', {
+      method: 'POST',
+      authRedirect: false,
+      body: JSON.stringify({ turn_id: turn.id, message }),
+    });
+    return 'sent';
+  } catch (_) {
+    return 'over';
+  }
+}
+
 /* ── Chat history (resumable conversations) ─────────────────── */
 
 const CONVERSATION_KEY = 'chat.conversation';

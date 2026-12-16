@@ -1,6 +1,6 @@
 import { controlButton } from '../ui/components/button.js';
 import { setSphereState } from './sphere.js';
-import { currentConversationId, loadConversationMessages, stopActiveTurn, respondToApproval, respondToAsk } from './agent.js';
+import { currentConversationId, loadConversationMessages, stopActiveTurn, respondToApproval, respondToAsk, steerActiveTurn } from './agent.js';
 import { sanitizeHtml } from './sanitize.js';
 import { ensureMarked } from './vendorLoader.js';
 import { icon, button, cardEnter, notify } from '../ui/index.js';
@@ -21,6 +21,9 @@ const closeBtn = document.getElementById('compose-close-btn');
 let onSubmitCallback = null;
 let isOpen = false;
 let isSending = false;
+// Messages to send as the next question: typed while an answer ran but too
+// late for it (the turn was already closing), or left unread by the core.
+let followUps = [];
 let ignoreOutsideClick = false;
 let assistantBubble = null;
 let imagePlaceholder = null;
@@ -64,16 +67,32 @@ function finishSending() {
   setSphereState('idle');
   // An answer that finished behind a closed chat must not pull the focus.
   if (isOpen) field.focus();
+  if (followUps.length) {
+    const next = followUps.join('\n\n');
+    followUps = [];
+    // Already in the thread as user bubbles: send without a second bubble.
+    setTimeout(() => { void submitTextInput(next, { shown: true }); }, 0);
+  }
 }
 
 function showComposeInput() {
   setAwaiting(false);
+  syncFieldPlaceholder();
   requestAnimationFrame(() => { if (isOpen) field?.focus(); });
 }
 
 function hideComposeInput() {
-  field?.blur();
   setAwaiting(true);
+  syncFieldPlaceholder();
+}
+
+/** While an answer runs the field stays: what is typed steers the answer. */
+function syncFieldPlaceholder() {
+  if (!field) return;
+  const key = isSending ? 'chat.steerPlaceholder' : 'chat.askAnything';
+  const fallback = isSending ? 'Add something while it works…' : 'Ask anything…';
+  field.dataset.i18nPlaceholder = key;
+  field.placeholder = t(key, null, fallback);
 }
 
 /* ── Bubble conversation (text mode only) ─────────────────── */
@@ -953,7 +972,10 @@ export async function openTextInput() {
 export function closeTextInput(force = false) {
   if (!compose || !isOpen || (isSending && !force)) return;
   isOpen = false;
-  document.body.classList.remove('compose-active', 'compose-awaiting');
+  // compose-awaiting stays while an answer runs behind the closed panel: it
+  // keeps the voice bar tappable (a tap reopens the live thread).
+  document.body.classList.remove('compose-active');
+  if (!isSending) document.body.classList.remove('compose-awaiting');
   compose.classList.remove('visible');
   compose.setAttribute('aria-hidden', 'true');
   field.blur();
@@ -1007,13 +1029,33 @@ function autoResizeField() {
   field.style.height = `${next}px`;
 }
 
-async function submitTextInput() {
-  const text = field.value.trim();
-  if (!text || isSending) return;
+/** A message typed while the answer runs: show it where the work stands and
+ *  hand it to the running turn; a turn already closing sends it next. */
+async function steerTextInput(text) {
+  field.value = '';
+  autoResizeField();
+  const bubble = renderBubble('user', text);
+  // Above the live answer, like a tool card: it lands where the work is.
+  if (bubble && conversationEl) conversationEl.insertBefore(bubble, liveCardAnchor());
+  scrollConversation();
+  const result = await steerActiveTurn(text);
+  if (result !== 'sent') followUps.push(text);
+}
+
+async function submitTextInput(override, { shown = false } = {}) {
+  const text = (override ?? field.value).trim();
+  if (!text) return;
+  if (isSending) {
+    if (override == null) await steerTextInput(text);
+    else followUps.push(text);
+    return;
+  }
 
   isSending = true;
   assistantBubble = null;
-  renderBubble('user', text);
+  if (override == null) field.value = '';
+  autoResizeField();
+  if (!shown) renderBubble('user', text);
   startAssistantBubble();
   hideComposeInput();
   setSphereState('processing');
@@ -1036,8 +1078,9 @@ async function submitTextInput() {
         syncAsking();
       },
       onAsk: (ask) => showAskCard(ask),
-      onDone: () => {
-        field.value = '';
+      onDone: (res) => {
+        // Messages the core got too late for this answer go next.
+        for (const left of res?.steering_left || []) followUps.push(left);
         finishSending();
       },
       onError: (msg) => {

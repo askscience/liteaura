@@ -38,6 +38,40 @@ fn repeat_key(action: &str, params: &Value) -> String {
     format!("{action}\u{1f}{}", serde_json::to_string(params).unwrap_or_default())
 }
 
+/// One last call with the tools off: what was done, what was found, what is
+/// left, in the user's language. Empty when it fails or is stopped.
+async fn closing_reply(
+    ai: &AiClient,
+    model: Option<&str>,
+    input: &AgentRunInput,
+    continuation: &[(String, String)],
+    cancel: &Option<crate::services::agent_cancel::CancelHandle>,
+) -> String {
+    let mut msgs = continuation.to_vec();
+    msgs.push((
+        "user".to_string(),
+        "[Note] Stop here and call no more tools. In the user's language and in a few sentences, tell them what you did, what you found and what is still left to do. No tool calls, no JSON.".to_string(),
+    ));
+    let messages = crate::services::agent_steps::alternating(&msgs);
+    let (messages, _) = crate::services::ai_context::fit(messages, input.context_limit.max(512));
+    let call = ai.chat_ex(messages, model, input.think, input.effort);
+    let outcome = match cancel {
+        Some(handle) => tokio::select! {
+            biased;
+            _ = handle.cancelled() => return String::new(),
+            r = call => r,
+        },
+        None => call.await,
+    };
+    match outcome {
+        Ok(o) => crate::services::media::strip_generated_media(&strip_action_blocks(&o.content)).trim().to_string(),
+        Err(e) => {
+            tracing::warn!("closing reply failed: {e}");
+            String::new()
+        }
+    }
+}
+
 /// Has the user stopped this turn? (No handle = nothing to cancel.)
 fn turn_stopped(cancel: &Option<crate::services::agent_cancel::CancelHandle>) -> bool {
     cancel.as_ref().is_some_and(|c| c.is_cancelled())
@@ -480,6 +514,10 @@ where
     let mut last_ok_call: Option<String> = None;
     let mut repeats = 0usize;
     let mut stuck = false;
+    // A reply that was only an unreadable tool call gets one more try.
+    let mut unreadable_retried = false;
+    // Answers the model gave before a steering message made it go on.
+    let mut earlier_replies: Vec<String> = Vec::new();
 
     // The continuation prompt is append-only: its system half and the
     // conversation history are rendered once, then each finished tool appends
@@ -530,6 +568,14 @@ where
         if turn_stopped(&cancel) {
             interrupted = true;
             break;
+        }
+        // What the user wrote while the turn runs: it reaches the model now,
+        // and the chat keeps it where it was said, among the tool cards.
+        if let Some(handle) = &cancel {
+            for text in handle.take_steering() {
+                continuation_messages.push(("user".to_string(), format!("[The user, while you work] {text}")));
+                turn_events.push(("user".to_string(), text));
+            }
         }
 
         // A spoken yes to the call the previous turn asked about: run that
@@ -605,11 +651,30 @@ where
                     // raw tool call into the chat — fall back to a neutral ack.
                     let markup = trimmed.starts_with('<')
                         && (trimmed.contains("DSML") || trimmed.contains("invoke") || trimmed.contains("tool_call") || trimmed.contains("<function="));
-                    final_reply = if trimmed.starts_with('{') || trimmed.starts_with('[') || markup {
-                        "Done.".into()
+                    if trimmed.starts_with('{') || trimmed.starts_with('[') || markup {
+                        // A tool call we could not read: never show it, and
+                        // never pretend with a canned "Done.". Ask once for a
+                        // readable call or a plain answer; after that the
+                        // closing summary below speaks for the turn.
+                        if !unreadable_retried {
+                            unreadable_retried = true;
+                            continuation_messages.push(("assistant".to_string(), trimmed.to_string()));
+                            continuation_messages.push((
+                                "user".to_string(),
+                                "[Note] That tool call could not be read, so nothing ran. Call the tool again in the documented format, or answer the user in plain words.".to_string(),
+                            ));
+                            continue;
+                        }
                     } else {
-                        trimmed.to_string()
-                    };
+                        final_reply = trimmed.to_string();
+                    }
+                }
+                // The user wrote something meanwhile: this answer stands, and
+                // the model goes on with the new message.
+                if !final_reply.is_empty() && cancel.as_ref().is_some_and(|c| c.has_steering()) {
+                    earlier_replies.push(std::mem::take(&mut final_reply));
+                    continuation_messages.push(("assistant".to_string(), response.trim().to_string()));
+                    continue;
                 }
                 break;
             }
@@ -1234,14 +1299,27 @@ where
         }
     }
 
+    if !earlier_replies.is_empty() {
+        earlier_replies.push(std::mem::take(&mut final_reply));
+        final_reply = earlier_replies.into_iter().filter(|r| !r.trim().is_empty()).collect::<Vec<_>>().join("\n\n");
+    }
+
     // Generated media is a conversation row of its own: drop its markdown from
     // the answer so the live view and every reopen show it exactly once.
     final_reply = crate::services::media::strip_generated_media(&final_reply);
 
-    // A stopped turn has no answer yet: leave it empty so the caller stores an
-    // honest "no reply was produced" rather than a fake "Done.".
-    if final_reply.is_empty() && !interrupted {
-        final_reply = "Done.".into();
+    // The loop ended without an answer (the step limit, a model repeating
+    // itself, an unreadable last call): ask the model, tools off, to tell the
+    // user what it did and what is left, instead of a canned "Done.". A
+    // stopped turn stays empty, so the caller stores an honest "no reply".
+    if final_reply.is_empty() && !interrupted && !turn_stopped(&cancel) {
+        final_reply = closing_reply(ai, model, &input, &continuation_messages, &cancel).await;
+        if final_reply.is_empty() {
+            final_reply = crate::i18n::translate_current(
+                "I stopped before finishing and have no final answer. Ask me to continue and I will pick up from here.",
+            );
+        }
+        last_answer = final_reply.clone();
     }
 
     if !interrupted && !stuck && !last_answer.is_empty() {

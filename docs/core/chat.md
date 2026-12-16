@@ -179,13 +179,17 @@ own model is the default.
 
 ### The chat's model selector and gauge
 
-The pill at the top of the chat (`web/js/chatModel.js`) lists every saved
+A small line of text under the composer (`web/js/chatModel.js`, no
+background or border) names the model the next turn uses: the chat's own
+pick, else the model of the setup active in Settings. It sits in the
+thread's flow after the composer, so it shows at the bottom and scrolls away
+when the thread is read upwards. Its menu lists every saved
 setup with the models its server offers (`GET /api/ai/choices`; a stopped
 local server lists its saved model and is not started for that). The pick
 is sent with each turn (`ai_profile`, `ai_model`), kept on the conversation
 (`chat_conversations.ai_profile_id` / `ai_model`) and restored with it
-(`GET /api/ai/context?conversation_id=`). "Settings model" follows the setup
-chosen in Settings.
+(`GET /api/ai/context?conversation_id=`). Without a pick the chat follows
+the setup chosen in Settings.
 
 The ring by the send button fills with the tokens the last request used
 (`context` in the turn's `done` event: `used`, `limit`, `scale`,
@@ -225,12 +229,32 @@ and disables itself for a model that cannot think. See [web UI](web-ui.md).
 `closeChat()` from the voice-bar menu) only hides the panel: the turn keeps
 streaming into the hidden thread and the voice bar stays in its working state,
 so its dots show the steps. Reopening while it runs shows the thread as it
-stands (no reload: the server stores the turn only once it ends). Stop, or
+stands (no reload: the server stores the turn only once it ends); a tap on
+the voice bar does that too, since the bar stays tappable while a closed
+chat works (`body.compose-awaiting` is kept until the turn ends). Stop, or
 Escape while the panel is open, is how an answer is abandoned. When a command
 approval arrives behind a closed chat, the chat does not jump open: a
 notification (`notify`, with an "Open chat" action) says the assistant is
 waiting, and the voice bar's accent ring breathes (`<html data-agent-asks>`,
 `web/css/sphere.css`) until the question is answered or the turn ends.
+
+**Writing while it works (steering).** The field stays usable during an
+answer (send yields to stop; the placeholder says "Add something while it
+works…"). What is typed shows in the thread at that point and goes to
+`POST /api/agent/steer {turn_id, message}`; `TurnRegistry::steer` queues it
+on the running turn of that user. The runner hands queued messages to the
+model before its next step, marked `[The user, while you work]`, and stores
+them as user rows among the turn's tool cards, so a reopened chat shows them
+where they were said. An answer that arrives while a message waits is kept
+and the model goes on. A message too late for the turn (404, or returned in
+`steering_left` of the `done` event) is sent as the next question.
+
+**No canned "Done.".** A turn that ends without an answer (the step limit, a
+model repeating itself, a tool call that cannot be read twice in a row) gets
+one last call with the tools off, asking the model to say what it did, what
+it found and what is left (`closing_reply` in `agent_runner.rs`). An
+unreadable tool call first gets one retry with a note. Only if the closing
+call fails does a short translated fallback say the work stopped.
 
 **Asking from a window.** `askInChat(text)` (exported by `textInput.js`) opens
 the chat and sends `text` as the user's own message, so the request, its tool

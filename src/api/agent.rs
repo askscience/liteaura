@@ -88,6 +88,12 @@ pub struct AgentApproveRequest {
 }
 
 #[derive(Deserialize)]
+pub struct AgentSteerRequest {
+    pub turn_id: String,
+    pub message: String,
+}
+
+#[derive(Deserialize)]
 pub struct AgentStopRequest {
     pub turn_id: String,
     /// Conversation the turn belongs to, so a stop that arrives after the
@@ -162,6 +168,10 @@ pub struct AgentResponse {
     /// How much of the model's window the turn's last request used.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<ContextUse>,
+    /// Messages written while the turn ran that arrived too late for it: the
+    /// chat sends them as the next question.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steering_left: Vec<String>,
 }
 
 /// Estimated tokens used and the model's window, for the chat's gauge.
@@ -1033,6 +1043,7 @@ fn to_response(result: AgentRunResult) -> AgentResponse {
         conversation_id: None,
         interrupted: result.interrupted,
         context: None,
+        steering_left: Vec::new(),
     }
 }
 
@@ -1269,6 +1280,24 @@ async fn finish_turn(
         state.agent_turns.finish(id);
     }
     stopped
+}
+
+/// A message for the running turn (steering): the model reads it before its
+/// next step, and the chat keeps it where it was written. A turn that is
+/// over answers 404, and the client sends the text as a new question.
+pub async fn handle_agent_steer(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+    Json(body): Json<AgentSteerRequest>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let text = body.message.trim();
+    if text.is_empty() {
+        return Err(AppError::BadRequest("empty message".into()));
+    }
+    if !state.agent_turns.steer(&body.turn_id, &traveler.id, text) {
+        return Err(AppError::NotFound("the turn is over".into()));
+    }
+    Ok(Json(serde_json::json!({ "success": true, "data": null })))
 }
 
 /// Stop an in-flight turn, or annotate one that already finished.
@@ -1528,6 +1557,8 @@ pub async fn handle_agent_stream(
                 data.conversation_id = Some(conversation_id);
                 data.interrupted = interrupted;
                 data.context = Some(context);
+                // Written after the loop's last look, before the turn closed.
+                data.steering_left = cancel.as_ref().map(|c| c.take_steering()).unwrap_or_default();
                 emit(AgentStreamEvent::Done { data });
             }
             Err(e) => {

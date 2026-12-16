@@ -26,6 +26,9 @@ const FINISHED_TTL: Duration = Duration::from_secs(300);
 struct Flag {
     cancelled: AtomicBool,
     notify: Notify,
+    /// Messages the user wrote while the turn runs (steering), in order,
+    /// read by the tool loop before its next model call.
+    steering: Mutex<Vec<String>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -78,6 +81,15 @@ impl CancelHandle {
 
     /// Resolves as soon as the turn is cancelled (immediately if it already is).
     /// Used as the losing branch of a `select!` around a model call.
+    /// The steering messages that arrived since the last call, oldest first.
+    pub fn take_steering(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.steering.lock().unwrap())
+    }
+
+    pub fn has_steering(&self) -> bool {
+        !self.0.steering.lock().unwrap().is_empty()
+    }
+
     pub async fn cancelled(&self) {
         let notified = self.0.notify.notified();
         tokio::pin!(notified);
@@ -116,6 +128,19 @@ impl TurnRegistry {
             },
         );
         CancelHandle(flag)
+    }
+
+    /// Add a message for a running turn of this user; false when there is
+    /// no such turn (it ended, or it is someone else's).
+    pub fn steer(&self, turn_id: &str, user_id: &str, text: &str) -> bool {
+        let map = self.inner.lock().unwrap();
+        match map.get(turn_id) {
+            Some(e) if e.user_id == user_id && e.state == State::Running && !e.flag.cancelled.load(Ordering::SeqCst) => {
+                e.flag.steering.lock().unwrap().push(text.to_string());
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Ask a running turn to stop (or find out that it already finished).
@@ -187,5 +212,24 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(1), waiter).await.unwrap().unwrap();
         assert!(active.is_cancelled());
         assert!(registry.register("late", "one").is_cancelled());
+    }
+
+    #[test]
+    fn steering_reaches_only_the_owners_running_turn() {
+        let registry = TurnRegistry::default();
+        let handle = registry.register("t1", "one");
+        assert!(!registry.steer("t1", "two", "not yours"));
+        assert!(!registry.steer("nope", "one", "no turn"));
+        assert!(registry.steer("t1", "one", "use the other folder"));
+        assert!(registry.steer("t1", "one", "and skip tests"));
+        assert!(handle.has_steering());
+        assert_eq!(handle.take_steering(), vec!["use the other folder", "and skip tests"]);
+        assert!(!handle.has_steering());
+        registry.finish("t1");
+        assert!(!registry.steer("t1", "one", "too late"));
+        let stopped = registry.register("t2", "one");
+        registry.cancel("t2", "one");
+        assert!(!registry.steer("t2", "one", "after stop"));
+        assert!(stopped.take_steering().is_empty());
     }
 }

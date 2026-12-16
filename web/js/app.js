@@ -406,7 +406,12 @@ async function tapOrb() {
 
 /** The voice bar's typing gesture (single tap): type to the assistant. */
 function typeOrb() {
-  if (isComposeAwaiting()) return;
+  // A typed answer still running behind a closed chat: reopen it where the
+  // work stands (openTextInput shows the live thread).
+  if (isComposeAwaiting()) {
+    if (!isTextInputOpen()) openTextInput();
+    return;
+  }
   // Typing takes over from the voice, so a conversation ends here; a plain
   // listening session keeps its old behaviour (the keyboard opens over it).
   if (isConversationOpen()) leaveConversation();

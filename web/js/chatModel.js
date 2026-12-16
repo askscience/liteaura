@@ -58,14 +58,23 @@ function shortModel(model) {
   return m.length > 22 ? `${m.slice(0, 21)}…` : m;
 }
 
+/** The setup and model the next turn uses: the chat's own choice, else the
+ *  setup that is active in Settings. */
+function current() {
+  const p = profiles.find(x => x.id === choice.profile) || profiles.find(x => x.active);
+  if (!p) return null;
+  const model = (p.id === choice.profile && choice.model) || p.model;
+  return { p, model };
+}
+
 function syncButton() {
   if (!btn) return;
-  const p = profiles.find(x => x.id === choice.profile);
-  const text = p
-    ? shortModel(choice.model || p.model)
-    : t('chat.modelFromSettings', null, 'Settings model');
-  label.textContent = text;
-  const full = p ? `${p.name} · ${choice.model || p.model}` : text;
+  const cur = current();
+  // Nothing known yet (or no setup at all): no empty control.
+  btn.hidden = !cur;
+  if (!cur) return;
+  label.textContent = shortModel(cur.model);
+  const full = `${cur.p.name} · ${cur.model}`;
   btn.title = t('chat.modelPick', { model: full }, `Model: ${full}`);
   btn.setAttribute('aria-label', btn.title);
 }
@@ -112,13 +121,7 @@ function heading(text) {
 
 function render() {
   menu.replaceChildren();
-  const settings = menuItem({
-    className: 'chat-model-item',
-    label: t('chat.modelFromSettings', null, 'Settings model'),
-    onClick: () => pick('', ''),
-  });
-  if (!choice.profile) settings.classList.add('is-active');
-  menu.appendChild(settings);
+  const cur = current();
   for (const p of profiles) {
     const where = p.local
       ? t('chat.modelLocal', null, 'on this computer')
@@ -126,7 +129,7 @@ function render() {
     menu.appendChild(heading(`${p.name} · ${where}`));
     for (const m of p.models) {
       const item = menuItem({ className: 'chat-model-item', label: m, onClick: () => pick(p.id, m) });
-      if (choice.profile === p.id && (choice.model || p.model) === m) item.classList.add('is-active');
+      if (cur && cur.p.id === p.id && cur.model === m) item.classList.add('is-active');
       menu.appendChild(item);
     }
   }
@@ -200,9 +203,8 @@ export async function syncChatModel(conversationId) {
 }
 
 export function initChatModel() {
-  const head = document.querySelector('.compose-head');
   const composer = document.getElementById('compose-composer');
-  if (!head || !composer) return;
+  if (!composer) return;
   choice = loadChoice();
 
   btn = document.createElement('button');
@@ -219,7 +221,9 @@ export function initChatModel() {
   void setIcon(chev, 'ui/chevron-down', { size: 12 });
   btn.append(label, chev);
   btn.addEventListener('click', () => { void toggle(); });
-  head.prepend(btn);
+  // Under the field, as a quiet line of text.
+  btn.hidden = true;
+  composer.after(btn);
 
   menu = menuSurface({ className: 'chat-model-menu', onEscape: close });
   document.body.appendChild(menu);

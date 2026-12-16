@@ -914,6 +914,7 @@ pub fn build_router(state: AppState) -> Router {
         // Stop the answer currently being generated (voice barge-in, or the
         // stop button in text mode).
         .route("/api/agent/stop", post(agent::handle_agent_stop))
+        .route("/api/agent/steer", post(agent::handle_agent_steer))
         .route("/api/ai/models", get(ai::list_models))
         .route("/api/ai/thinking", get(ai::thinking))
         .route("/api/ai/profiles", get(ai::list_profiles).post(ai::save_profile))

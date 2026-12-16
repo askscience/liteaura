@@ -13,8 +13,10 @@ body.agent-awaiting :is(#sphere-container, #artifact-dock) {
   z-index: 50;
 }
 
+/* The open chat covers the voice bar. A closed chat that is still working
+   keeps it tappable: a tap reopens the thread where the work stands. */
 body.compose-active #sphere-container,
-body.agent-awaiting #sphere-container {
+body.agent-awaiting:not(.compose-awaiting) #sphere-container {
   pointer-events: none;
 }
 
@@ -565,8 +567,8 @@ body.compose-active #hud-transcript {
   min-width: 0;
 }
 
-/* While an answer runs the field yields to stop. */
-body.compose-awaiting .compose-composer #text-input-field,
+/* While an answer runs the field stays (what is typed steers the answer);
+   send yields to stop. */
 body.compose-awaiting .compose-composer .compose-send {
   display: none;
 }
@@ -1149,25 +1151,26 @@ button.tool-card-row:focus-visible .tool-card-row-title { color: var(--accent); 
 
 /* ── The chat's model selector and context gauge (chatModel.js) ── */
 .compose-model-btn {
-  margin-inline-end: auto;
+  /* Under the composer, in the thread's flow: it shows at the bottom of the
+     chat and scrolls away when the thread is read upwards. */
+  flex: none;
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  max-width: min(220px, 60%);
-  height: 34px;
-  padding: 0 10px 0 12px;
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background: var(--surface);
+  gap: 2px;
+  max-width: calc(100% - 28px);
+  margin: -5px 0 0 14px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 11px;
+  line-height: 16px;
   cursor: pointer;
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: var(--shadow-glass);
 }
-.compose-model-btn:hover { background: var(--glass-hover); color: var(--text); }
+.compose-model-btn[hidden] { display: none; }
+.compose-model-btn:hover { color: var(--text); }
 .compose-model-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compose-model-chev { flex: none; display: inline-flex; opacity: 0.7; }
 
