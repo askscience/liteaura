@@ -344,7 +344,7 @@ pub fn engine_config(ctx: &Ctx, gpu: &Gpu, ram: u64, idle_minutes: u32) -> serde
             "--expert-profile", s(m.join(PROFILE)),
             "--expert-cache", "auto",
             "--prefill", "512",
-            "--max-context", "16384",
+            "--max-context", "32768",
             "--kv", "int8",
             "--spec", "2",
             "--vram-reserve-mib", "512",

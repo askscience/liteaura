@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The local model (Qwen4 through Strata) reads 32K tokens instead of 16K:
+  on the Radeon 5500M it reads prompts as fast and answers about 4% slower,
+  and a chat goes twice as long before it is summarized. Installed models
+  pick it up on their next start.
+
 ### Added
 
 - The chat knows how much its model can read. The window comes from the

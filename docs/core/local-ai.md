@@ -40,8 +40,10 @@ engine package).
   a finished conversion beside it (trunk view, pack, profile) is adopted.
 - **The engine config** (`strata-qwen4.json`), written from the hardware:
   `--prefill 512` (auto picks 1536, 2.4x slower on gfx1012; **768 faults the
-  GPU and ROCm stays dead until a reboot**), `--kv int8`, `--spec 2`, 16K
-  context, `--ram-keep-gib` a third of the RAM between 6 and 16 GiB (10 on a
+  GPU and ROCm stays dead until a reboot**), `--kv int8`, `--spec 2`, 32K
+  context (measured on the 5500M against 16K: prompt read 91-96 tok/s
+  either way, decode 13.7 against 14.2 tok/s, 100 fewer experts in VRAM;
+  64K read 83 tok/s and decoded 11.9), `--ram-keep-gib` a third of the RAM between 6 and 16 GiB (10 on a
   32 GB Mac), `ROCR_VISIBLE_DEVICES` the card's number in the KFD topology,
   `HSA_OVERRIDE_GFX_VERSION=10.1.0` on gfx1011/1012 (Debian's rocBLAS has
   gfx1010 kernels only).
