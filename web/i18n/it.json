@@ -992,7 +992,6 @@
   "settings.appearance.orbWidth": "Larghezza",
   "settings.appearance.orbHeight": "Altezza",
   "settings.appearance.orbRadius": "Rotondità del pulsante dell'assistente",
-  "settings.appearance.orbPositionHint": "Nel dock, la barra vocale si inserisce nella sua riga, ne prende l'altezza e gli angoli arrotondati, e si sposta e si nasconde insieme al dock, su qualunque bordo dello schermo si trovi. Con la barra divisa è la prima icona del dock in basso, con la rotondità impostata qui sotto. Larghezza, altezza e il nascondimento automatico della barra vocale valgono solo nelle altre posizioni.",
   "settings.appearance.orbBorderHint": "Bordo della barra stessa.",
   "settings.assistant.aiModel": "Modello AI",
   "settings.assistant.apiKey": "Chiave API",

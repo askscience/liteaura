@@ -526,13 +526,7 @@ export function createAppearancePanelSection({ on, cleanups, resources }) {
       desktopOnly(barSize.wrap),
       desktopOnly(dockSize.wrap),
       desktopOnly(autohideOrb),
-      desktopOnly(field(t('settings.appearance.orbPosition', null, 'Voice bar position'), orbPosition, {
-        hint: t('settings.appearance.orbPositionHint', null,
-          'In the dock, the voice bar sits in the dock\'s row, takes its height and rounding, '
-          + 'and moves and hides with it on whichever screen edge the dock sits. '
-          + 'With a split bar it is the bottom dock\'s first icon, rounded as set below. '
-          + 'Width, height and the voice bar\'s own autohide apply only in the other positions.'),
-      })),
+      desktopOnly(field(t('settings.appearance.orbPosition', null, 'Voice bar position'), orbPosition)),
       field(t('settings.appearance.orbStyle', null, 'Voice bar style'), orbStyle),
       orbColorField,
       field(t('settings.appearance.orbEffect', null, 'Voice bar effect'), orbEffectRow),

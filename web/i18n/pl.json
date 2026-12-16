@@ -1000,7 +1000,6 @@
   "settings.appearance.orbWidth": "Szerokość",
   "settings.appearance.orbHeight": "Wysokość",
   "settings.appearance.orbRadius": "Zaokrąglenie przycisku asystenta",
-  "settings.appearance.orbPositionHint": "W doku pasek głosowy siedzi w jego rzędzie, przejmuje jego wysokość i zaokrąglenie oraz przesuwa się i chowa razem z nim, przy którejkolwiek krawędzi ekranu jest dok. Przy podzielonym pasku jest pierwszą ikoną dolnego doku, z zaokrągleniem ustawionym poniżej. Szerokość, wysokość i własne automatyczne ukrywanie paska głosowego działają tylko w pozostałych położeniach.",
   "settings.appearance.orbBorderHint": "Obramowanie samego paska.",
   "settings.assistant.aiModel": "Model AI",
   "settings.assistant.apiKey": "Klucz API",

@@ -1000,7 +1000,6 @@
   "settings.appearance.orbWidth": "Plotis",
   "settings.appearance.orbHeight": "Aukštis",
   "settings.appearance.orbRadius": "Asistento mygtuko apvalumas",
-  "settings.appearance.orbPositionHint": "Doke balso juosta įsitaiso jo eilėje, perima jo aukštį ir apvalumą bei juda ir slepiasi kartu su juo, kad ir prie kurio ekrano krašto dokas būtų. Esant padalytai juostai, ji yra pirmoji apatinio doko piktograma, suapvalinta, kaip nustatyta toliau. Plotis, aukštis ir pačios balso juostos automatinis slėpimas galioja tik kitose padėtyse.",
   "settings.appearance.orbBorderHint": "Pačios juostos kraštinė.",
   "settings.assistant.aiModel": "DI modelis",
   "settings.assistant.apiKey": "API raktas",

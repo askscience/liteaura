@@ -986,7 +986,6 @@
   "settings.appearance.orbWidth": "Širina",
   "settings.appearance.orbHeight": "Visina",
   "settings.appearance.orbRadius": "Zaobljenost gumba asistenta",
-  "settings.appearance.orbPositionHint": "U doku glasovna traka sjedi u njegovom redu, preuzima njegovu visinu i zaobljenost te se pomiče i skriva zajedno s njim, na kojem god rubu zaslona dok bio. S podijeljenom trakom ona je prva ikona donjeg doka, zaobljena kako je postavljeno ispod. Širina, visina i vlastito automatsko skrivanje glasovne trake vrijede samo u ostalim položajima.",
   "settings.appearance.orbBorderHint": "Obrub same trake.",
   "settings.assistant.aiModel": "AI model",
   "settings.assistant.apiKey": "API ključ",

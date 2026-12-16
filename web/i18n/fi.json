@@ -972,7 +972,6 @@
   "settings.appearance.orbWidth": "Leveys",
   "settings.appearance.orbHeight": "Korkeus",
   "settings.appearance.orbRadius": "Avustajan painikkeen pyöreys",
-  "settings.appearance.orbPositionHint": "Telakassa puhepalkki asettuu sen riviin, ottaa sen korkeuden ja pyöristyksen ja liikkuu ja piiloutuu sen mukana, millä tahansa näytön reunalla telakka on. Jaetulla palkilla se on alatelakan ensimmäinen kuvake, pyöristettynä alla asetetulla tavalla. Leveys, korkeus ja puhepalkin oma automaattinen piilotus koskevat vain muita sijainteja.",
   "settings.appearance.orbBorderHint": "Itse palkin reuna.",
   "settings.assistant.aiModel": "Tekoälymalli",
   "settings.assistant.apiKey": "API-avain",

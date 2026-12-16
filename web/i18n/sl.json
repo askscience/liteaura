@@ -1000,7 +1000,6 @@
   "settings.appearance.orbWidth": "Širina",
   "settings.appearance.orbHeight": "Višina",
   "settings.appearance.orbRadius": "Zaobljenost gumba pomočnika",
-  "settings.appearance.orbPositionHint": "V doku glasovna vrstica sede v njegovo vrsto, prevzame njegovo višino in zaobljenost ter se premika in skriva skupaj z njim, na katerem koli robu zaslona je dok. Pri razdeljeni vrstici je prva ikona spodnjega doka, zaobljena, kot je nastavljeno spodaj. Širina, višina in lastno samodejno skrivanje glasovne vrstice veljajo le v drugih položajih.",
   "settings.appearance.orbBorderHint": "Obroba same vrstice.",
   "settings.assistant.aiModel": "Model umetne inteligence",
   "settings.assistant.apiKey": "Ključ API",

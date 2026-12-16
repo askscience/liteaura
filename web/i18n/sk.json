@@ -1000,7 +1000,6 @@
   "settings.appearance.orbWidth": "Šírka",
   "settings.appearance.orbHeight": "Výška",
   "settings.appearance.orbRadius": "Zaoblenie tlačidla asistenta",
-  "settings.appearance.orbPositionHint": "V doku sa hlasová lišta zaradí do jeho radu, prevezme jeho výšku a zaoblenie a pohybuje sa a skrýva spolu s ním, nech je dok na ktoromkoľvek okraji obrazovky. Pri rozdelenej lište je prvou ikonou spodného doku, so zaoblením nastaveným nižšie. Šírka, výška a vlastné automatické skrývanie hlasovej lišty platia len v ostatných polohách.",
   "settings.appearance.orbBorderHint": "Orámovanie samotnej lišty.",
   "settings.assistant.aiModel": "Model AI",
   "settings.assistant.apiKey": "Kľúč API",

@@ -972,7 +972,6 @@
   "settings.appearance.orbWidth": "Bredde",
   "settings.appearance.orbHeight": "Højde",
   "settings.appearance.orbRadius": "Afrunding af assistentknappen",
-  "settings.appearance.orbPositionHint": "I docken sidder stemmelinjen i dockens række, får dens højde og afrunding og flytter og skjuler sig sammen med den, uanset hvilken skærmkant docken sidder ved. Med en delt linje er den det første ikon i den nederste dock, afrundet som angivet nedenfor. Bredde, højde og stemmelinjens egen automatiske skjulning gælder kun i de andre placeringer.",
   "settings.appearance.orbBorderHint": "Kanten af selve bjælken.",
   "settings.assistant.aiModel": "AI-model",
   "settings.assistant.apiKey": "API-nøgle",

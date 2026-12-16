@@ -972,7 +972,6 @@
   "settings.appearance.orbWidth": "Breedte",
   "settings.appearance.orbHeight": "Hoogte",
   "settings.appearance.orbRadius": "Ronding van de assistentknop",
-  "settings.appearance.orbPositionHint": "In het dock zit de spraakbalk in de rij van het dock, neemt de hoogte en afronding ervan over en beweegt en verbergt mee, aan welke schermrand het dock ook zit. Met een gesplitste balk is hij het eerste pictogram van het onderste dock, afgerond zoals hieronder ingesteld. Breedte, hoogte en het eigen automatisch verbergen van de spraakbalk gelden alleen in de andere posities.",
   "settings.appearance.orbBorderHint": "Rand van de stembalk zelf.",
   "settings.assistant.aiModel": "AI-model",
   "settings.assistant.apiKey": "API-sleutel",
