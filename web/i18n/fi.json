@@ -971,6 +971,7 @@
   "settings.appearance.windowSurface": "Ikkunan pinta",
   "settings.appearance.orbWidth": "Leveys",
   "settings.appearance.orbHeight": "Korkeus",
+  "settings.appearance.orbRadius": "Avustajan painikkeen pyöreys",
   "settings.appearance.orbPositionHint": "Telakassa äänipalkki istuu telakan rivillä, ottaa sen korkeuden ja pyöristyksen ja liikkuu ja piiloutuu sen mukana, mihin näytön reunaan telakka onkin kiinnitetty. Leveys, korkeus ja äänipalkin oma automaattinen piilotus pätevät vain muissa sijainneissa.",
   "settings.appearance.orbBorderHint": "Itse palkin reuna.",
   "settings.assistant.aiModel": "Tekoälymalli",

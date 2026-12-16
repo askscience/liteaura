@@ -24,6 +24,11 @@
 
 ### Changed
 
+- With the split bar, the assistant's button is the first icon of the bottom
+  dock instead of a wide pill beside it: icon-sized, with its own look,
+  border and dots. It is a circle by default; Settings › Appearance ›
+  "Assistant button roundness" sets its corners.
+
 - The chat's model selector is a small line of text under the field that
   names the model in use, instead of a pill reading "Settings model".
 

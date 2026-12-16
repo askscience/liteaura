@@ -332,15 +332,20 @@ html[data-bar-pos='split'] #hud-dock #plugins-btn:hover {
   transform: none;
 }
 
-/* The voice bar is a plain flex item here, the rail's height: the dock moves
-   and hides it, so its own fixed position and slide stand down. Two ids, so
-   it outranks every autohide and attached rule that would move it. */
+/* The voice bar is the dock's first icon: an icon-sized square inside the
+   pill, rounded as Settings → Appearance says (`--voice-roundness`, a circle
+   by default), wearing its own look, border and dots. The dock moves and
+   hides it, so its own fixed position and slide stand down. Two ids, so it
+   outranks every autohide and attached rule that would move it. */
 html[data-bar-pos='split'] #hud-dock #sphere-container {
   position: relative;
   inset: auto;
   flex-shrink: 0;
-  width: var(--voice-slot);
-  height: var(--hud-bar-height);
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin-right: 2px;
+  border-radius: calc(var(--voice-roundness, 0.5) * 100%);
   opacity: 1;
   visibility: visible;
   transform: none;

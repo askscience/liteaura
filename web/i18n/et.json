@@ -971,6 +971,7 @@
   "settings.appearance.windowSurface": "Akna pind",
   "settings.appearance.orbWidth": "Laius",
   "settings.appearance.orbHeight": "Kõrgus",
+  "settings.appearance.orbRadius": "Assistendi nupu ümarus",
   "settings.appearance.orbPositionHint": "Dokil paikneb häälriba doki reas, võtab üle selle kõrguse ja ümarduse ning liigub ja peitub koos sellega, ükskõik millise ekraaniserva külge dokk on kinnitatud. Laius, kõrgus ja häälriba enda automaatne peitmine kehtivad ainult teistes asukohtades.",
   "settings.appearance.orbBorderHint": "Riba enda ääris.",
   "settings.assistant.aiModel": "AI-mudel",

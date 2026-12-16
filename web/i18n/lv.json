@@ -985,6 +985,7 @@
   "settings.appearance.windowSurface": "Loga virsma",
   "settings.appearance.orbWidth": "Platums",
   "settings.appearance.orbHeight": "Augstums",
+  "settings.appearance.orbRadius": "Asistenta pogas noapaļojums",
   "settings.appearance.orbPositionHint": "Dokā balss josla atrodas doka rindā, pārņem tā augstumu un noapaļojumu un pārvietojas un slēpjas kopā ar to, lai kurai ekrāna malai doks būtu piestiprināts. Platums, augstums un balss joslas automātiskā slēpšana attiecas tikai uz pārējiem novietojumiem.",
   "settings.appearance.orbBorderHint": "Pašas joslas apmale.",
   "settings.assistant.aiModel": "MI modelis",

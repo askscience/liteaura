@@ -1013,6 +1013,7 @@
   "settings.appearance.windowSurface": "Wiċċ tat-twieqi",
   "settings.appearance.orbWidth": "Wisa'",
   "settings.appearance.orbHeight": "Għoli",
+  "settings.appearance.orbRadius": "Tond tal-buttuna tal-assistent",
   "settings.appearance.orbPositionHint": "Fid-dock, il-barra tal-vuċi toqgħod fir-ringiela tad-dock, tieħu l-għoli u l-arrotondament tiegħu, u timxi u tinħeba miegħu, ikun liema jkun it-tarf tal-iskrin fejn ikun imwaħħal id-dock. Il-wisa', l-għoli u l-ħabi awtomatiku tal-barra tal-vuċi japplikaw biss fil-pożizzjonijiet l-oħra.",
   "settings.appearance.orbBorderHint": "Bord tal-barra stess.",
   "settings.assistant.aiModel": "Mudell tal-AI",

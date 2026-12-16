@@ -971,6 +971,7 @@
   "settings.appearance.windowSurface": "Vensteroppervlak",
   "settings.appearance.orbWidth": "Breedte",
   "settings.appearance.orbHeight": "Hoogte",
+  "settings.appearance.orbRadius": "Ronding van de assistentknop",
   "settings.appearance.orbPositionHint": "In het dock staat de stembalk in de rij van het dock, neemt hij de hoogte en ronde hoeken over, en beweegt en verbergt hij mee, aan welke schermrand het dock ook vastzit. Breedte, hoogte en het eigen automatisch verbergen van de stembalk gelden alleen in de andere posities.",
   "settings.appearance.orbBorderHint": "Rand van de stembalk zelf.",
   "settings.assistant.aiModel": "AI-model",

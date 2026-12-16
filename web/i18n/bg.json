@@ -971,6 +971,7 @@
   "settings.appearance.windowSurface": "Повърхност на прозорците",
   "settings.appearance.orbWidth": "Ширина",
   "settings.appearance.orbHeight": "Височина",
+  "settings.appearance.orbRadius": "Заобленост на бутона на асистента",
   "settings.appearance.orbPositionHint": "В Dock гласовата лента стои в неговия ред, приема височината и заоблянето му и се движи и скрива заедно с него, към който и ръб на екрана да е закрепен Dock. Ширината, височината и собственото автоматично скриване на гласовата лента важат само в другите позиции.",
   "settings.appearance.orbBorderHint": "Граница на самата лента.",
   "settings.assistant.aiModel": "ИИ модел",

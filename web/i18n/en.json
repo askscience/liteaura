@@ -978,6 +978,7 @@
   "settings.appearance.windowSurface": "Window surface",
   "settings.appearance.orbWidth": "Width",
   "settings.appearance.orbHeight": "Height",
+  "settings.appearance.orbRadius": "Assistant button roundness",
   "settings.appearance.orbPositionHint": "In the dock, the voice bar sits in the dock's row, takes its height and rounding, and moves and hides with it on whichever screen edge the dock sits. Width, height and the voice bar's own autohide apply only in the other positions.",
   "settings.appearance.orbBorderHint": "Border of the bar itself.",
   "settings.assistant.aiModel": "AI model",

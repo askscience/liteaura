@@ -702,6 +702,9 @@ const DEFAULT_IMMERSIVE = {
    *  the rail's size instead, so these apply on the free dock only. */
   orb_width: 64,
   orb_height: 24,
+  /** Rounding of the assistant's button in a split bar's dock, where it is an
+   *  icon-sized square: 0 = square corners, 50 = a circle. */
+  orb_radius: 50,
   orb_color: 'accent',
   /** The bar's own look: `bar` — the theme's plate (the top bar's glass
    *  surface, the theme's text for the dots) — a fixed `dark` or `light`
@@ -729,6 +732,7 @@ export function getImmersive() {
   const src = (stored && typeof stored === 'object' && !Array.isArray(stored)) ? stored : {};
   const width = Number(src.orb_width);
   const height = Number(src.orb_height);
+  const radius = Number(src.orb_radius);
   const barScale = Number(src.bar_scale);
   const dockScale = Number(src.dock_scale);
   const d = DEFAULT_IMMERSIVE;
@@ -754,6 +758,7 @@ export function getImmersive() {
     orb_position: ORB_POSITIONS.includes(src.orb_position) ? src.orb_position : d.orb_position,
     orb_width: Number.isFinite(width) ? Math.round(clamp(width, 64, 400)) : d.orb_width,
     orb_height: Number.isFinite(height) ? Math.round(clamp(height, 24, 72)) : d.orb_height,
+    orb_radius: Number.isFinite(radius) ? Math.round(clamp(radius, 0, 50)) : d.orb_radius,
     orb_color: ORB_COLORS.includes(src.orb_color) ? src.orb_color : d.orb_color,
     orb_style: ORB_STYLES.includes(src.orb_style) ? src.orb_style : d.orb_style,
     orb_border: ORB_BORDERS.includes(src.orb_border) ? src.orb_border : d.orb_border,
@@ -850,6 +855,7 @@ export function applyImmersive() {
   // The size the bar takes on its own edge, for the bar element (sphere.css).
   root.style.setProperty('--voice-bar-width', `${s.orb_width}px`);
   root.style.setProperty('--voice-bar-height', `${s.orb_height}px`);
+  root.style.setProperty('--voice-roundness', String(s.orb_radius / 100));
   root.dataset.autohideBar = s.autohide_bar ? '1' : '0';
   root.dataset.barHide = s.bar_hide;
   // The bottom dock of a split bar hides on its own terms.

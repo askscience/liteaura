@@ -971,6 +971,7 @@
   "settings.appearance.windowSurface": "Επιφάνεια παραθύρου",
   "settings.appearance.orbWidth": "Πλάτος",
   "settings.appearance.orbHeight": "Ύψος",
+  "settings.appearance.orbRadius": "Στρογγυλότητα κουμπιού βοηθού",
   "settings.appearance.orbPositionHint": "Στο Dock, η γραμμή φωνής μπαίνει στη σειρά του Dock, παίρνει το ύψος και τη στρογγυλοποίησή του και μετακινείται και κρύβεται μαζί του, σε όποια άκρη της οθόνης κι αν είναι στερεωμένο το Dock. Το πλάτος, το ύψος και η δική της αυτόματη απόκρυψη ισχύουν μόνο στις άλλες θέσεις.",
   "settings.appearance.orbBorderHint": "Περίγραμμα της ίδιας της γραμμής φωνής.",
   "settings.assistant.aiModel": "Μοντέλο AI",

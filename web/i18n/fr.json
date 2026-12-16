@@ -984,6 +984,7 @@
   "settings.appearance.windowSurface": "Surface des fenêtres",
   "settings.appearance.orbWidth": "Largeur",
   "settings.appearance.orbHeight": "Hauteur",
+  "settings.appearance.orbRadius": "Arrondi du bouton de l'assistant",
   "settings.appearance.orbPositionHint": "Dans le dock, la barre vocale s'insère dans sa rangée, en reprend la hauteur et l'arrondi, et se déplace et se masque avec lui, quel que soit le bord de l'écran où le dock est ancré. La largeur, la hauteur et le masquage automatique propre à la barre vocale ne s'appliquent que dans les autres positions.",
   "settings.appearance.orbBorderHint": "Bordure de la barre elle-même.",
   "settings.assistant.aiModel": "Modèle d'IA",

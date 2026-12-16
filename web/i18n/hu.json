@@ -971,6 +971,7 @@
   "settings.appearance.windowSurface": "Ablakfelület",
   "settings.appearance.orbWidth": "Szélesség",
   "settings.appearance.orbHeight": "Magasság",
+  "settings.appearance.orbRadius": "Az asszisztens gombjának kerekítése",
   "settings.appearance.orbPositionHint": "A Dockban a beszédsáv a Dock sorába kerül, átveszi annak magasságát és lekerekítését, és vele együtt mozog és rejtőzik el, bármelyik képernyőélhez van is rögzítve a Dock. A szélesség, a magasság és a beszédsáv saját automatikus elrejtése csak a többi helyzetben érvényes.",
   "settings.appearance.orbBorderHint": "Magának a sávnak a szegélye.",
   "settings.assistant.aiModel": "AI-modell",

@@ -251,7 +251,7 @@ html[data-bar-style='strip'][data-bar-pos='split'] #hud-dock {
   pointer-events: auto;
 }
 html[data-bar-style='strip'][data-bar-pos='split'] #hud-dock #sphere-container {
-  height: calc(var(--hud-bar-height) - 8px);
+  height: 32px;
 }
 
 /* The voice bar rides the strip as a slim pill inside it. */

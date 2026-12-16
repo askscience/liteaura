@@ -999,6 +999,7 @@
   "settings.appearance.windowSurface": "Površina okna",
   "settings.appearance.orbWidth": "Širina",
   "settings.appearance.orbHeight": "Višina",
+  "settings.appearance.orbRadius": "Zaobljenost gumba pomočnika",
   "settings.appearance.orbPositionHint": "V Docku glasovna vrstica sedi v njegovi vrsti, prevzame njegovo višino in zaokroženost ter se premika in skriva skupaj z njim, ne glede na to, na kateri rob zaslona je zasidran Dock. Širina, višina in lastno samodejno skrivanje glasovne vrstice veljajo le na drugih položajih.",
   "settings.appearance.orbBorderHint": "Obroba same vrstice.",
   "settings.assistant.aiModel": "Model umetne inteligence",

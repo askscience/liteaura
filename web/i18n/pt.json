@@ -984,6 +984,7 @@
   "settings.appearance.windowSurface": "Superfície das janelas",
   "settings.appearance.orbWidth": "Largura",
   "settings.appearance.orbHeight": "Altura",
+  "settings.appearance.orbRadius": "Arredondamento do botão do assistente",
   "settings.appearance.orbPositionHint": "No dock, a barra de voz fica na linha do dock, assume a altura e o arredondamento dele e se move e se oculta junto com ele, em qualquer borda da tela onde o dock estiver encaixado. A largura, a altura e a ocultação automática própria da barra de voz valem apenas nas outras posições.",
   "settings.appearance.orbBorderHint": "Borda da própria barra.",
   "settings.assistant.aiModel": "Modelo de IA",

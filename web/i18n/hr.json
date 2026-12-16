@@ -985,6 +985,7 @@
   "settings.appearance.windowSurface": "Površina prozora",
   "settings.appearance.orbWidth": "Širina",
   "settings.appearance.orbHeight": "Visina",
+  "settings.appearance.orbRadius": "Zaobljenost gumba asistenta",
   "settings.appearance.orbPositionHint": "U Docku glasovna traka smješta se u njegov redak, preuzima njegovu visinu i zaobljenje te se pomiče i skriva zajedno s njim, uz koji god rub zaslona bio usidren Dock. Širina, visina i vlastito automatsko skrivanje glasovne trake vrijede samo na ostalim položajima.",
   "settings.appearance.orbBorderHint": "Obrub same trake.",
   "settings.assistant.aiModel": "AI model",

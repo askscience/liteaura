@@ -971,6 +971,7 @@
   "settings.appearance.windowSurface": "Vinduets overflade",
   "settings.appearance.orbWidth": "Bredde",
   "settings.appearance.orbHeight": "Højde",
+  "settings.appearance.orbRadius": "Afrunding af assistentknappen",
   "settings.appearance.orbPositionHint": "I docken sidder stemmebjælken i dockens række, overtager dens højde og afrunding og flytter sig og skjules sammen med den, uanset hvilken skærmkant docken sidder ved. Bredde, højde og stemmebjælkens egen autoskjul gælder kun i de andre positioner.",
   "settings.appearance.orbBorderHint": "Kanten af selve bjælken.",
   "settings.assistant.aiModel": "AI-model",

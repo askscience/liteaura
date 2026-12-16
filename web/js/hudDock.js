@@ -22,12 +22,14 @@ const homes = new Map(); // element → the marker it returns to
 function place(split) {
   for (const [el, marker] of homes) {
     if (split) {
-      // The voice bar starts the dock beside the pill and the tray fills the
-      // pill; the Plugins button closes the tray's own group, so the "isles"
-      // style draws them as one island.
+      // The voice bar is the dock's first icon, inside the pill, and the tray
+      // follows it; the Plugins button closes the tray's own group, so the
+      // "isles" style draws them as one island.
       const apps = rail.querySelector('.hud-group--apps');
       if (el.id === 'sphere-container') {
-        if (el.parentElement !== dock) dock.insertBefore(el, rail);
+        const tray = apps?.querySelector('#hud-plugins');
+        if (tray && el.nextSibling !== tray) apps.insertBefore(el, tray);
+        else if (!tray && el.parentElement !== rail) rail.prepend(el);
       } else if (el.id === 'plugins-btn' && apps) {
         if (el.parentElement !== apps) apps.appendChild(el);
       } else if (el.parentElement !== rail) {

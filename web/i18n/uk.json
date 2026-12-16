@@ -999,6 +999,7 @@
   "settings.appearance.windowSurface": "Поверхня вікна",
   "settings.appearance.orbWidth": "Ширина",
   "settings.appearance.orbHeight": "Висота",
+  "settings.appearance.orbRadius": "Заокруглення кнопки асистента",
   "settings.appearance.orbPositionHint": "У Dock голосова панель вбудовується в його рядок, переймає його висоту й заокруглення, рухається і ховається разом із ним, до якого б краю екрана не було прикріплено Dock. Ширина, висота та власне автоприховування голосової панелі діють лише в інших положеннях.",
   "settings.appearance.orbBorderHint": "Межа самої панелі.",
   "settings.assistant.aiModel": "Модель ШІ",

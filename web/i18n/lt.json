@@ -999,6 +999,7 @@
   "settings.appearance.windowSurface": "Lango paviršius",
   "settings.appearance.orbWidth": "Plotis",
   "settings.appearance.orbHeight": "Aukštis",
+  "settings.appearance.orbRadius": "Asistento mygtuko apvalumas",
   "settings.appearance.orbPositionHint": "Doke balso juosta įsitaiso doko eilutėje, perima jo aukštį ir užapvalinimą, juda ir slepiasi kartu su juo, kad ir prie kurio ekrano krašto dokas būtų prisegtas. Plotis, aukštis ir balso juostos automatinis slėpimas galioja tik kitose padėtyse.",
   "settings.appearance.orbBorderHint": "Pačios juostos kraštinė.",
   "settings.assistant.aiModel": "DI modelis",

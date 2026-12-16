@@ -999,6 +999,7 @@
   "settings.appearance.windowSurface": "Поверхность окна",
   "settings.appearance.orbWidth": "Ширина",
   "settings.appearance.orbHeight": "Высота",
+  "settings.appearance.orbRadius": "Скругление кнопки ассистента",
   "settings.appearance.orbPositionHint": "В Dock голосовая панель встраивается в его ряд, принимает его высоту и скругление, перемещается и скрывается вместе с ним, у какого бы края экрана ни был закреплён Dock. Ширина, высота и собственное автоскрытие голосовой панели действуют только в остальных положениях.",
   "settings.appearance.orbBorderHint": "Граница самой панели.",
   "settings.assistant.aiModel": "Модель ИИ",

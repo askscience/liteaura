@@ -999,6 +999,7 @@
   "settings.appearance.windowSurface": "Povrch okna",
   "settings.appearance.orbWidth": "Šírka",
   "settings.appearance.orbHeight": "Výška",
+  "settings.appearance.orbRadius": "Zaoblenie tlačidla asistenta",
   "settings.appearance.orbPositionHint": "V Docku sedí hlasová lišta v jeho riadku, preberá jeho výšku a zaoblenie a pohybuje sa aj skrýva spolu s ním, nech je Dock ukotvený pri ktoromkoľvek okraji obrazovky. Šírka, výška a vlastné automatické skrývanie hlasovej lišty platia len v ostatných polohách.",
   "settings.appearance.orbBorderHint": "Orámovanie samotnej lišty.",
   "settings.assistant.aiModel": "Model AI",

@@ -805,8 +805,12 @@ only a bar above it would cover the app's own toolbar.
 A **`split`** bar is cut in two. `#hud-header` stays on the top edge with the
 clock, the weather and the status chips, and `web/js/hudDock.js` moves the
 voice bar, the plugin tray (`.hud-group--apps`) and `#plugins-btn` into
-`#hud-dock`, a `.hud-header-main` pill centred on the bottom edge with the voice
-bar just before it (the Plugins button joins the tray's group, so `isles` draws
+`#hud-dock`, a `.hud-header-main` pill centred on the bottom edge. The voice
+bar is the pill's first icon, an icon-sized square (32 px) before the plugin
+tray that keeps its own look, border and dots; its rounding is
+`orb_radius` (0–50, a circle by default, `--voice-roundness`), Settings →
+Appearance → "Assistant button roundness", shown only while the bar is split
+(the Plugins button joins the tray's group, so `isles` draws
 them as one island and `strip` turns the dock into a second flush strip). The
 elements are moved, not copied: a comment marker stays at each one's place in
 the single bar, and every other position puts it back there, so listeners,

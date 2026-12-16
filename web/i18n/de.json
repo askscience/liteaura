@@ -971,6 +971,7 @@
   "settings.appearance.windowSurface": "Fensteroberfläche",
   "settings.appearance.orbWidth": "Breite",
   "settings.appearance.orbHeight": "Höhe",
+  "settings.appearance.orbRadius": "Rundung der Assistententaste",
   "settings.appearance.orbPositionHint": "Im Dock sitzt die Sprachleiste in dessen Zeile, übernimmt Höhe und Rundung und bewegt sich und verschwindet mit ihm, an welchem Bildschirmrand das Dock auch angedockt ist. Breite, Höhe und das eigene automatische Ausblenden der Sprachleiste gelten nur in den anderen Positionen.",
   "settings.appearance.orbBorderHint": "Rand der Sprachleiste selbst.",
   "settings.assistant.aiModel": "KI-Modell",

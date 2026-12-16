@@ -422,6 +422,20 @@ export function createAppearancePanelSection({ on, cleanups, resources }) {
       orbHeightControl,
     );
 
+    // In a split bar's dock the button is an icon: its rounding is a setting.
+    const orbRadiusControl = slider({
+      min: 0, max: 50, step: 1, value: immersive.orb_radius,
+      onInput: (value) => {
+        orbRadius.value.textContent = `${Math.round(value * 2)}%`;
+        setImmersive({ orb_radius: Number(value) });
+      },
+    });
+    const orbRadius = sliderField(
+      t('settings.appearance.orbRadius', null, 'Assistant button roundness'),
+      `${immersive.orb_radius * 2}%`,
+      orbRadiusControl,
+    );
+
     const orbBorder = select({
       options: [
         { value: 'none', label: t('settings.appearance.orbBorder.none', null, 'None') },
@@ -490,6 +504,7 @@ export function createAppearancePanelSection({ on, cleanups, resources }) {
       dockHideField.classList.toggle('hidden', !split);
       windowMenuField.classList.toggle('hidden', !split);
       dockSize.wrap.classList.toggle('hidden', !split);
+      orbRadius.wrap.classList.toggle('hidden', !split);
     }
     syncSplit();
 
@@ -523,6 +538,7 @@ export function createAppearancePanelSection({ on, cleanups, resources }) {
       field(t('settings.appearance.orbReact', null, 'Dots react to'), orbReact),
       orbWidth.wrap,
       orbHeight.wrap,
+      orbRadius.wrap,
       field(t('settings.appearance.orbBorder', null, 'Voice bar border'), orbBorder, {
         hint: t('settings.appearance.orbBorderHint', null, 'Border of the bar itself.'),
       }),
