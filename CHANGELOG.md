@@ -4,6 +4,12 @@
 
 ### Changed
 
+- The local model learns which of its experts your chats use. Strata records
+  the expert numbers it routes (never the text), and LiteAura turns them
+  into the profile the next start fills the graphics card with, most used
+  first, older use fading. On the Radeon 5500M the first answer after a start
+  found 84.5% of its experts in VRAM instead of 76% and came about 5% faster.
+
 - The local model (Qwen4 through Strata) reads 32K tokens instead of 16K:
   on the Radeon 5500M it reads prompts as fast and answers about 4% slower,
   and a chat goes twice as long before it is summarized. Installed models

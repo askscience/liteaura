@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod ai_profiles;
+pub mod expert_learning;
 pub mod local_ai;
 pub mod local_launch;
 pub mod ai_context;

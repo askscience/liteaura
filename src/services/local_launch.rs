@@ -192,6 +192,12 @@ pub fn spawn_idle_reaper() {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(30)).await;
+            let learn = crate::services::local_ai::Ctx::from_env().learn_dir();
+            match tokio::task::spawn_blocking(move || crate::services::expert_learning::harvest(&learn)).await {
+                Ok(Ok(true)) => tracing::info!("local model: the expert profile learned from recent chats was updated"),
+                Ok(Err(e)) => tracing::debug!("local model: expert learning: {e}"),
+                _ => {}
+            }
             let minutes = crate::services::local_ai::load_settings(
                 &crate::services::local_ai::Ctx::from_env(),
             )

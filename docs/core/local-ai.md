@@ -67,6 +67,47 @@ When the model is ready, a saved AI setup "Qwen4 · local (Strata)"
 `qwen4-35b-a3b`) is made for the user who installed it and applied; "Use
 it" applies it again later.
 
+## Learning which experts the user needs
+
+Qwen4 routes every token through 8 of 256 experts per layer. Strata keeps
+about 2,000 in VRAM on an 8 GB card and the CPU computes the rest. Its
+adaptive cache follows a conversation, but every start (often, with the idle
+stop) begins from `--expert-profile`. `services::expert_learning` makes that
+profile the user's own:
+
+- `write_config` prepares `<data>/learn/` (`base.bin`, the conversion's
+  neutral ranking, and `expert-profile.bin`, the base until something is
+  learned) and the engine runs with `--expert-profile
+  <data>/learn/expert-profile.bin --dump-routing <data>/learn/routing.trace`.
+  If the folder cannot be prepared the engine runs as before, without either.
+- Every 30 s (the idle reaper in `local_launch`) `harvest` reads the trace
+  records written since the last look: per token and layer `i32 layer, i32 k,
+  k ids, k weights`, about 3 KB per generated token. A partial record waits;
+  a damaged one ends the read. The engine writing the file is found by its
+  command line in `/proc`; a different start time means it truncated the
+  file, so the read starts over. With no engine left and everything counted
+  the file is emptied.
+- The counts (`counts.bin`, one `f64` per layer and expert) fade with a
+  half-life of 50,000 generated tokens, so the profile follows a change of
+  use. From 1,000 learned tokens on, `expert-profile.bin` is rewritten
+  (atomically): the used pairs most used first, then the base, then the rest.
+  This is exactly `make_profile.py --reorder` (the ignored
+  `matches_make_profile` test compares the bytes). The engine reads it at its
+  next start.
+- Only expert numbers are stored, never text. A base of another shape (another
+  model) starts the learning over.
+
+Measured on the 5500M with a profile from ten of the user's chats and six
+other chats asked: the first answer after a start found 84.5% of its experts
+in VRAM instead of 76% and generated about 5% faster; the later answers were
+even, the adaptive cache having caught up. The ceiling with 2,011 slots was
+about 86%.
+
+A Strata started by hand can share it: point its `--expert-profile` at
+`~/.local/share/liteaura/strata/learn/expert-profile.bin` and add
+`--dump-routing ~/.local/share/liteaura/strata/learn/routing.trace`; shiny
+harvests the folder either way.
+
 ## Settings › Assistant › Local model
 
 Shown only where it can matter: an RDNA1 card is present, or the package or
@@ -110,3 +151,9 @@ shard, the conversion steps with stand-in tools, a damaged download refused.
 `real_conversion_matches_a_hand_made_one` (ignored; reads 35 GB) converts the
 real shards and compares the trunk view, pack index and profile with a
 hand-made Strata setup.
+
+`cargo test --lib expert_learning`: a profile round trip (the 81,944 bytes of
+Strata's Qwen4 profiles), the ranking order, a partial record and a restarted
+engine, fading counts, a damaged trace and a change of model.
+`matches_make_profile` and `harvest_live` (ignored) compare with
+`make_profile.py` on a real trace and look at a real folder.

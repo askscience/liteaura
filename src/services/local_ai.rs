@@ -143,6 +143,10 @@ impl Ctx {
     fn settings_file(&self) -> PathBuf {
         self.data.join("settings.json")
     }
+    /// Where the engine's routing is learned (`services::expert_learning`).
+    pub fn learn_dir(&self) -> PathBuf {
+        self.data.join("learn")
+    }
     pub fn package_installed(&self) -> bool {
         self.engine().is_file() && self.terminal().join("serve/server.py").is_file()
     }
@@ -322,7 +326,10 @@ pub fn memory_max(ram: u64) -> u64 {
 /// The engine config: what runs well on an 8 GB RDNA1 card. `--prefill 512`
 /// is on purpose (auto picks 1536, 2.4x slower there; **768 faults the GPU**
 /// and ROCm stays dead until a reboot).
-pub fn engine_config(ctx: &Ctx, gpu: &Gpu, ram: u64, idle_minutes: u32) -> serde_json::Value {
+///
+/// With `learn` the engine reads the profile learned from this user's chats
+/// and writes its routing for the next one (`services::expert_learning`).
+pub fn engine_config(ctx: &Ctx, gpu: &Gpu, ram: u64, idle_minutes: u32, learn: bool) -> serde_json::Value {
     let m = ctx.model_dir();
     let ple = m.join(&ctx.shards.last().expect("shards").name);
     let mut env = serde_json::json!({
@@ -333,7 +340,8 @@ pub fn engine_config(ctx: &Ctx, gpu: &Gpu, ram: u64, idle_minutes: u32) -> serde
         env["HSA_OVERRIDE_GFX_VERSION"] = o.clone().into();
     }
     let s = |p: PathBuf| p.to_string_lossy().to_string();
-    serde_json::json!({
+    let profile = if learn { crate::services::expert_learning::profile_path(&ctx.learn_dir()) } else { m.join(PROFILE) };
+    let mut cfg = serde_json::json!({
         "exe": s(ctx.engine()),
         "model_name": MODEL_NAME,
         "args": [
@@ -341,7 +349,7 @@ pub fn engine_config(ctx: &Ctx, gpu: &Gpu, ram: u64, idle_minutes: u32) -> serde
             "--native", s(m.join(TRUNK)),
             "--native-dense-gguf", s(m.join(TRUNK)),
             "--ple-gguf", s(ple),
-            "--expert-profile", s(m.join(PROFILE)),
+            "--expert-profile", s(profile),
             "--expert-cache", "auto",
             "--prefill", "512",
             "--max-context", "32768",
@@ -356,7 +364,14 @@ pub fn engine_config(ctx: &Ctx, gpu: &Gpu, ram: u64, idle_minutes: u32) -> serde
         "env": env,
         "idle_unload_s": idle_minutes as u64 * 60,
         "log": s(ctx.data.join("engine.log")),
-    })
+    });
+    if learn {
+        let trace = crate::services::expert_learning::trace_path(&ctx.learn_dir());
+        let args = cfg["args"].as_array_mut().expect("args");
+        args.push("--dump-routing".into());
+        args.push(s(trace).into());
+    }
+    cfg
 }
 
 /* ── settings ─────────────────────────────────────────────────── */
@@ -732,7 +747,14 @@ fn present_bytes(ctx: &Ctx) -> u64 {
 pub fn write_config(ctx: &Ctx) -> Result<(), String> {
     let hw = hardware(ctx);
     let gpu = hw.gpu.ok_or("no RDNA1 graphics card")?;
-    let cfg = engine_config(ctx, &gpu, hw.ram, load_settings(ctx).idle_minutes);
+    let learn = match crate::services::expert_learning::prepare(&ctx.learn_dir(), &ctx.model_dir().join(PROFILE)) {
+        Ok(()) => true,
+        Err(e) => {
+            tracing::warn!("local model: expert learning is off: {e}");
+            false
+        }
+    };
+    let cfg = engine_config(ctx, &gpu, hw.ram, load_settings(ctx).idle_minutes, learn);
     std::fs::write(ctx.config(), serde_json::to_vec_pretty(&cfg).unwrap()).map_err(|e| e.to_string())
 }
 
@@ -1005,9 +1027,13 @@ mod tests {
         c.shards = shards();
         let hw = hardware(&c);
         assert!(hw.problems.iter().all(|p| p.contains("disk")), "{:?}", hw.problems);
-        let cfg = engine_config(&c, &g[0], 32_000_000 * 1024, 10);
+        let cfg = engine_config(&c, &g[0], 32_000_000 * 1024, 10, true);
         let args: Vec<String> = serde_json::from_value(cfg["args"].clone()).unwrap();
         let at = |k: &str| args[args.iter().position(|a| a == k).unwrap() + 1].clone();
+        assert!(at("--expert-profile").ends_with("learn/expert-profile.bin"));
+        assert!(at("--dump-routing").ends_with("learn/routing.trace"));
+        let plain = engine_config(&c, &g[0], 32_000_000 * 1024, 10, false);
+        assert!(!plain["args"].as_array().unwrap().iter().any(|a| a == "--dump-routing"));
         assert_eq!(at("--prefill"), "512");
         assert_eq!(at("--ram-keep-gib"), "10");
         assert_eq!(cfg["env"]["HSA_OVERRIDE_GFX_VERSION"], "10.1.0");
