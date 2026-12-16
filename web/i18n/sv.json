@@ -972,7 +972,7 @@
   "settings.appearance.orbWidth": "Bredd",
   "settings.appearance.orbHeight": "Höjd",
   "settings.appearance.orbRadius": "Rundning av assistentknappen",
-  "settings.appearance.orbPositionHint": "I Dock sitter röstfältet i Docks rad, tar dess höjd och rundning och flyttas och döljs tillsammans med det, oavsett vilken skärmkant Dock sitter vid. Bredd, höjd och röstfältets egen autohide gäller bara i de andra lägena.",
+  "settings.appearance.orbPositionHint": "I dockan sitter röstfältet i dockans rad, tar dess höjd och rundning och flyttar och döljer sig med den, vid vilken skärmkant dockan än sitter. Med ett delat fält är det den nedre dockans första ikon, rundad som du ställer in nedan. Bredd, höjd och röstfältets eget automatiska döljande gäller bara i de andra lägena.",
   "settings.appearance.orbBorderHint": "Kanten på själva fältet.",
   "settings.assistant.aiModel": "AI-modell",
   "settings.assistant.apiKey": "API-nyckel",

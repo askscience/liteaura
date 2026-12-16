@@ -985,7 +985,7 @@
   "settings.appearance.orbWidth": "Anchura",
   "settings.appearance.orbHeight": "Altura",
   "settings.appearance.orbRadius": "Redondez del botón del asistente",
-  "settings.appearance.orbPositionHint": "En el dock, la barra de voz se integra en su fila, adopta su altura y su redondeo, y se mueve y se oculta con él, en cualquier borde de la pantalla donde esté acoplado. El ancho, el alto y la ocultación automática propia de la barra de voz solo se aplican en las demás posiciones.",
+  "settings.appearance.orbPositionHint": "En el dock, la barra de voz se coloca en su fila, toma su altura y su redondeo, y se mueve y se oculta con él en cualquier borde de la pantalla donde esté. Con la barra dividida es el primer icono del dock inferior, con el redondeo que se ajusta abajo. El ancho, el alto y la ocultación automática propia de la barra de voz solo se aplican en las otras posiciones.",
   "settings.appearance.orbBorderHint": "Borde de la propia barra.",
   "settings.assistant.aiModel": "Modelo de IA",
   "settings.assistant.apiKey": "Clave de API",

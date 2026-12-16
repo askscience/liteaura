@@ -986,7 +986,7 @@
   "settings.appearance.orbWidth": "Lățime",
   "settings.appearance.orbHeight": "Înălțime",
   "settings.appearance.orbRadius": "Rotunjirea butonului asistentului",
-  "settings.appearance.orbPositionHint": "În dock, bara vocală stă în rândul acestuia, îi preia înălțimea și rotunjirea și se mută și se ascunde odată cu el, indiferent de marginea ecranului la care este fixat dock-ul. Lățimea, înălțimea și ascunderea automată proprie a barei vocale se aplică doar în celelalte poziții.",
+  "settings.appearance.orbPositionHint": "În dock, bara vocală stă în rândul lui, îi preia înălțimea și rotunjirea și se mută și se ascunde odată cu el, pe orice margine a ecranului s-ar afla. Cu bara împărțită este prima pictogramă a dock-ului de jos, rotunjită cum e setat mai jos. Lățimea, înălțimea și ascunderea automată proprie a barei vocale se aplică doar în celelalte poziții.",
   "settings.appearance.orbBorderHint": "Chenarul barei propriu-zise.",
   "settings.assistant.aiModel": "Model AI",
   "settings.assistant.apiKey": "Cheie API",

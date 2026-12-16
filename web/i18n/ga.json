@@ -1014,7 +1014,7 @@
   "settings.appearance.orbWidth": "Leithead",
   "settings.appearance.orbHeight": "Airde",
   "settings.appearance.orbRadius": "Cruinneas chnaipe an chúntóra",
-  "settings.appearance.orbPositionHint": "Sa duga, suíonn an barra gutha i ró an duga, glacann sé a airde agus a chúinní cruinne, agus bogann sé agus téann sé i bhfolach leis, cibé imeall den scáileán a bhfuil an duga dugáilte leis. Ní bhaineann an leithead, an airde ná folú uathoibríoch an bharra gutha ach leis na suíomhanna eile.",
+  "settings.appearance.orbPositionHint": "Sa duga, suíonn an barra gutha i ró an duga, glacann sé a airde agus a chruinneas, agus bogann agus folaíonn sé leis, cibé imeall den scáileán a bhfuil an duga air. Le barra scoilte is é an chéad deilbhín den duga íochtair é, cruinnithe mar a shocraítear thíos. Ní bhaineann leithead, airde agus uathfholú an bharra gutha féin ach leis na suíomhanna eile.",
   "settings.appearance.orbBorderHint": "Imeall an bharra féin.",
   "settings.assistant.aiModel": "Múnla AI",
   "settings.assistant.apiKey": "Eochair API",

@@ -986,7 +986,7 @@
   "settings.appearance.orbWidth": "Platums",
   "settings.appearance.orbHeight": "Augstums",
   "settings.appearance.orbRadius": "Asistenta pogas noapaļojums",
-  "settings.appearance.orbPositionHint": "Dokā balss josla atrodas doka rindā, pārņem tā augstumu un noapaļojumu un pārvietojas un slēpjas kopā ar to, lai kurai ekrāna malai doks būtu piestiprināts. Platums, augstums un balss joslas automātiskā slēpšana attiecas tikai uz pārējiem novietojumiem.",
+  "settings.appearance.orbPositionHint": "Dokā balss josla novietojas tā rindā, pārņem tā augstumu un noapaļojumu un pārvietojas un paslēpjas kopā ar to, lai kurā ekrāna malā doks atrastos. Ar sadalītu joslu tā ir apakšējā doka pirmā ikona ar zemāk iestatīto noapaļojumu. Platums, augstums un balss joslas pašas automātiskā paslēpšana attiecas tikai uz citām pozīcijām.",
   "settings.appearance.orbBorderHint": "Pašas joslas apmale.",
   "settings.assistant.aiModel": "MI modelis",
   "settings.assistant.apiKey": "API atslēga",

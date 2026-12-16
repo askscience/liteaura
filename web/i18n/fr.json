@@ -985,7 +985,7 @@
   "settings.appearance.orbWidth": "Largeur",
   "settings.appearance.orbHeight": "Hauteur",
   "settings.appearance.orbRadius": "Arrondi du bouton de l'assistant",
-  "settings.appearance.orbPositionHint": "Dans le dock, la barre vocale s'insère dans sa rangée, en reprend la hauteur et l'arrondi, et se déplace et se masque avec lui, quel que soit le bord de l'écran où le dock est ancré. La largeur, la hauteur et le masquage automatique propre à la barre vocale ne s'appliquent que dans les autres positions.",
+  "settings.appearance.orbPositionHint": "Dans le dock, la barre vocale se place dans sa rangée, en prend la hauteur et l’arrondi, et se déplace et se masque avec lui, quel que soit le bord de l’écran où il se trouve. Avec la barre scindée, c’est la première icône du dock du bas, arrondie comme réglé ci-dessous. La largeur, la hauteur et le masquage automatique propre à la barre vocale ne s’appliquent qu’aux autres positions.",
   "settings.appearance.orbBorderHint": "Bordure de la barre elle-même.",
   "settings.assistant.aiModel": "Modèle d'IA",
   "settings.assistant.apiKey": "Clé d'API",
