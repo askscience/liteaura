@@ -139,28 +139,39 @@ that refuses it reports the error as it is.
 ### Summaries (`services/chat_summary.rs`)
 
 After a turn whose prompt reached `ai_context::summary_threshold` (60% of
-the window, at most 128K tokens: models sold with a million-token window
-recall less well long before its end, and every turn re-sends the history),
-everything but the newest 6 messages is folded into notes, in the
-background. The notes are stored on the conversation (`summary`,
-`summary_upto`, migration 018) and the next turn's history starts with them
-("Notes on the earlier part of this chat"); the replayed agent transcript is
-dropped so the folded messages are not sent again.
+the window, at most 256K tokens: models sold with a million-token window
+recall less well past that; DeepSeek V4's 8-needle MRCR holds above 0.82 up
+to 256K, then falls), everything but the newest 6 messages is folded into
+notes, in the background. The notes are stored on the conversation
+(`summary`, `summary_upto`, migration 018) and the next turn's history
+starts with them ("Notes on the earlier part of this chat"); the replayed
+agent transcript is dropped so the folded messages are not sent again.
 
-The notes are telegraphic and always in English (names, numbers, paths,
-decisions, open tasks; no articles, almost no verbs), at most 350 words.
+The messages are summarized in parts of about 1,800 tokens, each asked for
+about a fifth of its length (`chat_summary::parts`, `summarize_chat`): on a
+long text a small model keeps mostly the last topic, on a short part it
+keeps them all. Earlier notes up to 1,500 tokens are kept as they are,
+longer ones are summarized again with the rest. The summarizer gets only
+its own fixed prompt and the chat's user and assistant messages: no system
+prompt, no tools, no tool output. The notes are telegraphic and always in
+English (names, numbers, paths, decisions, open tasks; no articles, almost
+no verbs); the request repeats "in English" after the text, which small
+models follow better.
+
 They are written by the model chosen in Settings › Assistant › "Model for
 summaries" (`ai.summary_profile` / `ai.summary_model`, any saved setup and
 model), or by the chat's own model. A summarizer on the local Ollama runs
-on the CPU (`num_gpu` 0) with a window sized to the text and `keep_alive` 0,
-so it never takes the Radeon from a local chat model and its memory is
-freed as soon as it answers.
+on the CPU (`num_gpu` 0) with a window sized to the text, stays loaded a
+minute between parts and is unloaded after the last (`keep_alive` 0), so it
+never takes the Radeon from a local chat model.
 
-Measured on this machine (i9-9980HK, CPU only, Italian chats of 4,000 to
-6,700 tokens): `qwen3.5:0.8b` took 30 to 110 s and about 1.8 GB of RAM, and
-its notes invented facts, looped and mistranslated; `qwen3.5:2b` took 75 to
-115 s and about 3 GB, more faithful but terse. The chat's own model is the
-better default.
+Measured on this machine (i9-9980HK, CPU only, three Italian chats of 4,000
+to 6,700 tokens, in parts): `qwen3.5:2b` took 160 to 290 s and about 3 GB
+of RAM and kept every topic in two of three chats, shortening them 4 to 7
+times, with a few made-up details and some Italian left; `qwen3.5:0.8b`
+(about 1.8 GB) copied the chats instead of summarizing them (one came out
+longer than its input), invented events and leaked the prompt. The chat's
+own model is the default.
 
 ### The chat's model selector and gauge
 
@@ -175,7 +186,7 @@ chosen in Settings.
 The ring by the send button fills with the tokens the last request used
 (`context` in the turn's `done` event: `used`, `limit`, `scale`,
 `summary_at`). `scale` is the window, or for a huge window the size whose
-summary point is 128K. It turns orange once the chat gets summarized and
+summary point is 256K. It turns orange once the chat gets summarized and
 red at 85%. It has no tooltip.
 
 ### Local servers started on demand (`services/local_launch.rs`)

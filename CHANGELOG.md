@@ -8,8 +8,8 @@
   server (Strata, vLLM, llama.cpp, LM Studio, Ollama), from a short table
   for APIs that do not say (DeepSeek V4: 1M tokens), or from Settings ›
   Assistant. Requests are kept inside it, and once a chat fills 60% of it
-  (at most 128K tokens) its earlier part is folded into short notes, always
-  in English, that the next turns start from. A small ring by the send
+  (at most 256K tokens) its earlier part is folded into short notes, part by
+  part and always in English, that the next turns start from. A small ring by the send
   button shows how full the chat is, orange once it is summarized and red
   near the end.
 - A model selector at the top of the chat: every saved AI setup with the

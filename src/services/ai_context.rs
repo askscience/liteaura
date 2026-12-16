@@ -27,9 +27,8 @@ const PROMPT_SHARE: f64 = 0.80;
 pub const SUMMARY_AT: f64 = 0.60;
 /// Past this many tokens a chat is summarized whatever the window: models
 /// sold with a million-token window recall less well long before its end
-/// (DeepSeek V4's 8-needle MRCR holds above 0.82 up to 256K, then falls),
-/// and every turn re-sends the whole history.
-pub const SUMMARY_CAP: usize = 128_000;
+/// (DeepSeek V4's 8-needle MRCR holds above 0.82 up to 256K, then falls).
+pub const SUMMARY_CAP: usize = 256_000;
 
 /// The size the chat's gauge measures against: the window, or for a huge
 /// window the size whose summary point is [`SUMMARY_CAP`].

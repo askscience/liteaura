@@ -26,13 +26,14 @@ async fn main() {
     .await
     .unwrap();
     let fold = &rows[..rows.len().saturating_sub(keep)];
-    let text = chat_summary::notes_input("", fold);
+    let parts = chat_summary::parts("", fold);
+    let text: String = parts.concat();
     let ai = ResolvedAi { client: AiClient::Ollama(OllamaClient::new(url.clone(), model.clone())), model: Some(model.clone()) };
     let t = std::time::Instant::now();
-    let notes = chat_summary::summarize(&ai, &url, text.clone()).await;
+    let notes = chat_summary::summarize_chat(&ai, &url, "", fold).await;
     let secs = t.elapsed().as_secs_f32();
     println!("messages folded: {} of {}", fold.len(), rows.len());
-    println!("input: {} chars, ~{} tokens", text.chars().count(), ai_context::estimate_tokens(&text));
+    println!("input: {} chars, ~{} tokens, {} parts", text.chars().count(), ai_context::estimate_tokens(&text), parts.len());
     match notes {
         Ok(n) => {
             println!("time: {secs:.1} s");

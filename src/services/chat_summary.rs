@@ -28,14 +28,25 @@ pub const PREF_SUMMARY_MODEL: &str = "ai.summary_model";
 /// Messages kept word for word after the summary.
 const KEEP_RECENT: usize = 6;
 
-/// The longest summary asked for, in words.
-const SUMMARY_WORDS: usize = 350;
+/// A ceiling on one part's notes, in tokens, only against a model that loops.
+const NOTES_MAX_TOKENS: usize = 1_200;
+
+/// The chat is summarized in parts of about this many tokens: a small model
+/// keeps every topic of a short part, where on a long text it mostly keeps
+/// the last one.
+const PART_TOKENS: usize = 1_800;
+
+/// Earlier notes up to this size are kept as they are; longer ones are
+/// summarized again with the rest.
+const OLD_KEEP_TOKENS: usize = 1_500;
 
 const PROMPT: &str = "Compress the conversation below into notes another AI will read to continue it.\n\
 Style: caveman telegraph. No articles, no politeness, almost no verbs, fragments, arrows (→), short labels.\n\
-Keep: names, numbers, dates, file paths, URLs, commands, what user asked, what was done, results, decisions, open tasks, user preferences and corrections.\n\
+Cover every topic of the conversation, in order. For each: what user asked, what was done, results, decisions, open tasks.\n\
+Keep exact: names, numbers, dates, file paths, URLs, commands, user preferences and corrections.\n\
 Drop: greetings, chit-chat, repeated content, reasoning, tool output already summarized by a result.\n\
-Write in English, whatever language the conversation uses. At most {words} words. Output only the notes.";
+This is one part of a longer conversation. About {words} words: everything important, nothing else.\n\
+Write in English, whatever language the conversation uses. Output only the notes.";
 
 /// The summary the next turn starts from, if the chat has one.
 pub async fn current(pool: &SqlitePool, conversation_id: &str) -> Option<(String, i64)> {
@@ -104,7 +115,6 @@ pub async fn maybe_summarize(
     let new_upto = fold.last().map(|r| r.0).unwrap_or(upto);
 
     let fold_text: Vec<(String, String)> = fold.iter().map(|(_, r, c)| (r.clone(), c.clone())).collect();
-    let text = notes_input(&old, &fold_text);
 
     // The model for summaries, else the chat's own.
     let profile = pref(pool, user_id, PREF_SUMMARY_PROFILE).await;
@@ -115,7 +125,7 @@ pub async fn maybe_summarize(
         crate::services::ai::resolve_choice(pool, ollama, user_id, &profile, &model).await
     };
     let ai = chosen.as_ref().unwrap_or(chat);
-    let notes = match summarize(ai, ollama_url, text).await {
+    let notes = match summarize_chat(ai, ollama_url, &old, &fold_text).await {
         Ok(n) => n,
         Err(e) => {
             tracing::warn!("chat summary failed: {e}");
@@ -145,27 +155,61 @@ pub async fn maybe_summarize(
     );
 }
 
-/// What the summarizer reads: the earlier notes, then the messages.
-pub fn notes_input(old: &str, messages: &[(String, String)]) -> String {
-    let mut text = String::new();
-    if !old.trim().is_empty() {
-        text.push_str("EARLIER NOTES:\n");
-        text.push_str(old.trim());
-        text.push_str("\n\n");
+/// The parts the summarizer reads, in order: earlier notes too long to keep
+/// as they are, then the messages, grouped up to [`PART_TOKENS`].
+pub fn parts(old: &str, messages: &[(String, String)]) -> Vec<String> {
+    let mut parts = Vec::new();
+    if ai_context::estimate_tokens(old) > OLD_KEEP_TOKENS {
+        parts.push(format!("EARLIER NOTES:\n{}\n", old.trim()));
     }
+    let mut part = String::new();
     for (role, content) in messages {
         // A long tool dump says little a summary needs; its head does.
         let content: String = content.chars().take(4_000).collect();
-        text.push_str(if role == "user" { "USER: " } else { "AI: " });
-        text.push_str(content.trim());
-        text.push('\n');
+        let line = format!("{}{}\n", if role == "user" { "USER: " } else { "AI: " }, content.trim());
+        if !part.is_empty()
+            && ai_context::estimate_tokens(&part) + ai_context::estimate_tokens(&line) > PART_TOKENS
+        {
+            parts.push(std::mem::take(&mut part));
+        }
+        part.push_str(&line);
     }
-    text
+    if !part.is_empty() {
+        parts.push(part);
+    }
+    parts
 }
 
-/// Notes for `text` from `ai`: the newest part of it when it does not fit
-/// the summarizer's window.
-pub async fn summarize(ai: &ResolvedAi, ollama_url: &str, mut text: String) -> Result<String, String> {
+/// Notes for the earlier notes `old` and `messages`, part by part, each
+/// asked for about a fifth of its length.
+pub async fn summarize_chat(
+    ai: &ResolvedAi,
+    ollama_url: &str,
+    old: &str,
+    messages: &[(String, String)],
+) -> Result<String, String> {
+    let mut notes = Vec::new();
+    if !old.trim().is_empty() && ai_context::estimate_tokens(old) <= OLD_KEEP_TOKENS {
+        notes.push(old.trim().to_string());
+    }
+    let parts = parts(old, messages);
+    let last = parts.len().saturating_sub(1);
+    for (i, part) in parts.into_iter().enumerate() {
+        let words = (ai_context::estimate_tokens(&part) / 5).clamp(30, 400);
+        notes.push(summarize(ai, ollama_url, part, words, i == last).await?);
+    }
+    Ok(notes.join("\n"))
+}
+
+/// Notes for one part, in about `words` words (`last`: the summarizer may
+/// be unloaded after it).
+pub async fn summarize(
+    ai: &ResolvedAi,
+    ollama_url: &str,
+    mut text: String,
+    words: usize,
+    last: bool,
+) -> Result<String, String> {
     let limit = ai_context::limit_for(&ai.client, ai.model.as_deref(), ollama_url, 0).await;
     let room = ai_context::prompt_budget(limit).saturating_sub(800);
     if ai_context::estimate_tokens(&text) > room {
@@ -173,22 +217,20 @@ pub async fn summarize(ai: &ResolvedAi, ollama_url: &str, mut text: String) -> R
         let chars: Vec<char> = text.chars().collect();
         text = chars[chars.len().saturating_sub(keep)..].iter().collect();
     }
-    let system = PROMPT.replace("{words}", &SUMMARY_WORDS.to_string());
+    let system = PROMPT.replace("{words}", &words.to_string());
+    let tail = format!("{text}\n\n---\nNow the notes for this part, in English, telegraph style, each fact once:");
     let notes = match &ai.client {
         crate::services::ai::AiClient::Ollama(c) => {
             let model = ai.model.clone().unwrap_or_else(|| c.default_model().to_string());
-            let needed = ai_context::estimate_tokens(&system) + ai_context::estimate_tokens(&text) + SUMMARY_WORDS * 3;
-            ollama_notes(ollama_url, &model, &system, &text, needed.min(limit.max(2048))).await?
+            let needed = ai_context::estimate_tokens(&system) + ai_context::estimate_tokens(&tail) + NOTES_MAX_TOKENS;
+            ollama_notes(ollama_url, &model, &system, &tail, needed.min(limit.max(2048)), last).await?
         }
         crate::services::ai::AiClient::OpenAi(_) => ai
             .client
             .chat_quick(
-                vec![
-                    ("system".to_string(), system),
-                    ("user".to_string(), format!("{text}\n\n---\nNow the notes, in English, telegraph style, each fact once:")),
-                ],
+                vec![("system".to_string(), system), ("user".to_string(), tail)],
                 ai.model.as_deref(),
-                (SUMMARY_WORDS * 2) as u32,
+                NOTES_MAX_TOKENS as u32,
             )
             .await
             .map_err(|e| e.to_string())?,
@@ -201,19 +243,20 @@ pub async fn summarize(ai: &ResolvedAi, ollama_url: &str, mut text: String) -> R
 }
 
 /// One summary on the local Ollama: on the CPU (`num_gpu` 0), with a window
-/// just large enough (`num_ctx`), unloaded when done (`keep_alive` 0).
-async fn ollama_notes(base: &str, model: &str, system: &str, text: &str, ctx: usize) -> Result<String, String> {
+/// just large enough (`num_ctx`), unloaded after the last part (`keep_alive`
+/// 0; a minute between parts).
+async fn ollama_notes(base: &str, model: &str, system: &str, text: &str, ctx: usize, last: bool) -> Result<String, String> {
     let num_ctx = ctx.div_ceil(1024) * 1024;
     let body = serde_json::json!({
         "model": model,
         "messages": [
             { "role": "system", "content": system },
-            { "role": "user", "content": format!("{text}\n\n---\nNow the notes, in English, telegraph style, each fact once:") },
+            { "role": "user", "content": text },
         ],
         "stream": false,
         "think": false,
-        "keep_alive": 0,
-        "options": { "num_ctx": num_ctx, "num_gpu": 0, "num_predict": SUMMARY_WORDS * 3, "temperature": 0.2, "repeat_penalty": 1.15 },
+        "keep_alive": if last { serde_json::json!(0) } else { serde_json::json!("1m") },
+        "options": { "num_ctx": num_ctx, "num_gpu": 0, "num_predict": NOTES_MAX_TOKENS, "temperature": 0.2, "repeat_penalty": 1.15 },
     });
     let res = reqwest::Client::new()
         .post(format!("{}/api/chat", base.trim_end_matches('/')))
