@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Chat summaries written by a model that always reasons first (such as
+  LFM2.5 on Ollama) no longer contain its reasoning: it is asked for
+  separately, and any left in the answer is dropped.
+
 ### Changed
 
 - The local model learns which of its experts your chats use. Strata records

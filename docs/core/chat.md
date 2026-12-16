@@ -163,7 +163,11 @@ summaries" (`ai.summary_profile` / `ai.summary_model`, any saved setup and
 model), or by the chat's own model. A summarizer on the local Ollama runs
 on the CPU (`num_gpu` 0) with a window sized to the text, stays loaded a
 minute between parts and is unloaded after the last (`keep_alive` 0), so it
-never takes the Radeon from a local chat model.
+never takes the Radeon from a local chat model. A model that always reasons
+before it writes (Ollama lists "thinking" in its capabilities, e.g.
+`lfm2.5:8b`) is asked with `think` on and 3,000 more tokens, so the
+reasoning stays out of the notes; any `<think>…</think>` left in an answer
+is dropped (`strip_thinking`).
 
 Measured on this machine (i9-9980HK, CPU only, three Italian chats of 4,000
 to 6,700 tokens, in parts): `qwen3.5:2b` took 160 to 290 s and about 3 GB

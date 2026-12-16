@@ -30,6 +30,8 @@ const KEEP_RECENT: usize = 6;
 
 /// A ceiling on one part's notes, in tokens, only against a model that loops.
 const NOTES_MAX_TOKENS: usize = 1_200;
+/// Extra room for a model that always reasons before it writes.
+const THINK_TOKENS: usize = 3_000;
 
 /// The chat is summarized in parts of about this many tokens: a small model
 /// keeps every topic of a short part, where on a long text it mostly keeps
@@ -222,8 +224,10 @@ pub async fn summarize(
     let notes = match &ai.client {
         crate::services::ai::AiClient::Ollama(c) => {
             let model = ai.model.clone().unwrap_or_else(|| c.default_model().to_string());
-            let needed = ai_context::estimate_tokens(&system) + ai_context::estimate_tokens(&tail) + NOTES_MAX_TOKENS;
-            ollama_notes(ollama_url, &model, &system, &tail, needed.min(limit.max(2048)), last).await?
+            let thinks = ollama_thinks(ollama_url, &model).await;
+            let out = NOTES_MAX_TOKENS + if thinks { THINK_TOKENS } else { 0 };
+            let needed = ai_context::estimate_tokens(&system) + ai_context::estimate_tokens(&tail) + out;
+            ollama_notes(ollama_url, &model, &system, &tail, needed.min(limit.max(2048)), out, thinks, last).await?
         }
         crate::services::ai::AiClient::OpenAi(_) => ai
             .client
@@ -235,7 +239,7 @@ pub async fn summarize(
             .await
             .map_err(|e| e.to_string())?,
     };
-    let notes = notes.trim().to_string();
+    let notes = strip_thinking(&notes);
     if notes.is_empty() {
         return Err("the model wrote no notes".into());
     }
@@ -245,7 +249,48 @@ pub async fn summarize(
 /// One summary on the local Ollama: on the CPU (`num_gpu` 0), with a window
 /// just large enough (`num_ctx`), unloaded after the last part (`keep_alive`
 /// 0; a minute between parts).
-async fn ollama_notes(base: &str, model: &str, system: &str, text: &str, ctx: usize, last: bool) -> Result<String, String> {
+/// Whether an Ollama model reasons (`capabilities` holds "thinking"). Such
+/// a model may reason even when asked not to; with `think` on, Ollama keeps
+/// the reasoning out of the answer.
+async fn ollama_thinks(base: &str, model: &str) -> bool {
+    let res = reqwest::Client::new()
+        .post(format!("{}/api/show", base.trim_end_matches('/')))
+        .timeout(std::time::Duration::from_secs(10))
+        .json(&serde_json::json!({ "model": model }))
+        .send()
+        .await;
+    let Ok(res) = res else { return false };
+    let v: serde_json::Value = res.json().await.unwrap_or_default();
+    v["capabilities"].as_array().is_some_and(|c| c.iter().any(|x| x == "thinking"))
+}
+
+/// The notes without any reasoning a model left in its answer
+/// (`<think>…</think>`; an unclosed one runs to the end).
+pub fn strip_thinking(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("<think>") {
+        out.push_str(&rest[..i]);
+        rest = match rest[i..].find("</think>") {
+            Some(j) => &rest[i + j + "</think>".len()..],
+            None => "",
+        };
+    }
+    out.push_str(rest);
+    out.trim().to_string()
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn ollama_notes(
+    base: &str,
+    model: &str,
+    system: &str,
+    text: &str,
+    ctx: usize,
+    out: usize,
+    thinks: bool,
+    last: bool,
+) -> Result<String, String> {
     let num_ctx = ctx.div_ceil(1024) * 1024;
     let body = serde_json::json!({
         "model": model,
@@ -254,9 +299,9 @@ async fn ollama_notes(base: &str, model: &str, system: &str, text: &str, ctx: us
             { "role": "user", "content": text },
         ],
         "stream": false,
-        "think": false,
+        "think": thinks,
         "keep_alive": if last { serde_json::json!(0) } else { serde_json::json!("1m") },
-        "options": { "num_ctx": num_ctx, "num_gpu": 0, "num_predict": NOTES_MAX_TOKENS, "temperature": 0.2, "repeat_penalty": 1.15 },
+        "options": { "num_ctx": num_ctx, "num_gpu": 0, "num_predict": out, "temperature": 0.2, "repeat_penalty": 1.15 },
     });
     let res = reqwest::Client::new()
         .post(format!("{}/api/chat", base.trim_end_matches('/')))
@@ -270,4 +315,18 @@ async fn ollama_notes(base: &str, model: &str, system: &str, text: &str, ctx: us
     }
     let v: serde_json::Value = res.json().await.map_err(|e| e.to_string())?;
     Ok(v["message"]["content"].as_str().unwrap_or_default().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_thinking;
+
+    #[test]
+    fn reasoning_left_in_the_answer_is_dropped() {
+        assert_eq!(strip_thinking("<think>\nplan\n</think>\n- user: asks X"), "- user: asks X");
+        assert_eq!(strip_thinking("- a\n<think>more"), "- a");
+        assert_eq!(strip_thinking("<think>only reasoning, cut off"), "");
+        assert_eq!(strip_thinking("- a <think>x</think> - b"), "- a  - b");
+        assert_eq!(strip_thinking("  - plain notes  "), "- plain notes");
+    }
 }
