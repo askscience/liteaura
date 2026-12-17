@@ -86,13 +86,16 @@ function hideComposeInput() {
   syncFieldPlaceholder();
 }
 
-/** While an answer runs the field stays: what is typed steers the answer. */
+/** While an answer runs the field stays, empty: what is typed steers the answer. */
 function syncFieldPlaceholder() {
   if (!field) return;
-  const key = isSending ? 'chat.steerPlaceholder' : 'chat.askAnything';
-  const fallback = isSending ? 'Add something while it works…' : 'Ask anything…';
-  field.dataset.i18nPlaceholder = key;
-  field.placeholder = t(key, null, fallback);
+  if (isSending) {
+    delete field.dataset.i18nPlaceholder;
+    field.placeholder = '';
+    return;
+  }
+  field.dataset.i18nPlaceholder = 'chat.askAnything';
+  field.placeholder = t('chat.askAnything', null, 'Ask anything…');
 }
 
 /* ── Bubble conversation (text mode only) ─────────────────── */

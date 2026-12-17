@@ -17,6 +17,9 @@
 
 ### Changed
 
+- While the assistant works, the chat field shows no placeholder text
+  (it said "Add something while it works…").
+
 - Chat summaries are working notes under fixed headings: the goal, the
   user's open requests in their own words, rules, decisions, what is done,
   under way and blocked, the next moves, the files and the facts the work

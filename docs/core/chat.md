@@ -309,8 +309,7 @@ waiting, and the voice bar's accent ring breathes (`<html data-agent-asks>`,
 `web/css/sphere.css`) until the question is answered or the turn ends.
 
 **Writing while it works (steering).** The field stays usable during an
-answer (send yields to stop; the placeholder says "Add something while it
-works…"). What is typed shows in the thread at that point and goes to
+answer (send yields to stop; the field shows no placeholder meanwhile). What is typed shows in the thread at that point and goes to
 `POST /api/agent/steer {turn_id, message}`; `TurnRegistry::steer` queues it
 on the running turn of that user. The runner hands queued messages to the
 model before its next step, marked `[The user, while you work]`, and stores
