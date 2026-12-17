@@ -323,8 +323,23 @@ and the model goes on. A message too late for the turn (404, or returned in
 model repeating itself, a tool call that cannot be read twice in a row) gets
 one last call with the tools off, asking the model to say what it did, what
 it found and what is left (`closing_reply` in `agent_runner.rs`). An
-unreadable tool call first gets one retry with a note. Only if the closing
+unreadable tool call is asked for again, twice at most. Only if the closing
 call fails does a short translated fallback say the work stopped.
+
+**Hints on a failed tool call** (`services/tool_hints.rs`, `error_hint` in
+`agent_runner.rs`). Every failed call gets one line of correct use, each
+time it fails, so the model can fix the call and go on:
+
+- a call that errored: `Correct use:` and the tool's example call from its
+  docs, or else the first docs line that names it (with its parameters);
+- a made-up name: the three closest real names (shared words first, then
+  fewest edits) and the first one's use;
+- a call that could not be read: the exact JSON format and, when the broken
+  text names a known tool, that tool's use.
+
+Nothing is listed by hand: names come from the tool registry and the core
+skill, uses from the docs each plugin already ships, so a tool added later
+is covered as soon as its plugin documents it.
 
 **Asking from a window.** `askInChat(text)` (exported by `textInput.js`) opens
 the chat and sends `text` as the user's own message, so the request, its tool

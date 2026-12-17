@@ -9,6 +9,12 @@
   chat's selector lists them, and picking another restarts the server with
   it on the same port once the answer in progress is done.
 
+- A tool call that fails gets one line of correct use from the tool's own
+  docs, each time; a made-up tool name gets the closest real names; a call
+  that cannot be read gets the exact format and, when it shows which tool
+  it meant, that tool's use, and is asked for again twice at most. It works
+  for any plugin's tools, including ones added later.
+
 ### Changed
 
 - Chat summaries are working notes under fixed headings: the goal, the

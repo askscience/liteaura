@@ -6,6 +6,7 @@ pub mod local_launch;
 pub mod ai_context;
 pub mod chat_summary;
 pub mod tool_docs;
+pub mod tool_hints;
 pub mod ai_switch;
 pub mod screen_lock;
 pub mod audio;

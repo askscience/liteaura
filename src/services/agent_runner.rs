@@ -515,7 +515,8 @@ where
     let mut repeats = 0usize;
     let mut stuck = false;
     // A reply that was only an unreadable tool call gets one more try.
-    let mut unreadable_retried = false;
+    // A call that could not be read is asked for again, twice at most.
+    let mut unreadable_retries = 0usize;
     // The model summarized the conversation instead of working: told once.
     let mut summary_nudged = false;
     // Answers the model gave before a steering message made it go on.
@@ -676,12 +677,14 @@ where
                         // never pretend with a canned "Done.". Ask once for a
                         // readable call or a plain answer; after that the
                         // closing summary below speaks for the turn.
-                        if !unreadable_retried {
-                            unreadable_retried = true;
+                        if unreadable_retries < 2 {
+                            unreadable_retries += 1;
+                            let meant = crate::services::tool_hints::guess_action(trimmed, &known_tool_names(state));
+                            let usage = meant.as_deref().and_then(|a| usage_line(state, a));
                             continuation_messages.push(("assistant".to_string(), trimmed.to_string()));
                             continuation_messages.push((
                                 "user".to_string(),
-                                "[Note] That tool call could not be read, so nothing ran. Call the tool again in the documented format, or answer the user in plain words.".to_string(),
+                                crate::services::tool_hints::unreadable_note(usage.as_deref()),
                             ));
                             continue;
                         }
@@ -1199,6 +1202,12 @@ where
                     }
                 }
                 let unknown = outcome.result == "error" && is_unknown_action(&outcome.data);
+                // A failed call: one line of correct use, every time, even when
+                // the full docs were given earlier in the turn. A made-up name:
+                // the real ones nearby.
+                if outcome.result == "error" {
+                    note.push_str(&error_hint(state, &outcome.action, unknown));
+                }
                 if unknown {
                     let names: Vec<String> =
                         state.plugins.list().into_iter().map(|m| m.name).collect();
@@ -1295,7 +1304,14 @@ where
                     result: "error".into(),
                     data: None,
                 });
-                let note = describe_tool_step(&action, "error", &json!({ "error": e.to_string() }));
+                let mut note = describe_tool_step(&action, "error", &json!({ "error": e.to_string() }));
+                let unknown = e.to_string().contains("Unknown action");
+                note.push_str(&error_hint(state, &action, unknown));
+                if unknown {
+                    note.push_str(
+                        "\nThere is no tool by that name. Use a tool name exactly as listed; do not invent names.",
+                    );
+                }
                 let card = crate::services::tool_cards::card_record(
                     &action,
                     "error",
@@ -1370,6 +1386,52 @@ where
         interrupted,
         context_used,
     })
+}
+
+/// The hint added to a failed call: one line of correct use, every time,
+/// even when the full docs were given earlier in the turn; for a made-up
+/// name, the real ones nearby and the first one's use.
+fn error_hint(state: &AppState, action: &str, unknown: bool) -> String {
+    if !unknown {
+        return usage_line(state, action).map(|u| format!("\nCorrect use: {u}")).unwrap_or_default();
+    }
+    let near = crate::services::tool_hints::closest(action, &known_tool_names(state), 3);
+    let mut hint = String::new();
+    if !near.is_empty() {
+        hint.push_str(&format!("\nNo tool is called {action}. Closest names: {}.", near.join(", ")));
+    }
+    if let Some(u) = near.first().and_then(|n| usage_line(state, n)) {
+        hint.push_str(&format!("\nCorrect use: {u}"));
+    }
+    hint
+}
+
+/// Every tool the model can call: the plugins' and the core skill's.
+fn known_tool_names(state: &AppState) -> Vec<String> {
+    let mut names = state.plugins.tools().list();
+    for a in crate::services::tool_docs::example_actions(&crate::api::agent::load_core_skill()) {
+        if !names.contains(&a) {
+            names.push(a);
+        }
+    }
+    names
+}
+
+/// One example of a correct call of `action`, from its plugin's docs or the
+/// core skill; `None` when the docs show none.
+fn usage_line(state: &AppState, action: &str) -> Option<String> {
+    let owner = state.plugins.tools().owner_of(action);
+    let docs = if !owner.is_empty() && owner != "core" {
+        let skills = state.plugins.skills_for(&owner);
+        if skills.trim().is_empty() {
+            state.plugins.tools().skills_markdown_for(&std::collections::BTreeSet::from([owner]))
+        } else {
+            skills
+        }
+    } else {
+        crate::api::agent::load_core_skill()
+    };
+    crate::services::tool_hints::usage_from_docs(&docs, action)
 }
 
 /// Whether a failed step failed because the tool name does not exist.
