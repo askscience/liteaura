@@ -99,7 +99,11 @@ into the closed stream are dropped.
 
 The page notices the lost stream (a read error, or the stream ending without
 its `done` event), keeps its working look without any message, and polls `GET /api/agent/turn/:id` every 4 s. The answer is
-`{ known, running, conversation_id }`, for the turn's owner only. When the
+`{ known, running, conversation_id, approvals, asks }`, for the turn's owner
+only. `approvals` and `asks` are the cards the turn is waiting on
+(`ApprovalRegistry::pending_for_turn`, `AskRegistry::pending_for_turn`): the
+page shows each one once (cards carry `data-request-id`), so a turn parked on
+"Allow?" is not stuck behind a lost stream. When the
 turn is no longer running (or no longer known), the page opens that
 conversation and reloads it from the database.
 

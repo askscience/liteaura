@@ -295,8 +295,12 @@ window.addEventListener('app:notification-action', (e) => {
 });
 
 function makeApprovalCard(approval) {
+  // Shown once: a lost stream's poll can hand the same request again.
+  const same = shownCard(approval.requestId);
+  if (same) return same;
   const card = document.createElement('div');
   card.className = 'compose-approval';
+  if (approval.requestId) card.dataset.requestId = approval.requestId;
   card.setAttribute('role', 'group');
   card.setAttribute('aria-label', approvalTitle(approval.action));
 
@@ -447,8 +451,12 @@ function expireApprovalCards() {
  * ────────────────────────────────────────────────────────── */
 
 /** An `ask` event of the running turn. */
+function shownCard(requestId) {
+  return requestId ? conversationEl?.querySelector(`[data-request-id="${CSS.escape(requestId)}"]`) : null;
+}
+
 function showAskCard(ask) {
-  if (!conversationEl) return;
+  if (!conversationEl || shownCard(ask.request_id)) return;
   const live = makeAskCard(ask, {
     send: async (reply) => {
       const res = await respondToAsk({
@@ -462,6 +470,7 @@ function showAskCard(ask) {
     onSettled: syncAsking,
   });
   if (!live) return;
+  if (ask.request_id) live.card.dataset.requestId = ask.request_id;
   conversationEl.insertBefore(live.card, liveCardAnchor());
   askCards.add(live);
   void cardEnter(live.card);

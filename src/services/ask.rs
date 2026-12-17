@@ -171,6 +171,7 @@ pub enum AskOutcome {
 struct Pending {
     turn_id: String,
     traveler_id: String,
+    content: AskContent,
     sender: oneshot::Sender<AskReply>,
 }
 
@@ -193,7 +194,7 @@ impl Drop for PendingGuard<'_> {
 }
 
 impl AskRegistry {
-    fn request(&self, turn_id: &str, traveler_id: &str) -> (String, oneshot::Receiver<AskReply>) {
+    fn request(&self, turn_id: &str, traveler_id: &str, content: AskContent) -> (String, oneshot::Receiver<AskReply>) {
         let request_id = uuid::Uuid::new_v4().to_string();
         let (sender, receiver) = oneshot::channel();
         self.lock().insert(
@@ -201,6 +202,7 @@ impl AskRegistry {
             Pending {
                 turn_id: turn_id.to_string(),
                 traveler_id: traveler_id.to_string(),
+                content,
                 sender,
             },
         );
@@ -228,6 +230,15 @@ impl AskRegistry {
 
     pub fn discard(&self, request_id: &str) {
         self.lock().remove(request_id);
+    }
+
+    /// The cards a turn is waiting on, for a page whose stream was lost.
+    pub fn pending_for_turn(&self, turn_id: &str, traveler_id: &str) -> Vec<AskPrompt> {
+        self.lock()
+            .iter()
+            .filter(|(_, p)| p.turn_id == turn_id && p.traveler_id == traveler_id)
+            .map(|(id, p)| AskPrompt { request_id: id.clone(), content: p.content.clone() })
+            .collect()
     }
 }
 
@@ -276,7 +287,7 @@ impl AskGate {
         if !self.interactive {
             return if self.voice { AskOutcome::Aloud } else { AskOutcome::Unavailable };
         }
-        let (request_id, receiver) = self.registry.request(&self.turn_id, &self.traveler_id);
+        let (request_id, receiver) = self.registry.request(&self.turn_id, &self.traveler_id, content.clone());
         let _pending = PendingGuard { registry: &self.registry, request_id: request_id.clone() };
         (self.emit)(AskPrompt { request_id, content });
 
@@ -374,10 +385,21 @@ mod tests {
         assert!(registry.lock().is_empty(), "an answered question leaves nothing behind");
     }
 
+    #[test]
+    fn pending_cards_are_listed_for_their_turn_and_owner() {
+        let registry = AskRegistry::default();
+        let (id, _rx) = registry.request("turn", "user", AskContent::new(AskKind::Question, AskLine::plain("Which?")));
+        let listed = registry.pending_for_turn("turn", "user");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].request_id, id);
+        assert!(registry.pending_for_turn("turn", "someone-else").is_empty());
+        assert!(registry.pending_for_turn("other", "user").is_empty());
+    }
+
     #[tokio::test]
     async fn another_account_or_turn_cannot_answer() {
         let registry = AskRegistry::default();
-        let (request_id, _receiver) = registry.request("turn", "user");
+        let (request_id, _receiver) = registry.request("turn", "user", AskContent::new(AskKind::Question, AskLine::plain("Which?")));
         assert!(!registry.resolve("turn", &request_id, "someone-else", AskReply::default()));
         assert!(!registry.resolve("other-turn", &request_id, "user", AskReply::default()));
         assert!(!registry.resolve("turn", "unknown", "user", AskReply::default()));

@@ -1598,6 +1598,11 @@ pub async fn handle_agent_turn(
             "known": status.is_some(),
             "running": status.as_ref().is_some_and(|s| s.running),
             "conversation_id": status.and_then(|s| s.conversation_id),
+            // Cards the turn waits on: the lost stream never showed them.
+            "approvals": state.approvals.pending_for_turn(&turn_id, &traveler.id).into_iter()
+                .map(|a| serde_json::json!({ "request_id": a.request_id, "action": a.action, "command": a.command }))
+                .collect::<Vec<_>>(),
+            "asks": state.asks.pending_for_turn(&turn_id, &traveler.id),
         },
     }))
 }

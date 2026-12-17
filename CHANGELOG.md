@@ -17,6 +17,9 @@
 
 ### Fixed
 
+- An approval or question card sent while the connection was down now shows
+  up anyway: the page asks for the cards the turn is waiting on, so an install
+  or a command no longer waits forever for an "Allow" nobody can see.
 - The assistant no longer stops at "Now I'll write the engine…" without
   writing anything. A tool call holding code was dropped when the code had a
   brace inside a string or a Python escape like `\'`; such calls are now read,

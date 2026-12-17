@@ -406,14 +406,26 @@ const LOST_WAIT_MS = 2 * 60 * 60 * 1000;
  * hand back its chat. Network failures while asking just retry. `null` when
  * the turn was stopped or replaced meanwhile.
  */
-async function waitForLostTurn(turn) {
+async function waitForLostTurn(turn, onApproval, onAsk) {
   const until = Date.now() + LOST_WAIT_MS;
+  const shown = new Set();
   while (Date.now() < until) {
     if (activeTurn !== turn) return null;
     try {
       const res = await apiFetch(`/api/agent/turn/${encodeURIComponent(turn.id)}`);
       const d = res?.data;
       if (d && (!d.known || !d.running)) return d.conversation_id || turn.conversationId || currentConversationId();
+      // A card the turn waits on that the lost stream never showed.
+      for (const a of d?.approvals || []) {
+        if (shown.has(a.request_id)) continue;
+        shown.add(a.request_id);
+        onApproval?.({ requestId: a.request_id, action: a.action, command: a.command, turnId: turn.id });
+      }
+      for (const q of d?.asks || []) {
+        if (shown.has(q.request_id)) continue;
+        shown.add(q.request_id);
+        onAsk?.({ ...q, type: 'ask', turnId: turn.id });
+      }
     } catch (_) {
       // Still offline: try again.
     }
@@ -741,7 +753,7 @@ export async function sendToAgentCompose(message, context, { onStream, onDone, o
     if (e?.lost || e instanceof TypeError) {
       // The answer goes on on the machine: keep the working look, wait for
       // it, then show the chat as saved.
-      const conversationId = await waitForLostTurn(turn);
+      const conversationId = await waitForLostTurn(turn, onApproval, onAsk);
       if (conversationId === null || activeTurn !== turn) return null;
       if (conversationId) setCurrentConversation(conversationId);
       onRecovered?.();

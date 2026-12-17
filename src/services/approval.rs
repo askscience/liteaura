@@ -51,6 +51,8 @@ struct Pending {
     turn_id: String,
     traveler_id: String,
     conversation_id: String,
+    action: String,
+    command: String,
     sender: oneshot::Sender<Decision>,
 }
 
@@ -203,6 +205,8 @@ impl ApprovalRegistry {
         turn_id: &str,
         traveler_id: &str,
         conversation_id: &str,
+        action: &str,
+        command: &str,
     ) -> (String, oneshot::Receiver<Decision>) {
         let request_id = uuid::Uuid::new_v4().to_string();
         let (sender, receiver) = oneshot::channel();
@@ -212,6 +216,8 @@ impl ApprovalRegistry {
                 turn_id: turn_id.to_string(),
                 traveler_id: traveler_id.to_string(),
                 conversation_id: conversation_id.to_string(),
+                action: action.to_string(),
+                command: command.to_string(),
                 sender,
             },
         );
@@ -241,6 +247,21 @@ impl ApprovalRegistry {
         }
         let _ = entry.sender.send(if allow { Decision::Allow } else { Decision::Deny });
         Some(conversation_id)
+    }
+
+    /// The cards a turn is waiting on, for a page whose stream was lost.
+    pub fn pending_for_turn(&self, turn_id: &str, traveler_id: &str) -> Vec<ApprovalPrompt> {
+        self.pending
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, p)| p.turn_id == turn_id && p.traveler_id == traveler_id)
+            .map(|(id, p)| ApprovalPrompt {
+                request_id: id.clone(),
+                action: p.action.clone(),
+                command: p.command.clone(),
+            })
+            .collect()
     }
 
     /// Drop a request the runner no longer waits for (turn stopped, stream
@@ -321,6 +342,8 @@ impl ApprovalGate {
             &self.turn_id,
             &self.traveler_id,
             &self.conversation_id,
+            action,
+            command,
         );
         let _pending = PendingGuard {
             registry: &self.registry,
@@ -451,7 +474,7 @@ mod tests {
     #[tokio::test]
     async fn another_traveler_cannot_answer_the_prompt() {
         let registry = ApprovalRegistry::default();
-        let (request_id, mut receiver) = registry.request("turn-1", "user-1", "chat-1");
+        let (request_id, mut receiver) = registry.request("turn-1", "user-1", "chat-1", "terminal_exec", "ls");
         assert!(registry
             .resolve("turn-1", &request_id, "user-2", true, false)
             .is_none());
