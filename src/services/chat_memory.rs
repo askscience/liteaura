@@ -100,6 +100,9 @@ pub async fn recent_history_window(
     .fetch_all(pool)
     .await
     .map_err(AppError::Database)?;
+    // A reply in which the model summarized the chat by itself goes no
+    // further: sent back, it invites another one.
+    rows.retain(|(role, content)| !(role == "assistant" && crate::services::chat_summary::is_self_summary(content)));
     if !summary.trim().is_empty() {
         rows.insert(
             0,

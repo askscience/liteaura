@@ -141,22 +141,65 @@ that refuses it reports the error as it is.
 After a turn whose prompt reached `ai_context::summary_threshold` (60% of
 the window, at most 256K tokens: models sold with a million-token window
 recall less well past that; DeepSeek V4's 8-needle MRCR holds above 0.82 up
-to 256K, then falls), everything but the newest 6 messages is folded into
-notes, in the background. The notes are stored on the conversation
-(`summary`, `summary_upto`, migration 018) and the next turn's history
-starts with them ("Notes on the earlier part of this chat"); the replayed
-agent transcript is dropped so the folded messages are not sent again.
+to 256K, then falls), or that left more than 40 messages since the last
+summary (the history window sends no more), the earlier part is folded into
+notes in the background. The newest messages stay word for word: about
+15,000 tokens of them (15% of a small window, at most 20 messages, from a
+user message on, at least the last exchange; `chat_summary::keep_count`).
+The notes are stored on the conversation (`summary`, `summary_upto`,
+migration 018) and the next turn's history starts with them ("Notes on the
+earlier part of this chat"); the replayed agent transcript is dropped so the
+folded messages are not sent again.
 
-The messages are summarized in parts of about 1,800 tokens, each asked for
-about a fifth of its length (`chat_summary::parts`, `summarize_chat`): on a
-long text a small model keeps mostly the last topic, on a short part it
-keeps them all. Earlier notes up to 1,500 tokens are kept as they are,
-longer ones are summarized again with the rest. The summarizer gets only
-its own fixed prompt and the chat's user and assistant messages: no system
-prompt, no tools, no tool output. The notes are telegraphic and always in
-English (names, numbers, paths, decisions, open tasks; no articles, almost
-no verbs); the request repeats "in English" after the text, which small
-models follow better.
+The notes follow fixed headings (`chat_summary::HEADINGS`): GOAL, USER
+ASKED (open requests in the user's exact words), RULES, DECIDED, DONE,
+DOING, BLOCKED, NEXT (numbered), FILES (at most 12 paths, commands or URLs)
+and FACTS. A model that picks the chat up needs to know where the work
+stands, not only what was said. The lines under each heading are
+telegraphic and always in English (names, numbers, paths, error text,
+whether work is saved, committed or published; no articles, almost no
+verbs). Notes that miss most headings are asked for once more
+(`well_formed`).
+
+A second summary updates the first instead of adding to it: the current
+notes and the newer messages go in together, newer messages win, finished
+work moves from DOING to DONE, solved blockers and answered requests go.
+What the summarizer reads is shortened only as far as it must to fit one
+part (`chat_summary::parts`): as it is, then long messages cut to their head
+and tail, then the assistant's answers cut to a line. Only when even that
+does not fit is it read in parts, each updating the notes the part before
+left. A part is up to 24,000 tokens (less when the summarizer's window is
+small), 1,800 for a model on the local Ollama, where a small model keeps
+every topic of a short part and only the last of a long one. The summarizer
+gets only its own fixed prompt and the chat's user and assistant messages:
+no system prompt, no tools, no tool output.
+
+Measured with DeepSeek on three long chats of this machine (5,000 to 7,000
+tokens folded at once): 4 to 7 s, notes of 600 to 1,000 tokens with all
+headings, against 15 to 22 s and 1,700 to 3,800 tokens for the earlier
+free-form notes in 1,800-token parts. Updating notes from the first half
+with the second half took 9 to 13 s and moved finished work to DONE.
+
+#### Replies that summarize the chat
+
+A model deep in a long piece of work sometimes answers with a hand-over
+summary of the whole conversation instead (`<analysis>…</analysis>` then a
+`<summary>` with "Primary Request", "Pending Tasks", "Next Step"…; seen with
+DeepSeek and Qwen4, 12,000 to 24,000 characters each). Such a reply is not
+an answer (`chat_summary::is_self_summary`): the agent loop tells the model
+once to go on with the request instead, and a second one ends the turn with
+the closing reply. Replies of this kind already stored stay in the chat but
+are never sent back to the model, nor summarized: copied forward, each one
+invited the next.
+
+#### Long turns
+
+Inside one turn every step sends all the tool results so far. Once ten long
+results (over 2,000 characters) have piled up, all but the five newest are
+cut to their head and tail with a note that the tool can be run again for
+the rest (`agent_steps::clip_old_results`). Cuts come five at a time, not at
+every step: each one changes the conversation from that point on, and a
+server's prompt cache reads it again from there.
 
 They are written by the model chosen in Settings › Assistant › "Model for
 summaries" (`ai.summary_profile` / `ai.summary_model`, any saved setup and

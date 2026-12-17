@@ -882,8 +882,76 @@ pub fn messages_char_count(messages: &[(String, String)]) -> usize {
     messages.iter().map(|(_, c)| c.len()).sum()
 }
 
+/// A tool result longer than this is cut once it is no longer among the
+/// newest ones.
+const RESULT_CLIP_AT: usize = 2_000;
+const RESULT_HEAD: usize = 1_200;
+const RESULT_TAIL: usize = 500;
+/// Long results kept whole, the newest ones.
+const RESULTS_WHOLE: usize = 5;
+/// Older results are cut this many at a time: each cut changes the
+/// conversation from that point on, and a server's prompt cache has to read
+/// it again from there, so cuts come in batches, not at every step.
+const RESULTS_BATCH: usize = 5;
+const RESULT_CUT_MARK: &str = "characters of this result cut; run the tool again if you need them";
+
+/// In a long turn, cut the older tool results (`[Done] …` notes) to their
+/// head and tail, keeping the [`RESULTS_WHOLE`] newest long ones whole. A
+/// model reading its fortieth step does not need the full listing of its
+/// third, and every step sends all of them again. Returns whether anything
+/// was cut.
+pub fn clip_old_results(messages: &mut [(String, String)]) -> bool {
+    let long: Vec<usize> = messages
+        .iter()
+        .enumerate()
+        .filter(|(_, (role, c))| {
+            role == "user" && c.starts_with("[Done]") && c.chars().count() > RESULT_CLIP_AT && !c.contains(RESULT_CUT_MARK)
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if long.len() < RESULTS_WHOLE + RESULTS_BATCH {
+        return false;
+    }
+    for &i in &long[..long.len() - RESULTS_WHOLE] {
+        let chars: Vec<char> = messages[i].1.chars().collect();
+        let head: String = chars[..RESULT_HEAD].iter().collect();
+        let tail: String = chars[chars.len() - RESULT_TAIL..].iter().collect();
+        messages[i].1 = format!(
+            "{head}\n[… {} {RESULT_CUT_MARK} …]\n{tail}",
+            chars.len() - RESULT_HEAD - RESULT_TAIL
+        );
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn older_tool_results_are_cut_in_batches() {
+        let result = |n: usize| ("user".to_string(), format!("[Done] terminal_exec: {}", "x".repeat(n)));
+        let mut m = vec![("system".to_string(), "rules".to_string())];
+        for _ in 0..9 {
+            m.push(("assistant".to_string(), "{\"action\":\"terminal_exec\"}".to_string()));
+            m.push(result(5_000));
+        }
+        m.push(("user".to_string(), "[Done] short".to_string()));
+        // Nine long results: not yet a batch past the five kept whole.
+        assert!(!super::clip_old_results(&mut m));
+        m.push(("assistant".to_string(), "{}".to_string()));
+        m.push(result(5_000));
+        assert!(super::clip_old_results(&mut m));
+        let cut = m.iter().filter(|(_, c)| c.contains(super::RESULT_CUT_MARK)).count();
+        assert_eq!(cut, 5);
+        // The newest five stay whole, and the short one is untouched.
+        assert!(m.iter().rev().filter(|(r, c)| r == "user" && c.len() > 5_000).count() == 5);
+        assert!(m.iter().any(|(_, c)| c == "[Done] short"));
+        let cut_one = m.iter().find(|(_, c)| c.contains(super::RESULT_CUT_MARK)).unwrap();
+        assert!(cut_one.1.starts_with("[Done] terminal_exec: ") && cut_one.1.len() < 2_000);
+        // Nothing new to cut until another batch has piled up.
+        assert!(!super::clip_old_results(&mut m));
+    }
+
 
     use super::*;
     use serde_json::json;

@@ -7,11 +7,33 @@
 //!
 //! The notes are written by the model chosen for summaries in Settings ›
 //! Assistant (`ai.summary_profile` / `ai.summary_model`), or by the chat's
-//! own model when none is chosen. They are telegraphic on purpose: names,
-//! numbers, decisions and open tasks, almost no verbs or articles. The
-//! reader is another model, and every word kept is a token the next turns
-//! pay for. They are always in English: the reader understands it whatever
-//! the chat's language, and English costs the fewest tokens.
+//! own model when none is chosen. They follow fixed headings ([`HEADINGS`]):
+//! the goal, the user's open requests in their own words, rules, decisions,
+//! what is done, under way and blocked, the next moves, the files and the
+//! facts the work depends on. A model that picks up the chat needs to know
+//! where the work stands, not only what was said. Under each heading the
+//! lines are telegraphic: names, numbers, paths, almost no verbs or
+//! articles. The reader is another model, and every word kept is a token
+//! the next turns pay for. They are always in English: the reader
+//! understands it whatever the chat's language, and English costs the
+//! fewest tokens.
+//!
+//! A second summary updates the first rather than adding notes after it:
+//! finished work moves to DONE, solved blockers and answered requests go.
+//! A long stretch is read in parts, each one updating the notes the part
+//! before left. What is read is shortened only as far as needed
+//! ([`parts`]): long messages to their head and tail, then the assistant's
+//! answers to a line, so most chats go in one part.
+//!
+//! The newest messages stay word for word, about [`KEEP_TOKENS`] of them.
+//! A chat is summarized when its prompt passes
+//! [`ai_context::summary_threshold`], or when it has more messages than the
+//! history window sends, so nothing falls out unsummarized.
+//!
+//! A reply in which the model summarized the conversation by itself
+//! (`<analysis>`/`<summary>` blocks, see [`is_self_summary`]) is neither
+//! summarized nor sent back to the model: copied forward, such a reply
+//! invites another one, turn after turn.
 //!
 //! A summarizer on the local Ollama runs on the CPU with a window sized to
 //! the text and is unloaded as soon as it answers: a local chat model (Strata
@@ -25,30 +47,102 @@ use crate::services::ollama::OllamaClient;
 pub const PREF_SUMMARY_PROFILE: &str = "ai.summary_profile";
 pub const PREF_SUMMARY_MODEL: &str = "ai.summary_model";
 
-/// Messages kept word for word after the summary.
-const KEEP_RECENT: usize = 6;
+/// The newest messages kept word for word after the summary, in tokens (at
+/// most 15% of a small window, and at most [`KEEP_MAX_MESSAGES`] messages).
+pub const KEEP_TOKENS: usize = 15_000;
+const KEEP_MAX_MESSAGES: usize = 20;
 
-/// A ceiling on one part's notes, in tokens, only against a model that loops.
-const NOTES_MAX_TOKENS: usize = 1_200;
+/// A chat with more messages than this since its summary is summarized: the
+/// history window sends no more (`api::agent` asks for 40).
+const FOLD_AT_MESSAGES: usize = 40;
+
+/// A ceiling on the notes, in tokens, only against a model that loops.
+const NOTES_MAX_TOKENS: usize = 1_800;
 /// Extra room for a model that always reasons before it writes.
 const THINK_TOKENS: usize = 3_000;
 
-/// The chat is summarized in parts of about this many tokens: a small model
-/// keeps every topic of a short part, where on a long text it mostly keeps
-/// the last one.
-const PART_TOKENS: usize = 1_800;
+/// A model on the local Ollama reads the chat in parts of about this many
+/// tokens: a small model keeps every topic of a short part, where on a long
+/// text it mostly keeps the last one.
+const SMALL_PART_TOKENS: usize = 1_800;
+/// Other summarizers read up to this much at once.
+const PART_TOKENS: usize = 24_000;
 
-/// Earlier notes up to this size are kept as they are; longer ones are
-/// summarized again with the rest.
-const OLD_KEEP_TOKENS: usize = 1_500;
+/// The headings of the notes, in order.
+pub const HEADINGS: &[&str] = &["GOAL", "USER ASKED", "RULES", "DECIDED", "DONE", "DOING", "BLOCKED", "NEXT", "FILES", "FACTS"];
 
-const PROMPT: &str = "Compress the conversation below into notes another AI will read to continue it.\n\
-Style: caveman telegraph. No articles, no politeness, almost no verbs, fragments, arrows (→), short labels.\n\
-Cover every topic of the conversation, in order. For each: what user asked, what was done, results, decisions, open tasks.\n\
-Keep exact: names, numbers, dates, file paths, URLs, commands, user preferences and corrections.\n\
-Drop: greetings, chit-chat, repeated content, reasoning, tool output already summarized by a result.\n\
-This is one part of a longer conversation. About {words} words: everything important, nothing else.\n\
-Write in English, whatever language the conversation uses. Output only the notes.";
+const PROMPT: &str = "You keep the working notes of a chat between a user and an AI assistant. \
+Another AI will read only these notes and the newest messages, then carry on the work.\n\
+Write the notes under these headings, in this order, each heading alone on its line, then short lines starting with \"- \":\n\
+GOAL: what the user is after, one or two lines\n\
+USER ASKED: requests not yet done or answered, in the user's exact words\n\
+RULES: preferences, limits and corrections the user gave\n\
+DECIDED: choices made, with the reason in a few words\n\
+DONE: finished work\n\
+DOING: work under way\n\
+BLOCKED: what stops progress, and why\n\
+NEXT: the next actions, numbered\n\
+FILES: at most 12 paths, commands or URLs the work depends on, most important first, a few words each\n\
+FACTS: anything else the next AI needs and could not find again by itself\n\
+Under an empty heading write \"- none\".\n\
+Style: caveman telegraph. No articles, no politeness, almost no verbs, fragments, arrows (→). Each fact once.\n\
+Keep exact: names, numbers, dates, paths, commands, error text, URLs, and whether work is saved, committed or published.\n\
+Leave out: greetings, chit-chat, the assistant's reasoning, long tool output, what the files themselves say.\n\
+English only, whatever language the chat uses. Do not call tools, do not answer the user, do not mention these notes. Output only the notes.";
+
+/// The request for notes on `part`, updating `old` when there are notes.
+fn request(old: &str, part: &str) -> String {
+    if old.trim().is_empty() {
+        format!("MESSAGES:\n{part}\n---\nNow the notes, under the headings, in English, telegraph style.")
+    } else {
+        format!(
+            "CURRENT NOTES:\n{}\n\nNEWER MESSAGES:\n{part}\n---\nNow the notes again, with the newer messages folded in. \
+Newer messages win: move finished work from DOING to DONE, drop solved blockers and answered requests, \
+keep what is still true. Same headings, in English, telegraph style.",
+            old.trim()
+        )
+    }
+}
+
+const NUDGE: &str = "Those notes do not follow the headings. Write them again: each heading \
+(GOAL, USER ASKED, RULES, DECIDED, DONE, DOING, BLOCKED, NEXT, FILES, FACTS) alone on its line, \
+short \"- \" lines under it. No tools, nothing else.";
+
+/// Whether `notes` follow [`HEADINGS`]: most of them, GOAL and NEXT among them.
+pub fn well_formed(notes: &str) -> bool {
+    let has = |h: &str| {
+        notes.lines().any(|l| {
+            let l = l.trim().trim_start_matches('#').trim().trim_matches('*').trim();
+            l.strip_prefix(h).is_some_and(|rest| rest.trim_start().starts_with(':') || rest.trim().is_empty())
+        })
+    };
+    has("GOAL") && has("NEXT") && HEADINGS.iter().filter(|h| has(h)).count() >= 7
+}
+
+/// Whether a reply is the model summarizing the conversation by itself
+/// instead of answering: an `<analysis>` block, or a `<summary>` block laid
+/// out as a hand-over ("Primary Request", "Pending Tasks", "Next Step"…).
+pub fn is_self_summary(reply: &str) -> bool {
+    let t = reply.trim_start();
+    if t.starts_with("<analysis>") {
+        return true;
+    }
+    if !reply.contains("<summary>") {
+        return false;
+    }
+    const MARKS: &[&str] = &[
+        "Primary Request",
+        "Key Technical Concepts",
+        "Files and Code Sections",
+        "Pending Tasks",
+        "Current Work",
+        "Next Step",
+        "Errors and fixes",
+        "All user messages",
+        "Problem Solving",
+    ];
+    MARKS.iter().filter(|m| reply.contains(*m)).count() >= 2
+}
 
 /// The summary the next turn starts from, if the chat has one.
 pub async fn current(pool: &SqlitePool, conversation_id: &str) -> Option<(String, i64)> {
@@ -90,7 +184,7 @@ pub async fn maybe_summarize(
     used: usize,
     limit: usize,
 ) {
-    if limit == 0 || used < ai_context::summary_threshold(limit) {
+    if limit == 0 {
         return;
     }
     let (old, upto) = current(pool, conversation_id).await.unwrap_or_default();
@@ -110,13 +204,21 @@ pub async fn maybe_summarize(
             return;
         }
     };
-    if rows.len() <= KEEP_RECENT {
+    if used < ai_context::summary_threshold(limit) && rows.len() <= FOLD_AT_MESSAGES {
         return;
     }
-    let fold = &rows[..rows.len() - KEEP_RECENT];
+    let kept = keep_count(&rows, limit);
+    if kept >= rows.len() {
+        return;
+    }
+    let fold = &rows[..rows.len() - kept];
     let new_upto = fold.last().map(|r| r.0).unwrap_or(upto);
 
-    let fold_text: Vec<(String, String)> = fold.iter().map(|(_, r, c)| (r.clone(), c.clone())).collect();
+    let fold_text: Vec<(String, String)> = fold
+        .iter()
+        .filter(|(_, r, c)| !(r == "assistant" && is_self_summary(c)))
+        .map(|(_, r, c)| (r.clone(), c.clone()))
+        .collect();
 
     // The model for summaries, else the chat's own.
     let profile = pref(pool, user_id, PREF_SUMMARY_PROFILE).await;
@@ -157,21 +259,86 @@ pub async fn maybe_summarize(
     );
 }
 
-/// The parts the summarizer reads, in order: earlier notes too long to keep
-/// as they are, then the messages, grouped up to [`PART_TOKENS`].
-pub fn parts(old: &str, messages: &[(String, String)]) -> Vec<String> {
-    let mut parts = Vec::new();
-    if ai_context::estimate_tokens(old) > OLD_KEEP_TOKENS {
-        parts.push(format!("EARLIER NOTES:\n{}\n", old.trim()));
+/// How many of the newest `rows` stay word for word: up to [`KEEP_TOKENS`]
+/// (15% of a small window) and [`KEEP_MAX_MESSAGES`], from a user message
+/// on, and never fewer than the last exchange. All of them when there is
+/// nothing before the last exchange.
+pub fn keep_count<T>(rows: &[(T, String, String)], limit: usize) -> usize {
+    let budget = KEEP_TOKENS.min(limit * 15 / 100);
+    let mut used = 0;
+    let mut n = 0;
+    for (_, _, content) in rows.iter().rev() {
+        let t = ai_context::estimate_tokens(content);
+        if n >= 2 && (used + t > budget || n >= KEEP_MAX_MESSAGES) {
+            break;
+        }
+        used += t;
+        n += 1;
     }
+    let mut n = n.min(rows.len());
+    // Start the kept part on a user message.
+    while n < rows.len() && n > 0 && rows[rows.len() - n].1 != "user" {
+        n += 1;
+    }
+    // Everything fits: fold all but the last exchange.
+    if n >= rows.len() {
+        if let Some(i) = rows.iter().rposition(|r| r.1 == "user").filter(|i| *i > 0) {
+            n = rows.len() - i;
+        }
+    }
+    n
+}
+
+/// Characters a long message keeps when the text is shortened: its head and tail.
+const CLIP_HEAD: usize = 1_400;
+const CLIP_TAIL: usize = 600;
+/// What an assistant answer keeps at the shortest level.
+const ANSWER_LINE: usize = 300;
+
+/// The messages as the summarizer reads them, shortened to `level`: 0 as
+/// they are, 1 long messages cut to their head and tail, 2 the assistant's
+/// answers cut to a line as well.
+fn render(messages: &[(String, String)], level: u8) -> Vec<String> {
+    messages
+        .iter()
+        .map(|(role, content)| {
+            let content = content.trim();
+            let content = match (level, role.as_str()) {
+                (0, _) => content.to_string(),
+                (2, "assistant") => clip(content, ANSWER_LINE, 0),
+                _ => clip(content, CLIP_HEAD, CLIP_TAIL),
+            };
+            format!("{}{}\n", if role == "user" { "USER: " } else { "AI: " }, content)
+        })
+        .collect()
+}
+
+fn clip(text: &str, head: usize, tail: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= head + tail + 40 {
+        return text.to_string();
+    }
+    let h: String = chars[..head].iter().collect();
+    let t: String = chars[chars.len() - tail..].iter().collect();
+    format!("{h} […{} chars cut…] {t}", chars.len() - head - tail)
+}
+
+/// The parts the summarizer reads, in order. The text is shortened only as
+/// far as it takes to fit in one part of `budget` tokens; when even the
+/// shortest level does not fit, long messages are cut and the rest is split
+/// into parts of `budget`.
+pub fn parts(messages: &[(String, String)], budget: usize) -> Vec<String> {
+    for level in 0..=2 {
+        let lines = render(messages, level);
+        let text: String = lines.concat();
+        if ai_context::estimate_tokens(&text) <= budget {
+            return if text.is_empty() { Vec::new() } else { vec![text] };
+        }
+    }
+    let mut parts = Vec::new();
     let mut part = String::new();
-    for (role, content) in messages {
-        // A long tool dump says little a summary needs; its head does.
-        let content: String = content.chars().take(4_000).collect();
-        let line = format!("{}{}\n", if role == "user" { "USER: " } else { "AI: " }, content.trim());
-        if !part.is_empty()
-            && ai_context::estimate_tokens(&part) + ai_context::estimate_tokens(&line) > PART_TOKENS
-        {
+    for line in render(messages, 1) {
+        if !part.is_empty() && ai_context::estimate_tokens(&part) + ai_context::estimate_tokens(&line) > budget {
             parts.push(std::mem::take(&mut part));
         }
         part.push_str(&line);
@@ -182,68 +349,93 @@ pub fn parts(old: &str, messages: &[(String, String)]) -> Vec<String> {
     parts
 }
 
-/// Notes for the earlier notes `old` and `messages`, part by part, each
-/// asked for about a fifth of its length.
+/// How much one part may hold for this summarizer: little for a small model
+/// on the local Ollama, else what its window leaves after the notes, up to
+/// [`PART_TOKENS`].
+pub async fn part_budget(ai: &ResolvedAi, ollama_url: &str) -> usize {
+    if matches!(ai.client, crate::services::ai::AiClient::Ollama(_)) {
+        return SMALL_PART_TOKENS;
+    }
+    let limit = ai_context::limit_for(&ai.client, ai.model.as_deref(), ollama_url, 0).await;
+    ai_context::prompt_budget(limit)
+        .saturating_sub(2 * NOTES_MAX_TOKENS + 1_500)
+        .clamp(SMALL_PART_TOKENS, PART_TOKENS)
+}
+
+/// The notes `old` brought up to date with `messages`, one part at a time,
+/// each part updating the notes the part before left.
 pub async fn summarize_chat(
     ai: &ResolvedAi,
     ollama_url: &str,
     old: &str,
     messages: &[(String, String)],
 ) -> Result<String, String> {
-    let mut notes = Vec::new();
-    if !old.trim().is_empty() && ai_context::estimate_tokens(old) <= OLD_KEEP_TOKENS {
-        notes.push(old.trim().to_string());
-    }
-    let parts = parts(old, messages);
+    let budget = part_budget(ai, ollama_url).await;
+    let parts = parts(messages, budget);
     let last = parts.len().saturating_sub(1);
+    let mut notes = old.trim().to_string();
     for (i, part) in parts.into_iter().enumerate() {
-        let words = (ai_context::estimate_tokens(&part) / 5).clamp(30, 400);
-        notes.push(summarize(ai, ollama_url, part, words, i == last).await?);
+        notes = summarize(ai, ollama_url, &notes, &part, i == last).await?;
     }
-    Ok(notes.join("\n"))
+    Ok(notes)
 }
 
-/// Notes for one part, in about `words` words (`last`: the summarizer may
-/// be unloaded after it).
+/// The notes `old` updated with one part (`last`: the summarizer may be
+/// unloaded after it). Notes that ignore the headings are asked for once more.
 pub async fn summarize(
     ai: &ResolvedAi,
     ollama_url: &str,
-    mut text: String,
-    words: usize,
+    old: &str,
+    part: &str,
     last: bool,
 ) -> Result<String, String> {
     let limit = ai_context::limit_for(&ai.client, ai.model.as_deref(), ollama_url, 0).await;
-    let room = ai_context::prompt_budget(limit).saturating_sub(800);
-    if ai_context::estimate_tokens(&text) > room {
+    let room = ai_context::prompt_budget(limit).saturating_sub(2 * NOTES_MAX_TOKENS + 800);
+    let mut part = part.to_string();
+    if ai_context::estimate_tokens(&part) > room {
         let keep = room * 3;
-        let chars: Vec<char> = text.chars().collect();
-        text = chars[chars.len().saturating_sub(keep)..].iter().collect();
+        let chars: Vec<char> = part.chars().collect();
+        part = chars[chars.len().saturating_sub(keep)..].iter().collect();
     }
-    let system = PROMPT.replace("{words}", &words.to_string());
-    let tail = format!("{text}\n\n---\nNow the notes for this part, in English, telegraph style, each fact once:");
+    let mut messages = vec![("system".to_string(), PROMPT.to_string()), ("user".to_string(), request(old, &part))];
+    let mut notes = notes_once(ai, ollama_url, &messages, limit, last).await?;
+    if !well_formed(&notes) {
+        tracing::info!("chat summary: notes without the headings, asking once more");
+        messages.push(("assistant".to_string(), notes.clone()));
+        messages.push(("user".to_string(), NUDGE.to_string()));
+        let again = notes_once(ai, ollama_url, &messages, limit, last).await?;
+        if !again.is_empty() {
+            notes = again;
+        }
+    }
+    if notes.is_empty() {
+        return Err("the model wrote no notes".into());
+    }
+    Ok(notes)
+}
+
+async fn notes_once(
+    ai: &ResolvedAi,
+    ollama_url: &str,
+    messages: &[(String, String)],
+    limit: usize,
+    last: bool,
+) -> Result<String, String> {
     let notes = match &ai.client {
         crate::services::ai::AiClient::Ollama(c) => {
             let model = ai.model.clone().unwrap_or_else(|| c.default_model().to_string());
             let thinks = ollama_thinks(ollama_url, &model).await;
             let out = NOTES_MAX_TOKENS + if thinks { THINK_TOKENS } else { 0 };
-            let needed = ai_context::estimate_tokens(&system) + ai_context::estimate_tokens(&tail) + out;
-            ollama_notes(ollama_url, &model, &system, &tail, needed.min(limit.max(2048)), out, thinks, last).await?
+            let needed = ai_context::estimate_messages(messages) + out;
+            ollama_notes(ollama_url, &model, messages, needed.min(limit.max(2048)), out, thinks, last).await?
         }
         crate::services::ai::AiClient::OpenAi(_) => ai
             .client
-            .chat_quick(
-                vec![("system".to_string(), system), ("user".to_string(), tail)],
-                ai.model.as_deref(),
-                NOTES_MAX_TOKENS as u32,
-            )
+            .chat_quick(messages.to_vec(), ai.model.as_deref(), NOTES_MAX_TOKENS as u32)
             .await
             .map_err(|e| e.to_string())?,
     };
-    let notes = strip_thinking(&notes);
-    if notes.is_empty() {
-        return Err("the model wrote no notes".into());
-    }
-    Ok(notes)
+    Ok(strip_thinking(&notes))
 }
 
 /// One summary on the local Ollama: on the CPU (`num_gpu` 0), with a window
@@ -284,8 +476,7 @@ pub fn strip_thinking(text: &str) -> String {
 async fn ollama_notes(
     base: &str,
     model: &str,
-    system: &str,
-    text: &str,
+    messages: &[(String, String)],
     ctx: usize,
     out: usize,
     thinks: bool,
@@ -294,10 +485,10 @@ async fn ollama_notes(
     let num_ctx = ctx.div_ceil(1024) * 1024;
     let body = serde_json::json!({
         "model": model,
-        "messages": [
-            { "role": "system", "content": system },
-            { "role": "user", "content": text },
-        ],
+        "messages": messages
+            .iter()
+            .map(|(role, content)| serde_json::json!({ "role": role, "content": content }))
+            .collect::<Vec<_>>(),
         "stream": false,
         "think": thinks,
         "keep_alive": if last { serde_json::json!(0) } else { serde_json::json!("1m") },
@@ -319,7 +510,70 @@ async fn ollama_notes(
 
 #[cfg(test)]
 mod tests {
-    use super::strip_thinking;
+    use super::*;
+
+    #[test]
+    fn notes_follow_the_headings() {
+        let good = "GOAL:\n- fix zip\nUSER ASKED:\n- none\nRULES:\n- none\nDECIDED:\n- none\nDONE:\n- a\nDOING:\n- b\nBLOCKED:\n- none\nNEXT:\n1. c\nFILES:\n- none\nFACTS:\n- none";
+        assert!(well_formed(good));
+        assert!(well_formed(&good.replace("GOAL:", "## GOAL").replace("NEXT:", "**NEXT:**")));
+        assert!(!well_formed("- user asks zip → AI lists files → ok"));
+        assert!(!well_formed(&good.replace("NEXT:", "LATER:")));
+    }
+
+    #[test]
+    fn a_reply_that_summarizes_the_chat_is_recognized() {
+        assert!(is_self_summary("<analysis>\nLet me reconstruct the conversation chronologically"));
+        assert!(is_self_summary(
+            "Here it is.\n<summary>\n1. Primary Request and Intent: ...\n7. Pending Tasks: ...\n</summary>"
+        ));
+        assert!(!is_self_summary("The <summary> tag in your HTML is fine."));
+        assert!(!is_self_summary("I found three zip files in Downloads."));
+    }
+
+    fn rows(sizes: &[(&str, usize)]) -> Vec<(i64, String, String)> {
+        sizes.iter().enumerate().map(|(i, (r, n))| (i as i64, r.to_string(), "x".repeat(*n))).collect()
+    }
+
+    #[test]
+    fn the_newest_messages_are_kept_by_size() {
+        // Forty short messages: twenty kept, from a user message on.
+        let short: Vec<(&str, usize)> = (0..40).map(|i| (if i % 2 == 0 { "user" } else { "assistant" }, 30)).collect();
+        assert_eq!(keep_count(&rows(&short), 1_000_000), 20);
+        // Long answers: only what fits in 15% of a 32K window (~4,900 tokens).
+        let long: Vec<(&str, usize)> = (0..10).map(|i| (if i % 2 == 0 { "user" } else { "assistant" }, 6_000)).collect();
+        assert_eq!(keep_count(&rows(&long), 32_768), 2);
+        // The kept part never opens with an answer.
+        let mixed = rows(&[("user", 30), ("assistant", 30), ("user", 30), ("assistant", 30_000), ("assistant", 30)]);
+        let n = keep_count(&mixed, 1_000_000);
+        assert_eq!(mixed[mixed.len() - n].1, "user");
+        // Everything fits: all but the last exchange is folded.
+        let few = rows(&[("user", 30), ("assistant", 30), ("user", 30), ("assistant", 30)]);
+        assert_eq!(keep_count(&few, 1_000_000), 2);
+    }
+
+    #[test]
+    fn the_text_is_shortened_only_as_far_as_it_must() {
+        let msgs = vec![
+            ("user".to_string(), "u".repeat(5_000)),
+            ("assistant".to_string(), "a".repeat(9_000)),
+        ];
+        // Fits whole.
+        let p = parts(&msgs, 10_000);
+        assert_eq!(p.len(), 1);
+        assert!(!p[0].contains("chars cut"));
+        // Long messages cut to head and tail.
+        let p = parts(&msgs, 1_500);
+        assert_eq!(p.len(), 1);
+        assert!(p[0].contains("chars cut"));
+        // Answers down to a line.
+        let p = parts(&msgs, 800);
+        assert_eq!(p.len(), 1);
+        assert!(p[0].lines().nth(1).unwrap().len() < 400);
+        // Nothing fits: parts.
+        let many: Vec<(String, String)> = (0..30).map(|_| ("user".to_string(), "w ".repeat(1_500))).collect();
+        assert!(parts(&many, 1_800).len() > 1);
+    }
 
     #[test]
     fn reasoning_left_in_the_answer_is_dropped() {

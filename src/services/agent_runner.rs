@@ -516,6 +516,8 @@ where
     let mut stuck = false;
     // A reply that was only an unreadable tool call gets one more try.
     let mut unreadable_retried = false;
+    // The model summarized the conversation instead of working: told once.
+    let mut summary_nudged = false;
     // Answers the model gave before a steering message made it go on.
     let mut earlier_replies: Vec<String> = Vec::new();
 
@@ -592,6 +594,8 @@ where
             ));
             vec![(ask.action, ask.params)]
         } else {
+            // A long turn: the older tool results go down to head and tail.
+            crate::services::agent_steps::clip_old_results(&mut continuation_messages);
             let messages = crate::services::agent_steps::alternating(&continuation_messages);
             // Inside the model's window: shorten old tool results, then drop
             // the oldest messages, never the rules or the newest message.
@@ -638,6 +642,22 @@ where
             if !actions.is_empty() {
                 // The call stays in the conversation, before its `[Done]` notes.
                 continuation_messages.push(("assistant".to_string(), response.trim().to_string()));
+            }
+
+            if actions.is_empty() && crate::services::chat_summary::is_self_summary(&response) {
+                // A hand-over summary of the chat instead of an answer: never
+                // shown or kept. Asked once to go on; a second one ends the
+                // turn with the closing reply below.
+                tracing::info!("Agent wrote a summary of the conversation instead of answering");
+                if summary_nudged {
+                    break;
+                }
+                summary_nudged = true;
+                continuation_messages.push((
+                    "user".to_string(),
+                    "[Note] Do not summarize the conversation: it is kept for you. Go on with the user's request: call the next tool, or answer the user in a few plain sentences.".to_string(),
+                ));
+                continue;
             }
 
             if actions.is_empty() {

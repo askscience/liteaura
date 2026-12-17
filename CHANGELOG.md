@@ -2,7 +2,27 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Chat summaries are working notes under fixed headings: the goal, the
+  user's open requests in their own words, rules, decisions, what is done,
+  under way and blocked, the next moves, the files and the facts the work
+  depends on. A new summary updates the previous one instead of adding
+  notes after it, and the text is cut only as far as it must, so most
+  chats are read in one go. The newest messages stay word for word by size
+  (about 15,000 tokens) instead of a fixed six, and a chat with more than
+  40 messages since its summary is summarized too, so nothing falls out of
+  the history unsummarized.
+
+- In a long turn the older tool results are cut to their head and tail,
+  five at a time, keeping the five newest whole.
+
 ### Fixed
+
+- The assistant no longer answers with a summary of the whole conversation
+  (`<analysis>`/`<summary>` blocks) in the middle of a task: it is told to
+  go on, and such replies already in a chat are no longer sent back to the
+  model, which kept copying them.
 
 - A typed answer still running behind a closed chat can be reopened with a
   tap on the voice bar: the tap was ignored until the answer ended.
