@@ -2044,5 +2044,6 @@
   "settings.assistant.local.removeAsk": "Ștergi modelul local? Se eliberează aproximativ 35 GB; reinstalarea îi descarcă din nou.",
   "settings.system.countme": "Numără acest computer",
   "settings.system.countmeHint": "O dată pe săptămână îi spune liteaura.eu că mai e o LiteAura în folosință: doar versiunea, de cât timp e instalată și dacă e ISO-ul live. Fără nume, fără identificator.",
-  "settings.system.countmeFailed": "Setarea nu a putut fi salvată"
+  "settings.system.countmeFailed": "Setarea nu a putut fi salvată",
+  "tiles.windowFailed": "{name} nu și-a putut deschide fereastra"
 }

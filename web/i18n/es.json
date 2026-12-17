@@ -2041,5 +2041,6 @@
   "settings.assistant.local.removeAsk": "¿Eliminar el modelo local? Se liberan unos 35 GB; reinstalarlo los vuelve a descargar.",
   "settings.system.countme": "Contar este ordenador",
   "settings.system.countmeHint": "Una vez a la semana le dice a liteaura.eu que hay una LiteAura más en uso: solo la versión, cuánto tiempo lleva instalada y si es la ISO live. Sin nombre, sin identificador.",
-  "settings.system.countmeFailed": "No se pudo guardar el ajuste"
+  "settings.system.countmeFailed": "No se pudo guardar el ajuste",
+  "tiles.windowFailed": "{name} no pudo abrir su ventana"
 }

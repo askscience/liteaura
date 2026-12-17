@@ -2057,5 +2057,6 @@
   "settings.assistant.local.removeAsk": "Delete the local model? About 35 GB are freed; installing it again downloads them again.",
   "settings.system.countme": "Count this computer",
   "settings.system.countmeHint": "Once a week, tell liteaura.eu that one more LiteAura is in use: only the version, how long it has been installed and whether it is the live ISO. No name, no identifier.",
-  "settings.system.countmeFailed": "The setting could not be saved"
+  "settings.system.countmeFailed": "The setting could not be saved",
+  "tiles.windowFailed": "{name} could not open its window"
 }

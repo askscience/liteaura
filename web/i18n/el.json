@@ -2021,5 +2021,6 @@
   "settings.assistant.local.removeAsk": "Διαγραφή του τοπικού μοντέλου; Ελευθερώνονται περίπου 35 GB· η επανεγκατάσταση τα κατεβάζει ξανά.",
   "settings.system.countme": "Μέτρηση αυτού του υπολογιστή",
   "settings.system.countmeHint": "Μία φορά την εβδομάδα λέει στο liteaura.eu ότι χρησιμοποιείται ένα ακόμη LiteAura: μόνο την έκδοση, πόσο καιρό είναι εγκατεστημένο και αν είναι το live ISO. Χωρίς όνομα, χωρίς αναγνωριστικό.",
-  "settings.system.countmeFailed": "Η ρύθμιση δεν αποθηκεύτηκε"
+  "settings.system.countmeFailed": "Η ρύθμιση δεν αποθηκεύτηκε",
+  "tiles.windowFailed": "Το {name} δεν μπόρεσε να ανοίξει το παράθυρό του"
 }

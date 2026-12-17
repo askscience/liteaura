@@ -2021,5 +2021,6 @@
   "settings.assistant.local.removeAsk": "Slet den lokale model? Ca. 35 GB frigøres; en ny installation henter dem igen.",
   "settings.system.countme": "Tæl denne computer",
   "settings.system.countmeHint": "En gang om ugen fortæller den liteaura.eu, at endnu en LiteAura er i brug: kun versionen, hvor længe den har været installeret, og om det er live-ISO'en. Intet navn, ingen identifikator.",
-  "settings.system.countmeFailed": "Indstillingen kunne ikke gemmes"
+  "settings.system.countmeFailed": "Indstillingen kunne ikke gemmes",
+  "tiles.windowFailed": "{name} kunne ikke åbne sit vindue"
 }

@@ -2044,5 +2044,6 @@
   "settings.assistant.local.removeAsk": "Dzēst lokālo modeli? Tiks atbrīvoti apmēram 35 GB; atkārtota instalēšana tos lejupielādēs vēlreiz.",
   "settings.system.countme": "Skaitīt šo datoru",
   "settings.system.countmeHint": "Reizi nedēļā paziņo liteaura.eu, ka tiek lietota vēl viena LiteAura: tikai versiju, cik ilgi tā ir instalēta un vai tā ir live ISO. Bez vārda, bez identifikatora.",
-  "settings.system.countmeFailed": "Iestatījumu neizdevās saglabāt"
+  "settings.system.countmeFailed": "Iestatījumu neizdevās saglabāt",
+  "tiles.windowFailed": "{name} nevarēja atvērt savu logu"
 }

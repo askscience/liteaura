@@ -47,9 +47,14 @@ pub fn pack(workspace: &mut Workspace) -> Result<Packed, AppError> {
     // An adopted plugin's executable has no sources here: it is what it is.
     let built = workspace.prebuilt() || workspace.meta.built.as_deref() == Some(sources.as_str());
     let Some(executable) = executable.filter(|_| built) else {
-        return Err(refused(
-            "the plugin's engine is not built from these sources. Build it, then pack.",
-        ));
+        return Err(refused(match workspace.language() {
+            Some(super::Language::Python) => {
+                "the plugin's engine is not built from these sources: run py_check (it checks and builds a Python \
+                 engine), then pack. Do not edit plugin.toml for this."
+            }
+            _ => "the plugin's engine is not built from these sources: run rust_build, then pack. Do not edit \
+                  plugin.toml for this.",
+        }));
     };
     let version = manifest_version(workspace)?;
 

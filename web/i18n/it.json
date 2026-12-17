@@ -2077,5 +2077,6 @@
   "settings.assistant.local.removeAsk": "Eliminare il modello locale? Si liberano circa 35 GB; reinstallarlo li riscarica.",
   "settings.system.countme": "Conta questo computer",
   "settings.system.countmeHint": "Una volta a settimana dice a liteaura.eu che c'è una LiteAura in uso in più: solo la versione, da quanto è installata e se è la ISO live. Nessun nome, nessun identificativo.",
-  "settings.system.countmeFailed": "Non è stato possibile salvare l'impostazione"
+  "settings.system.countmeFailed": "Non è stato possibile salvare l'impostazione",
+  "tiles.windowFailed": "{name} non è riuscito ad aprire la finestra"
 }

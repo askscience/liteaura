@@ -253,6 +253,38 @@ fn manifest(workspace: &Workspace, sources: &Sources, found: &mut Found<'_>) {
             found.error(FILE, 0, format!("the server cannot read this manifest: {}", error.message()));
         }
     }
+    // Keys the manifest does not have are a sign it was written from memory.
+    const KNOWN: &[&str] = &[
+        "name", "version", "api_level", "runtime", "kind", "description", "summary", "author", "category",
+        "migrations_dir", "skills_dir", "web_dir", "entry_symbol", "target_triple", "signature", "min_host",
+        "capabilities", "hud", "web_app", "permissions", "homepage", "license", "icon", "search", "replaces", "publish",
+    ];
+    if let Some(keys) = table.as_table() {
+        for key in keys.keys().filter(|k| !KNOWN.contains(&k.as_str()) && !keys[k.as_str()].is_table()) {
+            found.warning(FILE, line(key), format!("`{key}` is not a manifest key: the server ignores it"));
+        }
+    }
+    // A broken manifest: hand back the one that works, filled in, so it is
+    // copied rather than rewritten from memory again.
+    if found.findings.iter().any(|f| f.check == "manifest" && f.error) {
+        let keep = |key: &str, default: &str| {
+            let value = string(key);
+            if value.is_empty() { default.to_string() } else { value.to_string() }
+        };
+        let version = keep("version", "0.1.0");
+        let version = if semver::Version::parse(&version).is_ok() { version } else { "0.1.0".to_string() };
+        let example = format!(
+            "name = \"{}\"\nversion = \"{version}\"\napi_level = {}\nruntime = \"process\"\n\
+             description = \"{}\"\nmigrations_dir = \"migrations\"\nskills_dir = \"skills\"\n\
+             web_dir = \"web\"\ncategory = \"{}\"\n",
+            workspace.name,
+            shiny_plugin_sdk::CORE_API_LEVEL,
+            keep("description", "What the plugin does, in one line"),
+            keep("category", "Utilities"),
+        );
+        found.error(FILE, 0, format!("write plugin.toml exactly in this shape (change only the description, the \
+                                      category and, when releasing, the version):\n{example}"));
+    }
 }
 
 // ── web ──────────────────────────────────────────────────────────────────
@@ -276,6 +308,7 @@ fn web(sources: &Sources, found: &mut Found<'_>) {
             }
         }
     }
+    window_contract(entry, found);
     if !entry.contains("dataset.plugin") && !entry.contains("data-plugin") {
         found.error(
             ENTRY,
@@ -346,7 +379,9 @@ fn web(sources: &Sources, found: &mut Found<'_>) {
             }
         }
     }
+    let scripts: String = sources.under("web/", ".js").map(|(_, text)| text).collect::<Vec<_>>().join("\n");
     for (path, text) in sources.under("web/", ".css") {
+        css_reach(path, text, &scripts, found);
         if let Some(at) = text.find("@import") {
             found.error(path, line_of(text, at), "@import pulls a stylesheet the app does not ship: keep the rules in this file");
         }
@@ -360,6 +395,135 @@ fn web(sources: &Sources, found: &mut Found<'_>) {
                 index + 1,
                 "a hard-coded colour: use the theme's tokens (var(--text), var(--muted), var(--accent)…) so both themes work",
             );
+        }
+    }
+}
+
+/// How a window's module must look, quoted in the findings so the model can
+/// copy it instead of guessing.
+const WINDOW_SHAPE: &str = "The desktop calls mount() with no arguments and puts the element it returns on \
+the screen; getElement() returns that same element, and unmount() removes it. The shape:\n\
+let tile = null;\n\
+function mount() {\n  if (tile) return tile;\n  tile = document.createElement('section');\n  \
+tile.className = 'tile NAME-tile';\n  tile.dataset.plugin = 'NAME';\n  /* build the window into tile */\n  \
+return tile;\n}\n\
+function unmount() { tile?.remove(); tile = null; }\n\
+export default { name: 'NAME', mount, unmount, getElement: () => tile };\n(NAME is the plugin's name.)";
+
+/// `mount` takes nothing and hands back the window; a window built in
+/// `getElement` is a new one at every call.
+fn window_contract(entry: &str, found: &mut Found<'_>) {
+    const ENTRY: &str = "web/plugin.js";
+    // `mount(x) {` (a method) or `function mount(x)`: a definition with a
+    // parameter. A call (`.mount(`, `mount(tile);`) is not a definition.
+    let mut from = 0;
+    while let Some(at) = entry[from..].find("mount(").map(|i| i + from) {
+        from = at + 6;
+        let before = entry[..at].chars().last().unwrap_or(' ');
+        if before.is_alphanumeric() || before == '_' || before == '.' {
+            continue;
+        }
+        let Some(close) = entry[at + 6..].find(')').map(|i| i + at + 6) else { break };
+        let args = entry[at + 6..close].trim();
+        let after = entry[close + 1..].trim_start();
+        let defined = after.starts_with('{') || entry[..at].trim_end().ends_with("function");
+        if defined && !args.is_empty() {
+            found.error(
+                ENTRY,
+                line_of(entry, at),
+                format!("mount({args}) takes a parameter, but the desktop passes none, so it is undefined and the window \
+                         breaks the desktop when it opens. {WINDOW_SHAPE}"),
+            );
+            break;
+        }
+    }
+    if let Some(at) = entry.find("getElement()") {
+        let mut end = entry.len().min(at + 160);
+        while !entry.is_char_boundary(end) {
+            end -= 1;
+        }
+        let body = &entry[at..end];
+        if body.contains("createElement") || body.contains("build") {
+            found.error(
+                ENTRY,
+                line_of(entry, at),
+                format!("getElement() builds a new element: it must return the one mount() made, or the desktop \
+                         loses the window. {WINDOW_SHAPE}"),
+            );
+        }
+    }
+}
+
+/// A class with `pointer-events: none` that the window puts on something it
+/// listens to: those elements never get a click or a tap.
+fn css_reach(path: &str, css: &str, scripts: &str, found: &mut Found<'_>) {
+    let listens = scripts.contains("addEventListener('click'")
+        || scripts.contains("addEventListener(\"click\"")
+        || scripts.contains("onClick")
+        || scripts.contains("addEventListener('pointerdown'");
+    let mut from = 0;
+    while let Some(at) = css[from..].find("pointer-events").map(|i| i + from) {
+        from = at + 14;
+        let rule_end = css[at..].find('}').map_or(css.len(), |i| i + at);
+        if !css[at..rule_end].contains("none") {
+            continue;
+        }
+        let rule_start = css[..at].rfind('{').unwrap_or(0);
+        let selector_start = css[..rule_start].rfind('}').map_or(0, |i| i + 1);
+        let selector = css[selector_start..rule_start].trim();
+        let classes: Vec<&str> = selector
+            .split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_' || c == '.'))
+            .filter_map(|part| part.strip_prefix('.'))
+            .filter(|class| !class.is_empty() && !class.contains('.'))
+            .collect();
+        let Some(last) = classes.last() else { continue };
+        // The class is put on elements by the script and the window listens
+        // for clicks: likely the very element that should get them.
+        let added = scripts.contains(&format!("'{last}'")) || scripts.contains(&format!("\"{last}\""));
+        if listens && added && !selector.contains("::") && !selector.contains(' ') {
+            found.error(
+                path,
+                line_of(css, at),
+                format!("`.{last}` has pointer-events: none, and the window puts that class on elements: clicks and \
+                         taps on them are lost (a board cell with a piece, a list row). Remove pointer-events: none, \
+                         or put it on a child that should let clicks through (an icon inside a button), never on the \
+                         element that listens."),
+            );
+        }
+    }
+    // A fixed width wider than a phone (390 px): the window is cut off.
+    for (index, line) in css.lines().enumerate() {
+        let trimmed = line.trim();
+        let px = |text: &str| -> Option<u32> {
+            text.split(|c: char| !(c.is_ascii_digit() || c == 'p' || c == 'x'))
+                .filter_map(|word| word.strip_suffix("px")?.parse().ok())
+                .max()
+        };
+        if let Some(rest) = trimmed.find("grid-template-columns:").map(|at| &trimmed[at + 22..]) {
+            if let (Some(count), Some(each)) = (
+                rest.trim().strip_prefix("repeat(").and_then(|r| r.split(',').next()).and_then(|n| n.trim().parse::<u32>().ok()),
+                px(rest),
+            ) {
+                if count * each > 360 {
+                    found.warning(
+                        path,
+                        index + 1,
+                        format!("{count} columns of {each}px are {} px wide: on a phone (about 360 px) the window is \
+                                 cut off. Use repeat({count}, 1fr) with width: min({}px, 100%).", count * each, count * each),
+                    );
+                }
+            }
+        }
+        if let Some(rest) = trimmed.strip_prefix("width:").or_else(|| trimmed.strip_prefix("min-width:")) {
+            if let Some(value) = px(rest).filter(|v| *v > 400) {
+                if !rest.contains("min(") && !rest.contains("%") {
+                    found.warning(
+                        path,
+                        index + 1,
+                        format!("a fixed width of {value}px is cut off on a phone: use width: min({value}px, 100%)."),
+                    );
+                }
+            }
         }
     }
 }
@@ -690,6 +854,42 @@ mod tests {
         let colours: Vec<usize> =
             report.findings.iter().filter(|f| f.message.contains("hard-coded colour")).map(|f| f.line).collect();
         assert_eq!(colours, vec![1], "an id selector is not a colour");
+    }
+
+    #[test]
+    fn a_window_that_breaks_the_desktop_or_loses_taps_is_caught() {
+        let (_root, workspace) = scaffolded();
+        assert!(errors(&workspace, "web", &Surroundings::default()).is_empty(), "the template passes");
+        workspace
+            .write(
+                "web/plugin.js",
+                "let tile;\nfunction cell() { const c = document.createElement('button'); c.classList.add('notes-piece');\n\
+                 c.addEventListener('click', () => {}); return c; }\nexport default {\n  getElement() { return build(); },\n\
+                 mount(container) {\n    tile = container;\n    tile.dataset.plugin = 'notes';\n  },\n  unmount() {},\n};\n",
+            )
+            .unwrap();
+        workspace
+            .write("web/plugin.css", ".notes-grid { grid-template-columns: repeat(8, 52px); }\n.notes-piece {\n  pointer-events: none;\n}\n.notes-icon svg { pointer-events: none; }\n")
+            .unwrap();
+        let found = errors(&workspace, "web", &Surroundings::default());
+        let has = |text: &str| found.iter().any(|line| line.contains(text));
+        assert!(has("web/plugin.js:6 mount(container) takes a parameter") && has("return tile;"), "{found:#?}");
+        assert!(has("getElement() builds a new element"), "{found:#?}");
+        assert!(has("web/plugin.css:3 `.notes-piece` has pointer-events: none"), "{found:#?}");
+        assert!(!has("notes-icon"), "a child that lets clicks through is fine: {found:#?}");
+        let report = run(&workspace, Some("web"), &Surroundings::default()).unwrap();
+        assert!(report.findings.iter().any(|f| !f.error && f.line == 1 && f.message.contains("416 px wide")));
+    }
+
+    #[test]
+    fn a_broken_manifest_comes_back_with_one_that_works() {
+        let (_root, workspace) = scaffolded();
+        workspace.write("plugin.toml", "name = \"notes\"\ntitle = \"Notes\"\ndescription = \"Keep notes\"\nversion = \"1.0.0\"\n").unwrap();
+        let report = run(&workspace, Some("manifest"), &Surroundings::default()).unwrap();
+        let example = report.findings.iter().find(|f| f.error && f.message.contains("exactly in this shape")).unwrap();
+        assert!(example.message.contains("name = \"notes\"\nversion = \"1.0.0\"\napi_level = 1\nruntime = \"process\""), "{}", example.message);
+        assert!(example.message.contains("description = \"Keep notes\""));
+        assert!(report.findings.iter().any(|f| !f.error && f.message.contains("`title` is not a manifest key")));
     }
 
     #[test]

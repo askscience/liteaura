@@ -814,7 +814,10 @@ async fn dry_run(builder: &Builder<'_>, workspace: &Workspace, action: &str) -> 
     if !fresh || crate::plugins::process::find_executable(&workspace.dir, &workspace.name).is_none() {
         return Ok(refused(
             action,
-            "the engine is not built from the current sources. Build it (or run the language's check) first.",
+            match workspace.language() {
+                Some(Language::Python) => "the engine is not built from the current sources: run py_check first.",
+                _ => "the engine is not built from the current sources: run rust_build first.",
+            },
         ));
     }
     let manifest: shiny_plugin_sdk::manifest::Manifest =

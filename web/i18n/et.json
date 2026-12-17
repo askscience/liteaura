@@ -2021,5 +2021,6 @@
   "settings.assistant.local.removeAsk": "Kas kustutada kohalik mudel? Vabaneb umbes 35 GB; uus paigaldus laadib need uuesti alla.",
   "settings.system.countme": "Loe see arvuti",
   "settings.system.countmeHint": "Kord nädalas teatab liteaura.eu-le, et kasutusel on veel üks LiteAura: ainult versioon, kui kaua see on paigaldatud ja kas see on live-ISO. Ei nime ega tunnust.",
-  "settings.system.countmeFailed": "Seadet ei õnnestunud salvestada"
+  "settings.system.countmeFailed": "Seadet ei õnnestunud salvestada",
+  "tiles.windowFailed": "{name} ei saanud oma akent avada"
 }

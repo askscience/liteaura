@@ -2067,5 +2067,6 @@
   "settings.assistant.local.removeAsk": "Izbrišem lokalni model? Sprosti se približno 35 GB; ponovna namestitev jih znova prenese.",
   "settings.system.countme": "Štej ta računalnik",
   "settings.system.countmeHint": "Enkrat na teden sporoči liteaura.eu, da je v uporabi še ena LiteAura: samo različico, kako dolgo je nameščena in ali gre za živi ISO. Brez imena, brez identifikatorja.",
-  "settings.system.countmeFailed": "Nastavitve ni bilo mogoče shraniti"
+  "settings.system.countmeFailed": "Nastavitve ni bilo mogoče shraniti",
+  "tiles.windowFailed": "{name} ni mogel odpreti svojega okna"
 }

@@ -2067,5 +2067,6 @@
   "settings.assistant.local.removeAsk": "Ištrinti vietinį modelį? Atsilaisvins apie 35 GB; įdiegus iš naujo jie bus atsisiųsti vėl.",
   "settings.system.countme": "Skaičiuoti šį kompiuterį",
   "settings.system.countmeHint": "Kartą per savaitę praneša liteaura.eu, kad naudojama dar viena LiteAura: tik versiją, kiek laiko ji įdiegta ir ar tai live ISO. Jokio vardo, jokio identifikatoriaus.",
-  "settings.system.countmeFailed": "Nustatymo išsaugoti nepavyko"
+  "settings.system.countmeFailed": "Nustatymo išsaugoti nepavyko",
+  "tiles.windowFailed": "{name} nepavyko atidaryti lango"
 }

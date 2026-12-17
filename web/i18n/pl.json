@@ -2067,5 +2067,6 @@
   "settings.assistant.local.removeAsk": "Usunąć model lokalny? Zwolni się około 35 GB; ponowna instalacja pobierze je jeszcze raz.",
   "settings.system.countme": "Licz ten komputer",
   "settings.system.countmeHint": "Raz w tygodniu informuje liteaura.eu, że używana jest jeszcze jedna LiteAura: tylko wersję, jak długo jest zainstalowana i czy to live ISO. Bez nazwy, bez identyfikatora.",
-  "settings.system.countmeFailed": "Nie udało się zapisać ustawienia"
+  "settings.system.countmeFailed": "Nie udało się zapisać ustawienia",
+  "tiles.windowFailed": "{name} nie mógł otworzyć okna"
 }

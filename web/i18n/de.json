@@ -2021,5 +2021,6 @@
   "settings.assistant.local.removeAsk": "Lokales Modell löschen? Etwa 35 GB werden frei; eine neue Installation lädt sie erneut herunter.",
   "settings.system.countme": "Diesen Computer zählen",
   "settings.system.countmeHint": "Einmal pro Woche meldet er liteaura.eu, dass eine weitere LiteAura in Gebrauch ist: nur die Version, wie lange sie installiert ist und ob es die Live-ISO ist. Kein Name, keine Kennung.",
-  "settings.system.countmeFailed": "Die Einstellung konnte nicht gespeichert werden"
+  "settings.system.countmeFailed": "Die Einstellung konnte nicht gespeichert werden",
+  "tiles.windowFailed": "{name} konnte sein Fenster nicht öffnen"
 }

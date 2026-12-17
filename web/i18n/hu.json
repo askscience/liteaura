@@ -2021,5 +2021,6 @@
   "settings.assistant.local.removeAsk": "Törlöd a helyi modellt? Kb. 35 GB szabadul fel; az újratelepítés újra letölti.",
   "settings.system.countme": "Számold ezt a számítógépet",
   "settings.system.countmeHint": "Hetente egyszer jelzi a liteaura.eu-nak, hogy eggyel több LiteAura van használatban: csak a verziót, hogy mióta van telepítve, és hogy a live ISO-e. Se név, se azonosító.",
-  "settings.system.countmeFailed": "A beállítást nem sikerült menteni"
+  "settings.system.countmeFailed": "A beállítást nem sikerült menteni",
+  "tiles.windowFailed": "A(z) {name} nem tudta megnyitni az ablakát"
 }

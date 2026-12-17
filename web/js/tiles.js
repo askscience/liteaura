@@ -1,5 +1,6 @@
 import { reportPluginError } from './pluginConsole.js';
 import { controlButton } from '../ui/components/button.js';
+import { toast } from '../ui/components/feedback.js';
 /**
  * tiles.js — plugin window surfaces (Hyprland-style desktop).
  *
@@ -355,7 +356,20 @@ async function refreshCatalog(force = false) {
 
 /** Get (lazily mounting) the tile element for a plugin's window. */
 function elementForTile(name) {
-  return surfaceModules.get(name)?.mount?.() || null;
+  // A plugin's broken window must not take the desktop down with it: the
+  // window is closed, the user told, and the builder's console gets the error.
+  let el = null;
+  try {
+    el = surfaceModules.get(name)?.mount?.() || null;
+    if (el && !(el instanceof Element)) throw new TypeError('mount() did not return an element');
+  } catch (err) {
+    console.error(`plugin window '${name}' could not open`, err);
+    reportPluginError(name, `mount() failed: ${err?.message || err}`, 'web/plugin.js');
+    openWindows.delete(name);
+    toast(t('tiles.windowFailed', { name }, `${name} could not open its window`), { type: 'error' });
+    return null;
+  }
+  return el;
 }
 
 /** Deactivate a plugin (Plugins page, context/tray menus, AI). This is not the

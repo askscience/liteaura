@@ -2021,5 +2021,6 @@
   "settings.assistant.local.removeAsk": "Да се изтрие ли локалният модел? Освобождават се около 35 GB; нова инсталация ги изтегля отново.",
   "settings.system.countme": "Брой този компютър",
   "settings.system.countmeHint": "Веднъж седмично казва на liteaura.eu, че се използва още една LiteAura: само версията, откога е инсталирана и дали е live ISO. Без име, без идентификатор.",
-  "settings.system.countmeFailed": "Настройката не можа да бъде запазена"
+  "settings.system.countmeFailed": "Настройката не можа да бъде запазена",
+  "tiles.windowFailed": "{name} не успя да отвори прозореца си"
 }

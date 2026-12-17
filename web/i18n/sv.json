@@ -2021,5 +2021,6 @@
   "settings.assistant.local.removeAsk": "Radera den lokala modellen? Cirka 35 GB frigörs; en ny installation hämtar dem igen.",
   "settings.system.countme": "Räkna den här datorn",
   "settings.system.countmeHint": "En gång i veckan berättar den för liteaura.eu att ytterligare en LiteAura används: bara versionen, hur länge den har varit installerad och om det är live-ISO:n. Inget namn, ingen identifierare.",
-  "settings.system.countmeFailed": "Inställningen kunde inte sparas"
+  "settings.system.countmeFailed": "Inställningen kunde inte sparas",
+  "tiles.windowFailed": "{name} kunde inte öppna sitt fönster"
 }

@@ -17,6 +17,15 @@
 
 ### Fixed
 
+- A plugin whose window fails to open no longer blocks the desktop: the window
+  closes, a short message says so, and the builder sees the error.
+- The plugin builder's checks now catch a window whose `mount()` expects a
+  parameter, a class with `pointer-events: none` on elements that should get
+  taps, boards and widths too wide for a phone, and a manifest written from
+  memory (they hand back one to copy). A pack refused because the engine is
+  not built names the tool to run. When the same call fails the same way
+  again, the assistant is told to change approach, and after four times to
+  stop and ask.
 - An approval or question card sent while the connection was down now shows
   up anyway: the page asks for the cards the turn is waiting on, so an install
   or a command no longer waits forever for an "Allow" nobody can see.

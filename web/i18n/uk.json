@@ -2067,5 +2067,6 @@
   "settings.assistant.local.removeAsk": "Видалити локальну модель? Звільниться близько 35 ГБ; повторне встановлення завантажить їх знову.",
   "settings.system.countme": "Враховувати цей комп’ютер",
   "settings.system.countmeHint": "Раз на тиждень повідомляє liteaura.eu, що використовується ще одна LiteAura: лише версію, як давно її встановлено і чи це live ISO. Ні імені, ні ідентифікатора.",
-  "settings.system.countmeFailed": "Не вдалося зберегти налаштування"
+  "settings.system.countmeFailed": "Не вдалося зберегти налаштування",
+  "tiles.windowFailed": "{name} не вдалося відкрити вікно"
 }

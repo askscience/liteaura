@@ -513,6 +513,8 @@ where
     // asked for exactly it again (see `repeat_key`).
     let mut last_ok_call: Option<String> = None;
     let mut repeats = 0usize;
+    // The same failure again and again: how often each one happened.
+    let mut failures: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut stuck = false;
     // A reply that was only an unreadable tool call gets one more try.
     // A call that could not be read is asked for again, twice at most.
@@ -1211,6 +1213,11 @@ where
                 if outcome.result == "error" {
                     note.push_str(&error_hint(state, &outcome.action, unknown));
                 }
+                if let Some(key) = failure_key(&outcome.action, &outcome.result, &outcome.data) {
+                    let count = failures.entry(key).or_insert(0);
+                    *count += 1;
+                    note.push_str(&repeated_failure_note(&outcome.action, *count));
+                }
                 if unknown {
                     let names: Vec<String> =
                         state.plugins.list().into_iter().map(|m| m.name).collect();
@@ -1310,6 +1317,9 @@ where
                 let mut note = describe_tool_step(&action, "error", &json!({ "error": e.to_string() }));
                 let unknown = e.to_string().contains("Unknown action");
                 note.push_str(&error_hint(state, &action, unknown));
+                let count = failures.entry(format!("{action}\u{0}{}", e.to_string().chars().take(300).collect::<String>())).or_insert(0);
+                *count += 1;
+                note.push_str(&repeated_failure_note(&action, *count));
                 if unknown {
                     note.push_str(
                         "\nThere is no tool by that name. Use a tool name exactly as listed; do not invent names.",
@@ -1438,6 +1448,33 @@ fn usage_line(state: &AppState, action: &str) -> Option<String> {
 }
 
 /// Whether a failed step failed because the tool name does not exist.
+/// What makes two failures "the same": the tool and what it answered. A
+/// check that ran but found problems is a failure too.
+fn failure_key(action: &str, result: &str, data: &Value) -> Option<String> {
+    let failed = result == "error" || data.get("ok").and_then(Value::as_bool) == Some(false);
+    failed.then(|| {
+        let what = data.get("errors").or_else(|| data.get("error")).unwrap_or(data).to_string();
+        format!("{action}\u{0}{}", what.chars().take(300).collect::<String>())
+    })
+}
+
+/// The second time the same call fails the same way, the model is told to
+/// stop repeating itself; the fourth, to stop and say what blocks it.
+fn repeated_failure_note(action: &str, count: usize) -> String {
+    match count {
+        0 | 1 => String::new(),
+        2 | 3 => format!(
+            "\n[Same failure again] {action} failed exactly like before, so what you changed did not fix it. Do \
+             not try the same fix again. Read the message word by word, open the file and line it names, and \
+             copy any example it gives. If it names another tool to run first, run that tool."
+        ),
+        _ => format!(
+            "\n[Stuck] {action} has failed the same way {count} times. Stop retrying it. Tell the user in two \
+             plain sentences what fails and what you tried, and ask how to go on."
+        ),
+    }
+}
+
 fn is_unknown_action(data: &Value) -> bool {
     data.get("error")
         .and_then(|v| v.as_str())
@@ -1511,6 +1548,18 @@ mod tests {
     }
 
     use super::repeat_key;
+    use super::{failure_key, repeated_failure_note};
+
+    #[test]
+    fn the_same_failure_is_named_and_then_ends_the_retries() {
+        let data = serde_json::json!({ "ok": false, "errors": [{ "message": "mount takes a parameter" }] });
+        let key = failure_key("check_all", "ok", &data).unwrap();
+        assert_eq!(key, failure_key("check_all", "ok", &data).unwrap());
+        assert!(failure_key("check_all", "ok", &serde_json::json!({ "ok": true })).is_none());
+        assert!(repeated_failure_note("check_all", 1).is_empty());
+        assert!(repeated_failure_note("check_all", 2).contains("Same failure again"));
+        assert!(repeated_failure_note("check_all", 4).contains("Stuck"));
+    }
     use serde_json::json;
 
     #[test]
