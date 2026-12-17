@@ -15,6 +15,13 @@
   it meant, that tool's use, and is asked for again twice at most. It works
   for any plugin's tools, including ones added later.
 
+### Fixed
+
+- A local server with several models starts the one the chat picked,
+  not the profile's default first (a whole extra model load), and a
+  streamed answer begins at once while the model loads, so a remote
+  browser no longer gives up with "network error" during a long start.
+
 ### Changed
 
 - Files 0.2.3: dropping a file dragged from a Files window no longer

@@ -275,8 +275,11 @@ does not list in `/models` (names and aliases; each Strata config carries
 its name as an alias), the requests in flight finish, the stop command runs
 and the start command runs again with that model, on the same port
 (`local_launch::switch`). A name outside the list never restarts a running
-server; a server that is off starts with the asked model, else the first
-one. An idle stop runs only while its endpoint still answers, so a setup
+server; a server that is off starts with the asked model (the request's,
+else the chat's own pick, else the profile's default), never the default
+first. A streamed turn resolves the model and starts the server inside the
+stream (`handle_agent_stream`), so the response begins at once and its
+keep-alive holds a remote connection through a start of a minute or more. An idle stop runs only while its endpoint still answers, so a setup
 whose server another setup's start command replaced never stops the one in
 use.
 

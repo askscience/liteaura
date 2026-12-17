@@ -1088,7 +1088,11 @@ async fn turn_ai(
     // read from it rather than guessed.
     // A server that loads one of several models is switched to the chosen one.
     if let crate::services::ai::AiClient::OpenAi(c) = &ai.client {
-        let model = requested_model.unwrap_or(c.default_model());
+        // The chat's own pick comes before the profile's default: starting
+        // the default first and switching after cost a whole model load.
+        let model = requested_model
+            .or(Some(choice.1.as_str()).filter(|m| !m.is_empty()))
+            .unwrap_or(c.default_model());
         if crate::services::local_launch::can_start(c.base_url()) {
             if let Err(e) = crate::services::local_launch::before_request(c.base_url(), model).await {
                 tracing::warn!("{e}");
@@ -1433,20 +1437,17 @@ pub async fn handle_agent_stream(
     headers: HeaderMap,
     Json(body): Json<AgentRequest>,
 ) -> Result<Sse<impl stream::Stream<Item = Result<Event, Infallible>>>, AppError> {
-    let mut prepared = prepare_agent(&state, &traveler, &headers, body).await?;
-    let (ai, limit) = turn_ai(&state, &traveler.id, &prepared.ai_choice, prepared.requested_model.as_deref()).await;
-    prepared.input.context_limit = limit;
-    // Honor the model the client asked for on this request (Ollama only).
-    let model: Option<String> = if ai.client.is_openai() {
-        None
-    } else {
-        prepared.requested_model.clone().or_else(|| ai.model.clone())
-    };
+    let prepared = prepare_agent(&state, &traveler, &headers, body).await?;
+    // The model is resolved (and a local server started) inside the stream:
+    // a start can take a minute or more, and a response that has not begun
+    // by then is dropped by proxies and remote browsers ("network error").
+    // The stream's keep-alive holds the connection meanwhile.
+    let ai_choice = prepared.ai_choice.clone();
+    let requested_model = prepared.requested_model.clone();
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<String>();
 
     let state = state.clone();
     let traveler = traveler.clone();
-    let ai = ai.clone();
     let trip_id = prepared.trip_id.clone();
     let can_approve = prepared.can_approve;
     let can_ask = prepared.can_ask;
@@ -1471,6 +1472,14 @@ pub async fn handle_agent_stream(
     });
 
     tokio::spawn(async move {
+        let (ai, limit) = turn_ai(&state, &traveler.id, &ai_choice, requested_model.as_deref()).await;
+        input.context_limit = limit;
+        // Honor the model the client asked for on this request (Ollama only).
+        let model: Option<String> = if ai.client.is_openai() {
+            None
+        } else {
+            requested_model.clone().or_else(|| ai.model.clone())
+        };
         let emit: std::sync::Arc<dyn Fn(AgentStreamEvent) + Send + Sync> =
             std::sync::Arc::new(move |event: AgentStreamEvent| {
                 if let Ok(json) = serde_json::to_string(&event) {
