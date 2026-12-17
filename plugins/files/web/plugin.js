@@ -2209,12 +2209,20 @@ export function mountFilesTile() {
     updateStatus();
   });
 
-  // Drag & drop upload.
-  tileEl.addEventListener('dragover', (e) => { e.preventDefault(); tileEl.classList.add('files-tile--drop'); });
+  // Drag & drop upload. A file dragged from a Files window carries its
+  // path (SHINY_FILE_MIME): it is already on the machine, so dropping it
+  // here uploads nothing.
+  const fromFiles = (e) => [...(e.dataTransfer?.types || [])].includes(SHINY_FILE_MIME);
+  tileEl.addEventListener('dragover', (e) => {
+    if (fromFiles(e)) return;
+    e.preventDefault();
+    tileEl.classList.add('files-tile--drop');
+  });
   tileEl.addEventListener('dragleave', () => tileEl.classList.remove('files-tile--drop'));
   tileEl.addEventListener('drop', (e) => {
     e.preventDefault();
     tileEl.classList.remove('files-tile--drop');
+    if (fromFiles(e)) return;
     const files = [...(e.dataTransfer?.files || [])];
     if (files.length && !isTrashPath(cwd)) void uploadFiles(files);
   });
