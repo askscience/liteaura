@@ -1088,11 +1088,12 @@ async fn turn_ai(
     // read from it rather than guessed.
     // A server that loads one of several models is switched to the chosen one.
     if let crate::services::ai::AiClient::OpenAi(c) = &ai.client {
-        // The chat's own pick comes before the profile's default: starting
-        // the default first and switching after cost a whole model load.
-        let model = requested_model
-            .or(Some(choice.1.as_str()).filter(|m| !m.is_empty()))
-            .unwrap_or(c.default_model());
+        // The chat's own pick, else the profile's default: starting the
+        // default first and switching after costs a whole model load. The
+        // request's `ollama_model` is the Ollama setting the page sends with
+        // every turn, never a pick for this server, so it is not read here
+        // (it named no model of the list, and the first one, Q4, started).
+        let model = Some(choice.1.as_str()).filter(|m| !m.is_empty()).unwrap_or(c.default_model());
         if crate::services::local_launch::can_start(c.base_url()) {
             if let Err(e) = crate::services::local_launch::before_request(c.base_url(), model).await {
                 tracing::warn!("{e}");

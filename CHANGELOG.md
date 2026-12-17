@@ -18,7 +18,8 @@
 ### Fixed
 
 - A local server with several models starts the one the chat picked,
-  not the profile's default first (a whole extra model load), and a
+  not the profile's default first (a whole extra model load; the page's
+  Ollama model, sent with every turn, made it start the list's first), and a
   streamed answer begins at once while the model loads, so a remote
   browser no longer gives up with "network error" during a long start.
 
