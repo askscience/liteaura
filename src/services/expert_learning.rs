@@ -379,8 +379,8 @@ mod tests {
         };
         let mut counts = vec![0.0; 6];
         counts[1 * 3 + 1] = 5.0; // (1,1)
-        counts[0 * 3 + 2] = 5.0; // (0,2): tie, lower layer first
-        counts[0 * 3 + 1] = 1.0; // (0,1)
+        counts[2] = 5.0; // (0,2): tie, lower layer first
+        counts[1] = 1.0; // (0,1)
         let r = rank(&counts, &base);
         assert_eq!(
             r.ranked,
