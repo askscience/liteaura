@@ -581,6 +581,7 @@
   "step.rollingBackPlugin": "Eelmise versiooni taastamine…",
   "step.uninstallingPlugin": "Plugina eemaldamine…",
   "step.tryingPlugin": "Plugina proovimine…",
+  "step.lookingAtWindow": "Vaatan akent…",
   "step.lintingPlugin": "Koodi ülevaatamine…",
   "step.packingPlugin": "Plugina pakkimine…",
   "step.installingPlugin": "Plugina paigaldamine…",

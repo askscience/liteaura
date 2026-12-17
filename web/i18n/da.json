@@ -581,6 +581,7 @@
   "step.rollingBackPlugin": "Gendanner forrige version…",
   "step.uninstallingPlugin": "Afinstallerer plugin…",
   "step.tryingPlugin": "Afprøver plugin…",
+  "step.lookingAtWindow": "Ser på vinduet…",
   "step.lintingPlugin": "Gennemgår koden…",
   "step.packingPlugin": "Pakker plugin…",
   "step.installingPlugin": "Installerer plugin…",

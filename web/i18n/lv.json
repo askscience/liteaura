@@ -595,6 +595,7 @@
   "step.rollingBackPlugin": "Atjauno iepriekšējo versiju…",
   "step.uninstallingPlugin": "Atinstalē spraudni…",
   "step.tryingPlugin": "Izmēģina spraudni…",
+  "step.lookingAtWindow": "Apskatu logu…",
   "step.lintingPlugin": "Pārskata kodu…",
   "step.packingPlugin": "Iepako spraudni…",
   "step.installingPlugin": "Instalē spraudni…",

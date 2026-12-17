@@ -775,6 +775,7 @@ where
                     conversation_id: &input.conversation_id,
                     cancel: cancel.as_ref(),
                     remote: input.remote,
+                    ask: input.ask.as_ref(),
                 };
                 if crate::services::plugin_dev::commands::refuses_before_asking(&builder, &command, &params).await {
                     gated = None;
@@ -955,6 +956,7 @@ where
                             cancel: cancel.as_ref(),
                             remote: input.remote,
                             machine: &machine,
+                            user_text: &input.message,
                         },
                         name,
                         &params,
@@ -977,6 +979,7 @@ where
                             conversation_id: &input.conversation_id,
                             cancel: cancel.as_ref(),
                             remote: input.remote,
+                            ask: input.ask.as_ref(),
                         },
                         &command,
                         &params,

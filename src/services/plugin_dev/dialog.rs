@@ -46,6 +46,9 @@ pub struct Dialog<'a> {
     /// The machine plugins are built on ([`super::ThisMachine`]; tests answer
     /// for a machine of their own).
     pub machine: &'a dyn super::Machine,
+    /// The user's message for this turn: a language named there, and ready,
+    /// is the user's choice and spares them the card.
+    pub user_text: &'a str,
 }
 
 /// The action's result, and the card as it ended when one was shown: stored
@@ -441,6 +444,22 @@ fn language_card(machine: &dyn super::Machine) -> AskContent {
     content
 }
 
+/// The one language the user's own words name ("in Rust", "con python"), if
+/// exactly one is named: both, or none, leave the choice to the card.
+fn named_language(text: &str) -> Option<Language> {
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let named: Vec<Language> = Language::ALL
+        .iter()
+        .copied()
+        .filter(|language| words.contains(&language.as_str()))
+        .collect();
+    match named.as_slice() {
+        [one] => Some(*one),
+        _ => None,
+    }
+}
+
 fn language_data(language: Language, already: bool) -> Value {
     let lead = if already {
         format!("This chat already builds plugins in {}; the user chose it earlier.", language.label())
@@ -522,6 +541,20 @@ async fn plugin_dev_start<P: FnMut(StepText)>(
     let current = state::load(dialog.pool, conversation_id, dialog.traveler_id).await?;
     if let Some(language) = current.language {
         return Ok(done(PLUGIN_DEV_START, "ok", language_data(language, true)));
+    }
+
+    if let Some(language) = named_language(dialog.user_text) {
+        if dialog.machine.readiness(language).ready() {
+            let chosen =
+                state::choose_language(dialog.pool, conversation_id, dialog.traveler_id, language).await?;
+            let mut data = language_data(chosen, false);
+            data["note"] = json!(format!(
+                "The user asked for {} in their message, so no card was shown. Everything it needs is on \
+                 this machine.",
+                chosen.label()
+            ));
+            return Ok(done(PLUGIN_DEV_START, "ok", data));
+        }
     }
 
     let content = language_card(dialog.machine);
@@ -730,12 +763,34 @@ mod tests {
     static READY: std::sync::LazyLock<TestMachine> = std::sync::LazyLock::new(|| TestMachine::new(true));
 
     fn dialog<'a>(pool: &'a SqlitePool, gate: &'a AskGate) -> Dialog<'a> {
-        Dialog { pool, traveler_id: "u", gate: Some(gate), cancel: None, remote: false, machine: &*READY }
+        Dialog {
+            pool,
+            traveler_id: "u",
+            gate: Some(gate),
+            cancel: None,
+            remote: false,
+            machine: &*READY,
+            user_text: "",
+        }
     }
 
     /// Run an action with no one listening to its progress.
     async fn go(dialog: &Dialog<'_>, action: &'static str, params: &Value) -> Result<DialogResult, AppError> {
         super::run(dialog, action, params, &mut |_| {}).await
+    }
+
+    #[tokio::test]
+    async fn a_language_the_user_named_skips_the_card() {
+        let pool = pool().await;
+        let (gate, shown) = gate(None, true, false);
+        let asked = Dialog { user_text: "Crea un plugin in Rust per le spese", ..dialog(&pool, &gate) };
+        let result = go(&asked, PLUGIN_DEV_START, &json!({})).await.unwrap();
+        assert_eq!(result.outcome.result, "ok");
+        assert_eq!(result.outcome.data["language"], "rust");
+        assert!(shown.lock().unwrap().is_empty(), "no card when the user named the language");
+        assert_eq!(named_language("Python o Rust?"), None);
+        assert_eq!(named_language("un gioco con python"), Some(Language::Python));
+        assert_eq!(named_language("rustico"), None);
     }
 
     #[test]

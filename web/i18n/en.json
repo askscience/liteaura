@@ -582,6 +582,7 @@
   "step.rollingBackPlugin": "Putting the previous version back…",
   "step.uninstallingPlugin": "Uninstalling the plugin…",
   "step.tryingPlugin": "Trying the plugin…",
+  "step.lookingAtWindow": "Looking at the window…",
   "step.lintingPlugin": "Reviewing the code…",
   "step.packingPlugin": "Packing the plugin…",
   "step.installingPlugin": "Installing the plugin…",

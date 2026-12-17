@@ -581,6 +581,7 @@
   "step.rollingBackPlugin": "Előző verzió visszaállítása…",
   "step.uninstallingPlugin": "Bővítmény eltávolítása…",
   "step.tryingPlugin": "Bővítmény kipróbálása…",
+  "step.lookingAtWindow": "Megnézem az ablakot…",
   "step.lintingPlugin": "A kód átnézése…",
   "step.packingPlugin": "Bővítmény becsomagolása…",
   "step.installingPlugin": "Bővítmény telepítése…",

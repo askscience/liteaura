@@ -29,6 +29,9 @@ pub enum AskKind {
     Question,
     Plan,
     Choice,
+    /// Not a card: the page measures a plugin's window off screen and answers
+    /// with the numbers (`plugin_dev_look`). Nothing is drawn or stored.
+    Probe,
 }
 
 impl AskKind {
@@ -37,6 +40,7 @@ impl AskKind {
             AskKind::Question => "question",
             AskKind::Plan => "plan",
             AskKind::Choice => "choice",
+            AskKind::Probe => "probe",
         }
     }
 }

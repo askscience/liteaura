@@ -609,6 +609,7 @@
   "step.rollingBackPlugin": "Obnovuji předchozí verzi…",
   "step.uninstallingPlugin": "Odinstalovávám plugin…",
   "step.tryingPlugin": "Zkouším plugin…",
+  "step.lookingAtWindow": "Prohlížím okno…",
   "step.lintingPlugin": "Procházím kód…",
   "step.packingPlugin": "Balím plugin…",
   "step.installingPlugin": "Instaluji plugin…",

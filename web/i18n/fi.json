@@ -581,6 +581,7 @@
   "step.rollingBackPlugin": "Palautetaan edellinen versio…",
   "step.uninstallingPlugin": "Poistetaan liitännäisen asennus…",
   "step.tryingPlugin": "Kokeillaan liitännäistä…",
+  "step.lookingAtWindow": "Katson ikkunaa…",
   "step.lintingPlugin": "Käydään koodi läpi…",
   "step.packingPlugin": "Pakataan liitännäistä…",
   "step.installingPlugin": "Asennetaan liitännäistä…",

@@ -609,6 +609,7 @@
   "step.rollingBackPlugin": "Atkuriama ankstesnė versija…",
   "step.uninstallingPlugin": "Šalinamas papildinys…",
   "step.tryingPlugin": "Bandomas papildinys…",
+  "step.lookingAtWindow": "Žiūriu į langą…",
   "step.lintingPlugin": "Peržiūrimas kodas…",
   "step.packingPlugin": "Pakuojamas papildinys…",
   "step.installingPlugin": "Diegiamas papildinys…",

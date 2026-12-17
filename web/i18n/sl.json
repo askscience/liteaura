@@ -609,6 +609,7 @@
   "step.rollingBackPlugin": "Obnavljanje prejšnje različice…",
   "step.uninstallingPlugin": "Odstranjevanje vtičnika…",
   "step.tryingPlugin": "Preizkušanje vtičnika…",
+  "step.lookingAtWindow": "Pregledujem okno…",
   "step.lintingPlugin": "Pregledovanje kode…",
   "step.packingPlugin": "Pakiranje vtičnika…",
   "step.installingPlugin": "Nameščanje vtičnika…",

@@ -7,6 +7,7 @@ import { icon, button, cardEnter, notify } from '../ui/index.js';
 import { t } from './i18n.js';
 import { renderToolCard, insertToolCard } from './toolCards.js';
 import { makeAskCard, renderAskRecord, lineText } from './askCards.js';
+import { probeWindow } from './windowProbe.js';
 
 const compose = document.getElementById('compose-mode');
 const field = document.getElementById('text-input-field');
@@ -455,7 +456,27 @@ function shownCard(requestId) {
   return requestId ? conversationEl?.querySelector(`[data-request-id="${CSS.escape(requestId)}"]`) : null;
 }
 
+/** Probes already being answered: a lost connection hands them out again. */
+const probing = new Set();
+
+/** `plugin_dev_look`: not a card. Measure the window and answer with the numbers. */
+async function answerProbe(ask) {
+  if (probing.has(ask.request_id)) return;
+  probing.add(ask.request_id);
+  let text;
+  try {
+    text = await probeWindow(ask.text || '');
+  } catch (err) {
+    text = JSON.stringify({ phone: { w: 390, error: String(err?.message || err) } });
+  }
+  await respondToAsk({ turnId: ask.turnId, requestId: ask.request_id, text }).catch(() => {});
+}
+
 function showAskCard(ask) {
+  if (ask?.kind === 'probe') {
+    void answerProbe(ask);
+    return;
+  }
   if (!conversationEl || shownCard(ask.request_id)) return;
   const live = makeAskCard(ask, {
     send: async (reply) => {

@@ -15,7 +15,7 @@ The agent-loop side is in [agent § Questions, plans and choices](../core/agent.
 
 | Decision | How | Enforced by |
 |---|---|---|
-| The **language** of the plugin (Python or Rust) | the choice card of `plugin_dev_start`, once per conversation | `state::choose_language`: a chat keeps its first language; a language the model passes is ignored |
+| The **language** of the plugin (Python or Rust) | the choice card of `plugin_dev_start`, once per conversation; no card when the user's own message for that turn names exactly one language and it is ready (`named_language`) | `state::choose_language`: a chat keeps its first language; a language the model passes is ignored |
 | The **plan** | the plan card of `plan_propose` (Approve / Ask for changes / Cancel) | `commands::run`: nothing is created, written, built, packed or installed until the chat's plan is approved |
 | The **install** | the allow / deny card of a gated action | the approval gate of the agent loop (`describe_gated`) |
 
@@ -114,6 +114,28 @@ short message and the error goes to the builder's console.
 The two naming rules make a clash with another plugin impossible by
 construction. Tools and routes are read from the sources (`fn name(&self)` and
 `RouteSpec::…(` in Rust).
+
+## Looking at the window
+
+`plugin_dev_look` checks the installed window as it renders, not its sources.
+The command sends the chat page a `probe` ask (`AskKind::Probe`, never drawn,
+not stored). The page (`web/js/windowProbe.js`) imports a fresh copy of the
+window's module, mounts it off screen at 390×700 and 1100×720, waits until it
+stops changing (at most 6 s), and measures:
+- what sticks out past the right edge;
+- controls under 32 px;
+- controls a tap cannot reach (`pointer-events: none`, or covered by another
+  element; the hit test moves the box into the viewport and back within one
+  task, so nothing is painted);
+- text cut off;
+- icon buttons with no name;
+- errors;
+- the window's own calls that failed.
+
+The page answers with the numbers. `look.rs` turns them into findings the model
+can act on, the same for every model. With no page to answer (a spoken turn,
+no desktop open) the command says so within 40 s. A window the user has open is
+not touched: the probe uses its own module instance.
 
 ## Build, pack, install
 

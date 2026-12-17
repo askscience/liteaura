@@ -594,6 +594,7 @@
   "step.rollingBackPlugin": "Rétablissement de la version précédente…",
   "step.uninstallingPlugin": "Désinstallation du plugin…",
   "step.tryingPlugin": "Essai du plugin…",
+  "step.lookingAtWindow": "Je regarde la fenêtre…",
   "step.lintingPlugin": "Relecture du code…",
   "step.packingPlugin": "Empaquetage du plugin…",
   "step.installingPlugin": "Installation du plugin…",

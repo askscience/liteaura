@@ -609,6 +609,7 @@
   "step.rollingBackPlugin": "Obnovuje sa predchádzajúca verzia…",
   "step.uninstallingPlugin": "Odinštalúva sa doplnok…",
   "step.tryingPlugin": "Skúša sa doplnok…",
+  "step.lookingAtWindow": "Pozerám sa na okno…",
   "step.lintingPlugin": "Prechádza sa kód…",
   "step.packingPlugin": "Balí sa doplnok…",
   "step.installingPlugin": "Inštaluje sa doplnok…",

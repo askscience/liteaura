@@ -623,6 +623,7 @@
   "step.rollingBackPlugin": "An leagan roimhe á chur ar ais…",
   "step.uninstallingPlugin": "Forlíonadh á dhíshuiteáil…",
   "step.tryingPlugin": "Forlíonadh á thriail…",
+  "step.lookingAtWindow": "Ag féachaint ar an bhfuinneog…",
   "step.lintingPlugin": "An cód á athbhreithniú…",
   "step.packingPlugin": "Forlíonadh á phacáil…",
   "step.installingPlugin": "Forlíonadh á shuiteáil…",

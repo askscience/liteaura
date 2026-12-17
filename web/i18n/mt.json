@@ -623,6 +623,7 @@
   "step.rollingBackPlugin": "Qed nirrestawraw il-verżjoni ta' qabel…",
   "step.uninstallingPlugin": "Qed niddiżinstallaw il-plugin…",
   "step.tryingPlugin": "Qed nippruvaw il-plugin…",
+  "step.lookingAtWindow": "Qed inħares lejn it-tieqa…",
   "step.lintingPlugin": "Qed nirrevedu l-kodiċi…",
   "step.packingPlugin": "Qed nippakkjaw il-plugin…",
   "step.installingPlugin": "Qed ninstallaw il-plugin…",

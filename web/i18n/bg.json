@@ -581,6 +581,7 @@
   "step.rollingBackPlugin": "Възстановяване на предишната версия…",
   "step.uninstallingPlugin": "Деинсталиране на приставката…",
   "step.tryingPlugin": "Изпробване на приставката…",
+  "step.lookingAtWindow": "Преглеждам прозореца…",
   "step.lintingPlugin": "Преглед на кода…",
   "step.packingPlugin": "Пакетиране на приставката…",
   "step.installingPlugin": "Инсталиране на приставката…",

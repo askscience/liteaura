@@ -581,6 +581,7 @@
   "step.rollingBackPlugin": "Återställer föregående version…",
   "step.uninstallingPlugin": "Avinstallerar tillägget…",
   "step.tryingPlugin": "Provar tillägget…",
+  "step.lookingAtWindow": "Tittar på fönstret…",
   "step.lintingPlugin": "Granskar koden…",
   "step.packingPlugin": "Paketerar tillägget…",
   "step.installingPlugin": "Installerar tillägget…",

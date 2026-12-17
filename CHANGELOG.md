@@ -15,6 +15,12 @@
   it meant, that tool's use, and is asked for again twice at most. It works
   for any plugin's tools, including ones added later.
 
+- The plugin builder can look at the window it built: `plugin_dev_look`
+  opens the installed window off screen at a phone's size and a desktop's
+  size and lists what sticks out, what is too small to tap or cannot be
+  reached, text cut off, unnamed icon buttons, errors and failed calls. The
+  model fixes them and looks again.
+
 ### Fixed
 
 - A plugin whose window fails to open no longer blocks the desktop: the window
@@ -30,6 +36,8 @@
   a parameter is now read as that tool instead of failing.
 - `tool_docs` and the one-line hints after a failed call now know the
   plugin builder's commands, quoting the builder's own docs.
+- Asking for a plugin "in Rust" (or Python) no longer shows the language
+  card when that language is ready: the user's own words choose it.
 - The builder warns about square cells in a stretching grid with no width
   cap, which grow huge in a wide window.
 - An approval or question card sent while the connection was down now shows

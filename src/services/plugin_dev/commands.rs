@@ -27,6 +27,9 @@ pub struct Builder<'a> {
     pub cancel: Option<&'a CancelHandle>,
     /// The turn came from a remote client (Iroh, a public URL).
     pub remote: bool,
+    /// The chat's cards, which also carry `plugin_dev_look`'s request to the
+    /// page. `None` where the turn has no chat (a spoken turn, tests).
+    pub ask: Option<&'a crate::services::ask::AskGate>,
 }
 
 /// Commands that change something: they wait for an approved plan.
@@ -169,6 +172,7 @@ pub async fn run(builder: &Builder<'_>, action: &str, params: &Value) -> Result<
                 "rust_build" => build(builder, &workspaces, workspace).await,
                 "rust_lint" => lint(builder, &workspaces, workspace).await,
                 "plugin_dev_console" => Ok(console(builder, &workspace, params)),
+                "plugin_dev_look" => look(builder, &workspace).await,
                 "plugin_dev_call" => call(builder, &workspace, params).await,
                 "plugin_dev_http" => http(builder, &workspace, params).await,
                 "py_check" => py_check(workspace).await,
@@ -624,6 +628,23 @@ async fn lint(builder: &Builder<'_>, workspaces: &Workspaces, mut workspace: Wor
 }
 
 /// The errors the plugin's window reported from the page.
+/// Open the installed window off screen at a phone's and a desktop's size and
+/// report what is wrong with its layout ([`super::look`]).
+async fn look(builder: &Builder<'_>, workspace: &Workspace) -> Result<ActionOutcome, AppError> {
+    let name = &workspace.name;
+    if !builder.state.plugins.list().iter().any(|manifest| &manifest.name == name) {
+        return Ok(refused(
+            "plugin_dev_look",
+            "the plugin is not installed: the window that is measured is the installed one. Pack and install it \
+             first (plugin_dev_pack, plugin_dev_install).",
+        ));
+    }
+    Ok(match super::look::probe(builder.ask, name, builder.cancel).await {
+        Ok(measured) => outcome("plugin_dev_look", "ok", super::look::report(name, &measured)),
+        Err(reason) => outcome("plugin_dev_look", "unavailable", json!({ "plugin": name, "reason": reason })),
+    })
+}
+
 fn console(builder: &Builder<'_>, workspace: &Workspace, params: &Value) -> ActionOutcome {
     let entries = builder.state.plugin_console.of(&workspace.name);
     if params.get("clear").and_then(Value::as_bool) == Some(true) {

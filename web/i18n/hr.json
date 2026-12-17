@@ -595,6 +595,7 @@
   "step.rollingBackPlugin": "Vraćam prethodnu verziju…",
   "step.uninstallingPlugin": "Deinstaliram dodatak…",
   "step.tryingPlugin": "Isprobavam dodatak…",
+  "step.lookingAtWindow": "Gledam prozor…",
   "step.lintingPlugin": "Pregledavam kod…",
   "step.packingPlugin": "Pakiram dodatak…",
   "step.installingPlugin": "Instaliram dodatak…",

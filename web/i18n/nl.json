@@ -581,6 +581,7 @@
   "step.rollingBackPlugin": "Vorige versie terugzetten…",
   "step.uninstallingPlugin": "Plug-in verwijderen…",
   "step.tryingPlugin": "Plug-in uitproberen…",
+  "step.lookingAtWindow": "Ik bekijk het venster…",
   "step.lintingPlugin": "Code nakijken…",
   "step.packingPlugin": "Plug-in inpakken…",
   "step.installingPlugin": "Plug-in installeren…",

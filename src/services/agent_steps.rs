@@ -769,6 +769,7 @@ pub fn step_label_for_action(action: &str) -> StepText {
         "plugin_dev_rollback" => StepText::new("step.rollingBackPlugin", "Putting the previous version back…"),
         "plugin_dev_uninstall" => StepText::new("step.uninstallingPlugin", "Uninstalling the plugin…"),
         "plugin_dev_call" | "plugin_dev_http" => StepText::new("step.tryingPlugin", "Trying the plugin…"),
+        "plugin_dev_look" => StepText::new("step.lookingAtWindow", "Looking at the window…"),
         "rust_lint" => StepText::new("step.lintingPlugin", "Reviewing the code…"),
         _ => StepText::new("step.working", "Working…"),
     }

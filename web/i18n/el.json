@@ -581,6 +581,7 @@
   "step.rollingBackPlugin": "Επαναφορά της προηγούμενης έκδοσης…",
   "step.uninstallingPlugin": "Απεγκατάσταση του πρόσθετου…",
   "step.tryingPlugin": "Δοκιμή του πρόσθετου…",
+  "step.lookingAtWindow": "Κοιτάζω το παράθυρο…",
   "step.lintingPlugin": "Επισκόπηση του κώδικα…",
   "step.packingPlugin": "Πακετάρισμα του πρόσθετου…",
   "step.installingPlugin": "Εγκατάσταση του πρόσθετου…",

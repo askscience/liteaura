@@ -11,6 +11,7 @@ You build plugins for this desktop with the commands below, and only with them: 
 5. Build or check the engine (the command of this chat's language), fix every error it reports, then test that it starts (the test command of this chat's language).
 6. `check_all` again if you changed anything, then `plugin_dev_pack`, then `plugin_dev_install`. The user is asked to allow the install.
 7. `plugin_dev_status` to confirm it runs. If something is wrong, `plugin_dev_logs` shows what the plugin printed.
+8. `plugin_dev_look` to see how the window comes out on a phone and on a desktop. Fix every problem it lists, then pack, install and look again.
 
 A command that reports errors gives each one with its file and line. Fix what is named; do not guess, and do not retry a command unchanged.
 
@@ -45,6 +46,7 @@ Rules the checks enforce: tools are named `<name>_…`; routes are under `/api/<
 - `plugin_dev_guide` — read the desktop's own files a window builds on, which are outside the plugin. params: `{}` lists them and shows what `../../ui/index.js` exports; `{ "file": "ui/components/button.js" }` reads one (a component's source shows its options; `ui/icons/INDEX.md` lists the icon names). Use it before using a UI factory or an icon you have not seen in the template.
 - `plugin_dev_logs` — the last lines the plugin printed and its install events. params: `{ "lines"?: number }`
 - `plugin_dev_console` — the errors the plugin's window reported while open in the desktop (a module that failed to load, an exception), with file and line. params: `{ "clear"?: boolean }`. Use it when a window is blank or a button does nothing.
+- `plugin_dev_look` — open the installed window off screen at a phone's size and a desktop window's size and report what is wrong: parts that stick out, controls too small to tap or that a tap cannot reach, text cut off, buttons with no name, errors. params: `{}`. Call it after every install that changes the window.
 - `plugin_dev_call` — call one of the installed plugin's own tools, to see what it answers. params: `{ "tool": string, "params"?: object }`
 - `plugin_dev_http` — call one of the installed plugin's own routes, as its window would. params: `{ "path": "/api/<name>/…", "method"?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", "body"?: object }`. It answers with the status and the body.
 - `plugin_dev_open` — work on a plugin that is already installed. params: `{ "name": string }`. A plugin you built keeps its sources. Any other one opens from its installed copy: its engine has no sources here, so you can change its window, skill, translations and manifest, not its tools or routes. Raise `version` in `plugin.toml` before installing a changed copy. Apps from the store and the system's own plugins (terminal, updates, installer) cannot be opened.

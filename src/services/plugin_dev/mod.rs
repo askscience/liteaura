@@ -19,6 +19,7 @@ pub mod checks;
 pub mod commands;
 pub mod console;
 pub mod dialog;
+pub mod look;
 pub mod package;
 pub mod python;
 pub mod rust;
@@ -177,6 +178,7 @@ const COMMANDS: &[(&str, Module)] = &[
     ("plugin_dev_guide", Module::Common),
     ("plugin_dev_open", Module::Common),
     ("plugin_dev_console", Module::Common),
+    ("plugin_dev_look", Module::Common),
     ("plugin_dev_call", Module::Common),
     ("plugin_dev_http", Module::Common),
     ("plugin_dev_rollback", Module::Common),

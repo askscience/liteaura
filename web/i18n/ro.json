@@ -595,6 +595,7 @@
   "step.rollingBackPlugin": "Se restabilește versiunea anterioară…",
   "step.uninstallingPlugin": "Se dezinstalează extensia…",
   "step.tryingPlugin": "Se încearcă extensia…",
+  "step.lookingAtWindow": "Mă uit la fereastră…",
   "step.lintingPlugin": "Se revizuiește codul…",
   "step.packingPlugin": "Se împachetează extensia…",
   "step.installingPlugin": "Se instalează extensia…",

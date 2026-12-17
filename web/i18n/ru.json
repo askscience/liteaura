@@ -609,6 +609,7 @@
   "step.rollingBackPlugin": "Возвращаем предыдущую версию…",
   "step.uninstallingPlugin": "Удаляем плагин…",
   "step.tryingPlugin": "Пробуем плагин…",
+  "step.lookingAtWindow": "Смотрю на окно…",
   "step.lintingPlugin": "Просматриваем код…",
   "step.packingPlugin": "Упаковываем плагин…",
   "step.installingPlugin": "Устанавливаем плагин…",

@@ -1406,7 +1406,8 @@ pub async fn handle_agent_approve(
 }
 
 /// Longest text a card's field is read up to.
-const MAX_ANSWER_CHARS: usize = 2000;
+/// A window probe's measurements (`plugin_dev_look`) arrive the same way.
+const MAX_ANSWER_CHARS: usize = 6000;
 
 /// Answer the question, plan or choice card the turn is waiting on.
 pub async fn handle_agent_answer(

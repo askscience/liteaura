@@ -609,6 +609,7 @@
   "step.rollingBackPlugin": "Przywracanie poprzedniej wersji…",
   "step.uninstallingPlugin": "Odinstalowywanie wtyczki…",
   "step.tryingPlugin": "Wypróbowywanie wtyczki…",
+  "step.lookingAtWindow": "Oglądam okno…",
   "step.lintingPlugin": "Przeglądanie kodu…",
   "step.packingPlugin": "Pakowanie wtyczki…",
   "step.installingPlugin": "Instalowanie wtyczki…",
