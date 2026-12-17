@@ -910,7 +910,7 @@ async fn prepare_agent(
     let system = format!(
         "You are {ai_name}, {persona}. Always reply in {lang_name}. {style_lead}\n\
          The user may wake you by saying \"hey {ai_lower}\".\n\
-         Address the user as {user_first} when it feels natural.\n\
+         The user is {user_first}. Do not greet them or use their name in your replies; use it only where a name is needed (a letter, a signature, telling people apart).\n\
          {voice_style}{long_form}\n\
          ## Tool protocol (strict)\n\
          - Call exactly ONE tool per turn.\n\
@@ -979,6 +979,7 @@ async fn prepare_agent(
         }
     };
 
+    let shell_blocked = remote_shell_blocked(state, &traveler.id, headers).await;
     Ok(PreparedAgent {
         trip_id: active_trip.as_ref().map(|t| t.id.clone()),
         conversation_id: conversation_id.clone(),
@@ -1008,11 +1009,14 @@ async fn prepare_agent(
             wearable: body.desktop.as_ref().is_some_and(|d| d.wearable),
             // Attached by the transport handler: it needs the SSE sink.
             approval: None,
-            remote_shell_blocked: remote_shell_blocked(state, &traveler.id, headers).await,
+            remote_shell_blocked: shell_blocked,
             voice_consent,
             // Attached by the transport handler, like `approval`.
             ask: None,
-            remote: crate::api::remote::is_remote(headers),
+            // The builder runs code and a shell on the machine: from a remote
+            // client it follows the same opt-in as the Terminal
+            // (`remote.allow_terminal`), so the owner can build over Tailscale.
+            remote: crate::api::remote::is_remote(headers) && shell_blocked,
             work_block,
             conversation_id,
             builder: work.language.is_some(),

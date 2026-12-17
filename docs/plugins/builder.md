@@ -27,8 +27,12 @@ A language this machine cannot build in yet is shown on the card with what it
 lacks and cannot be picked, by card or by voice: a conversation keeps its
 language for good, so it is never bound to one that leads nowhere.
 
-Nothing of the builder works for a remote client (Iroh, a public URL): a
-plugin is code that runs on the machine.
+A remote client (Iroh, Tailscale, a public URL) gets the builder only with
+the same opt-in as the Terminal, `remote.allow_terminal` (Settings ›
+Remote access): a plugin is code that runs on the machine, as a shell
+command is. Without it nothing of the builder works remotely. A child's
+account is never affected: locally it keeps the builder, remotely it has
+no shell to opt into.
 
 ## Modules: one language per conversation
 

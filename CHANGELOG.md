@@ -17,6 +17,12 @@
 
 ### Changed
 
+- The assistant no longer greets the user or uses their name in every
+  reply; the name is used only where one is needed.
+- Plugins can be built from a remote connection (Tailscale, Iroh) when
+  remote access to the Terminal is allowed, the same opt-in the shell
+  already had.
+
 - While the assistant works, the chat field shows no placeholder text
   (it said "Add something while it works…").
 
