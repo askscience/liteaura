@@ -17,6 +17,10 @@
 
 ### Changed
 
+- From a remote screen (Tailscale, the LAN, a public link), uploading or
+  opening a file uses the browser's own picker, so files come from the
+  device in hand; the machine's own session keeps the shell's picker.
+
 - The assistant no longer greets the user or uses their name in every
   reply; the name is used only where one is needed.
 - Plugins can be built from a remote connection (Tailscale, Iroh) when

@@ -15,6 +15,14 @@ export function getToken() {
   return tabStore().getItem('token') || localStorage.getItem('token');
 }
 
+/**
+ * Whether this tab is a remote screen (Tailscale, the LAN, a public link)
+ * rather than the machine's own session: its token lives in the tab only.
+ */
+export function isRemoteSession() {
+  return !!tabStore().getItem('token');
+}
+
 export function setAuth(token, traveler, { remote = false } = {}) {
   if (remote) {
     tabStore().setItem('token', token);

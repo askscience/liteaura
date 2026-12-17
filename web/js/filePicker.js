@@ -13,7 +13,7 @@
  * dialog, and every Craft app installed later gets it for free.
  */
 
-import { apiFetch } from './api.js';
+import { apiFetch, isRemoteSession } from './api.js';
 import { floating, button, iconButton, icon, emptyState, toast } from '../ui/index.js';
 import { t } from './i18n.js';
 
@@ -461,6 +461,8 @@ export async function pickFolder() {
 }
 
 export async function pickFilesFromShell({ accept = '', multiple = false } = {}) {
+  // A remote screen uploads from its own device: the browser's picker.
+  if (isRemoteSession()) return null;
   const picked = await pickPaths({ accept, multiple });
   if (picked === null) return null;
   try {
@@ -496,7 +498,9 @@ export function installFileInputShim(realm) {
   const nativeClick = proto.click;
   const nativeShow = proto.showPicker;
   const isFileInput = (el) => el instanceof realm.HTMLInputElement
-    && el.type === 'file' && !el.disabled && !el.hasAttribute?.('data-native-picker');
+    && el.type === 'file' && !el.disabled && !el.hasAttribute?.('data-native-picker')
+    // A remote screen keeps the browser's own dialog: its files are on that device.
+    && !isRemoteSession();
 
   const fill = async (input) => {
     const picked = await pickPaths({ accept: input.accept || '', multiple: !!input.multiple });
