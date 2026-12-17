@@ -315,7 +315,7 @@ export async function removeConversation(id) {
   }
 }
 
-async function readAgentStream(res, onStep, onThinking, onApproval, onArtifact, onTool) {
+async function readAgentStream(res, onStep, onThinking, onApproval, onArtifact, onTool, onAsk) {
   if (!res.body) {
     throw new ApiError(t('agent.streamUnavailable', null, 'The assistant is unavailable'), 500);
   }
@@ -399,7 +399,7 @@ async function requestAgent(body, onStep, signal, onThinking, onApproval, onArti
       const text = await res.text();
       throw new ApiError(text || res.statusText, res.status);
     }
-    return readAgentStream(res, onStep, onThinking, onApproval, onArtifact, onTool);
+    return readAgentStream(res, onStep, onThinking, onApproval, onArtifact, onTool, onAsk);
   }
 
   const text = await res.text();

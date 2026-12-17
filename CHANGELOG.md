@@ -17,6 +17,10 @@
 
 ### Fixed
 
+- The chat no longer fails with "onAsk is not defined" when the assistant
+  asks a question with a card (the plugin builder's language, plan and
+  choices): the streamed answer's reader now hands those cards on.
+
 - A local server with several models starts the one the chat picked,
   not the profile's default first (a whole extra model load; the page's
   Ollama model, sent with every turn, made it start the list's first), and a
