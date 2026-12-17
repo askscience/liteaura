@@ -105,6 +105,38 @@ pub fn ai_control_allowed(plugins_dir: &Path, id: &str) -> bool {
 
 /// Whether the installed CLI already comes from `version` — an app update that
 /// does not change the CLI must not re-download 60–124 MB for nothing.
+/// The release whose CLI last failed to install. The background updater does
+/// not retry that release on its own: a download that is refused (too large,
+/// a bad archive) would fail the same way every 30 minutes, and each attempt
+/// re-installs the app and notifies the user. A new release, or the user
+/// turning AI control on again, tries afresh.
+pub fn failed_path(plugins_dir: &Path, id: &str) -> PathBuf {
+    plugins_dir.join(".craft-mcp").join(id).join("failed")
+}
+
+/// Whether the CLI of this release already failed to install.
+pub fn ai_control_failed(plugins_dir: &Path, id: &str, version: &str) -> bool {
+    std::fs::read_to_string(failed_path(plugins_dir, id))
+        .map(|failed| failed.trim() == version)
+        .unwrap_or(false)
+}
+
+/// Remember (or forget) that this release's CLI failed to install.
+pub fn mark_ai_control_failed(plugins_dir: &Path, id: &str, version: Option<&str>) {
+    let path = failed_path(plugins_dir, id);
+    match version {
+        Some(version) => {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&path, version);
+        }
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
 pub fn ai_control_current(plugins_dir: &Path, id: &str, version: &str) -> bool {
     cli_path(plugins_dir, id).is_file()
         && std::fs::read_to_string(version_path(plugins_dir, id))
@@ -737,6 +769,19 @@ async fn start_server(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_cli_is_remembered_for_its_release_only() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let plugins = dir.path();
+        assert!(!ai_control_failed(plugins, "vectorcraft", "0.26.0"));
+        mark_ai_control_failed(plugins, "vectorcraft", Some("0.26.0"));
+        assert!(ai_control_failed(plugins, "vectorcraft", "0.26.0"));
+        // A new release tries again.
+        assert!(!ai_control_failed(plugins, "vectorcraft", "0.27.0"));
+        mark_ai_control_failed(plugins, "vectorcraft", None);
+        assert!(!ai_control_failed(plugins, "vectorcraft", "0.26.0"));
+    }
 
     fn info(name: &str, description: &str, schema: Value) -> McpToolInfo {
         McpToolInfo {

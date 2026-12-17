@@ -54,7 +54,7 @@ use crate::plugins::installer::log_event;
 /// goes up. (Servers up to 0.2.9 read `plugins/index.json` on Pages, which
 /// stays as their last release left it: they know nothing of `min_host`.)
 pub const DEFAULT_INDEX_URL: &str =
-    "https://github.com/askscience/shiny/releases/download/plugins/index.json";
+    "https://github.com/askscience/liteaura/releases/download/plugins/index.json";
 /// The archive key, as installed by `liteaura-archive-keyring`.
 pub const DEFAULT_KEYRING: &str = "/usr/share/keyrings/liteaura-archive.gpg";
 /// Plugins a new account gets, one name per line.
@@ -1177,7 +1177,7 @@ mod tests {
     fn only_release_hosts_over_https_are_allowed() {
         let c = catalog();
         assert!(
-            c.host_allowed("https://github.com/askscience/shiny/releases/download/v1/word.tar.gz")
+            c.host_allowed("https://github.com/askscience/liteaura/releases/download/v1/word.tar.gz")
         );
         assert!(c.host_allowed("https://askscience.github.io/shiny/plugins/index.json"));
         assert!(!c.host_allowed("http://github.com/x"));

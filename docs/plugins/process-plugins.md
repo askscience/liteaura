@@ -262,7 +262,7 @@ On such a push `.github/workflows/publish-plugins.yml`:
    with the LiteAura archive key (`index.json.sig`);
 4. uploads archives, `index.json` and `index.json.sig` to the rolling GitHub
    release **`plugins`**:
-   `https://github.com/askscience/shiny/releases/download/plugins/index.json`.
+   `https://github.com/askscience/liteaura/releases/download/plugins/index.json`.
 
 A server release (`publish.yml`, on a `v*` tag) no longer builds plugins.
 The Debian package ships only terminal, updates and installer, plus

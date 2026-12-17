@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for security problems. Report them privately through
-GitHub's [security advisories](https://github.com/askscience/shiny/security/advisories/new)
+GitHub's [security advisories](https://github.com/askscience/liteaura/security/advisories/new)
 for this repository, with:
 
 - what the problem is and what an attacker could do with it;

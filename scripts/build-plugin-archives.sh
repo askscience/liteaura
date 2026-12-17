@@ -22,7 +22,7 @@ set -euo pipefail
 REPO=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 OUT=${1:-${LITEAURA_DEB_BUILD:-$HOME/liteaura-iso/deb}/out/plugins}
 VERSION=${LITEAURA_VERSION:?set LITEAURA_VERSION}
-BASE_URL=${PLUGIN_BASE_URL:-https://github.com/askscience/shiny/releases/download/plugins}
+BASE_URL=${PLUGIN_BASE_URL:-https://github.com/askscience/liteaura/releases/download/plugins}
 ONLY=" ${PLUGIN_NAMES:-} "
 TARGET=${PLUGIN_TARGET_DIR:-$REPO/target/release}
 case "$(uname -m)" in

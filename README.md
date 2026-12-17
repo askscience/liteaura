@@ -99,7 +99,7 @@ LiteAura shell (Qt WebEngine)  /  any browser       shiny (core server)
 See **[Getting started](docs/getting-started.md)** for the full guide.
 
 ```bash
-git clone https://github.com/askscience/shiny.git
+git clone https://github.com/askscience/liteaura.git
 cd shiny
 
 # Optional: create a .env (see docs/configuration.md).

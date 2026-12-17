@@ -23,6 +23,13 @@
 
 ### Fixed
 
+- A Craft app whose AI-control download failed no longer re-installs itself
+  and sends an update notification every 30 minutes: the failed release is
+  remembered and only a new release, or turning AI control on again, tries
+  again. The Linux package that carries the CLI may now be up to 768 MB
+  (Vector Craft 0.26 is about 270 MB, over the old 256 MB limit).
+- Release, catalogue and repository links point to `askscience/liteaura`,
+  the repository's new name (GitHub keeps redirecting the old one).
 - A plugin whose window fails to open no longer blocks the desktop: the window
   closes, a short message says so, and the builder sees the error.
 - The plugin builder's checks now catch a window whose `mount()` expects a

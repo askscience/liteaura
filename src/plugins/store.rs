@@ -46,9 +46,13 @@ const RELEASE_TTL: Duration = Duration::from_secs(3600);
 const RELEASE_RETRY_TTL: Duration = Duration::from_secs(15);
 /// A larger download is not a Craft web build (they are 10–16 MB today).
 const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
-/// The CLI inside the Linux package (60–90 MB today); a bound on what one
-/// archive entry may unpack to.
-const MAX_CLI_BYTES: u64 = 256 * 1024 * 1024;
+/// The Linux package that carries an app's CLI. It holds the whole desktop
+/// build too, so it is much larger than a web build (Vector Craft 0.26 is
+/// about 270 MB).
+const MAX_CLI_ARCHIVE_BYTES: u64 = 768 * 1024 * 1024;
+/// The CLI inside the Linux package; a bound on what one archive entry may
+/// unpack to.
+const MAX_CLI_BYTES: u64 = 512 * 1024 * 1024;
 /// The app icons are small PNGs; anything else is not one.
 const MAX_ICON_BYTES: usize = 512 * 1024;
 /// Release assets are only ever fetched from GitHub itself, whatever a
@@ -587,6 +591,12 @@ impl Store {
                             && !crate::plugins::craft_mcp::ai_control_current(
                                 plugins_dir, app.id, latest,
                             )
+                            // A CLI that already failed for this release is
+                            // not retried every 30 minutes: each attempt
+                            // re-installs the app and notifies.
+                            && !crate::plugins::craft_mcp::ai_control_failed(
+                                plugins_dir, app.id, latest,
+                            )
                     }
                     _ => false,
                 };
@@ -1005,6 +1015,7 @@ impl Store {
                 &release.asset_url,
                 release.asset_size,
                 release.sha256.as_deref(),
+                MAX_DOWNLOAD_BYTES,
             )
             .await?;
         if verified {
@@ -1068,6 +1079,11 @@ impl Store {
             CliPlan::Install(asset) => {
                 if let Err(error) = self.install_cli(state, app, release, &asset).await {
                     tracing::warn!("Craft MCP for {} was not installed: {error}", app.id);
+                    crate::plugins::craft_mcp::mark_ai_control_failed(
+                        &plugins_dir,
+                        app.id,
+                        Some(&release.version.to_string()),
+                    );
                     crate::plugins::installer::log_event(
                         &plugins_dir,
                         &format!("craft-mcp-failed app={} {error}", app.id),
@@ -1111,6 +1127,11 @@ impl Store {
         tokio::spawn(async move {
             if let Err(error) = store.install_cli(&state, app, &release, &asset).await {
                 let plugins_dir = PathBuf::from(&state.config.plugins_dir);
+                crate::plugins::craft_mcp::mark_ai_control_failed(
+                    &plugins_dir,
+                    app.id,
+                    Some(&release.version.to_string()),
+                );
                 crate::plugins::installer::log_event(
                     &plugins_dir,
                     &format!("craft-mcp-failed app={} {error}", app.id),
@@ -1139,7 +1160,14 @@ impl Store {
             ),
         );
         let (bytes, verified) = self
-            .download_asset(app.id, &asset.name, &asset.url, asset.size, asset.sha256.as_deref())
+            .download_asset(
+                app.id,
+                &asset.name,
+                &asset.url,
+                asset.size,
+                asset.sha256.as_deref(),
+                MAX_CLI_ARCHIVE_BYTES,
+            )
             .await?;
         crate::plugins::installer::log_event(
             &plugins_dir,
@@ -1165,6 +1193,7 @@ impl Store {
         }
         let version_file = crate::plugins::craft_mcp::version_path(&plugins_dir, app.id);
         std::fs::write(&version_file, release.version.to_string())?;
+        crate::plugins::craft_mcp::mark_ai_control_failed(&plugins_dir, app.id, None);
         // The install succeeded, so any earlier "AI control off" stands resolved:
         // updates from here on keep the CLI in step.
         let _ = std::fs::remove_file(crate::plugins::craft_mcp::opt_out_path(&plugins_dir, app.id));
@@ -1260,6 +1289,7 @@ impl Store {
         url: &str,
         size: u64,
         sha256: Option<&str>,
+        limit: u64,
     ) -> Result<(Vec<u8>, bool), AppError> {
         if !download_host_allowed(url) {
             return Err(AppError::BadRequest(format!(
@@ -1280,9 +1310,9 @@ impl Store {
             )));
         }
         let total = response.content_length().unwrap_or(size);
-        if total > MAX_DOWNLOAD_BYTES {
+        if total > limit {
             return Err(AppError::BadRequest(format!(
-                "{asset_name} is larger than the {MAX_DOWNLOAD_BYTES}-byte limit"
+                "{asset_name} is larger than the {limit}-byte limit"
             )));
         }
         let mut bytes: Vec<u8> = Vec::with_capacity(total as usize);
@@ -1290,9 +1320,9 @@ impl Store {
         while let Some(chunk) = futures::StreamExt::next(&mut stream).await {
             let chunk = chunk.map_err(|error| AppError::Internal(format!("download failed: {error}")))?;
             bytes.extend_from_slice(&chunk);
-            if bytes.len() as u64 > MAX_DOWNLOAD_BYTES {
+            if bytes.len() as u64 > limit {
                 return Err(AppError::BadRequest(format!(
-                    "{asset_name} grew past the {MAX_DOWNLOAD_BYTES}-byte limit"
+                    "{asset_name} grew past the {limit}-byte limit"
                 )));
             }
             let progress = (bytes.len() as u64)

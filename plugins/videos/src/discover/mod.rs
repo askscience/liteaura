@@ -50,7 +50,7 @@ use shiny_plugin_sdk::util::as_text;
 
 use crate::library::{self, Item};
 
-pub const USER_AGENT: &str = "LiteAura-Videos/0.1 (https://github.com/askscience/shiny)";
+pub const USER_AGENT: &str = "LiteAura-Videos/0.1 (https://github.com/askscience/liteaura)";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]

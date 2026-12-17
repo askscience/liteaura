@@ -499,5 +499,11 @@ stays far inside GitHub's unauthenticated limit. What it found is kept in
 discovered app keeps its window and AI control across restarts. Its release is
 resolved, downloaded and verified exactly like a built-in app's.
 
+An app's AI control comes from its Linux package (up to 768 MB; the CLI inside
+up to 512 MB). When that install fails, `.craft-mcp/<id>/failed` keeps the
+release, and the background updater stops treating the app as pending until a
+new release comes out or the user turns AI control on again; otherwise one
+refused download would re-install the app and notify every 30 minutes.
+
 There is **no admin role** — any logged-in user can install/uninstall; see
 [Security](security.md).

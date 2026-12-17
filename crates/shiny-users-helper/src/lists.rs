@@ -33,7 +33,7 @@ const CURL: &str = "/usr/bin/curl";
 const TAR: &str = "/usr/bin/tar";
 const GPGV: &str = "/usr/bin/gpgv";
 /// The signed plugin catalogue (`src/plugins/catalog.rs`, DEFAULT_INDEX_URL).
-const CATALOG: &str = "https://github.com/askscience/shiny/releases/download/plugins/index.json";
+const CATALOG: &str = "https://github.com/askscience/liteaura/releases/download/plugins/index.json";
 const KEYRING: &str = "usr/share/keyrings/liteaura-archive.gpg";
 pub const LAWS_FILE: &str = "var/lib/liteaura/family-rules.json";
 const UT1: &str = "https://dsi.ut-capitole.fr/blacklists/download";

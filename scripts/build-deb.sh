@@ -194,7 +194,7 @@ plugin to serve public share links:
 Corresponding Source is distributed alongside this package on the same GitHub
 Release as ${GOKAPI_SRC} and ${GOKAPI_CLI_SRC}:
 
-  https://github.com/askscience/shiny/releases/tag/v${VERSION}
+  https://github.com/askscience/liteaura/releases/tag/v${VERSION}
 
 The same source is available from upstream:
 

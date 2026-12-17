@@ -38,7 +38,7 @@ pub fn recording_query(artist: Option<&str>, title: &str) -> String {
 }
 
 /// The User-Agent MusicBrainz asks every client to send.
-pub const USER_AGENT: &str = "LiteAura-Music/0.1 (https://github.com/askscience/shiny)";
+pub const USER_AGENT: &str = "LiteAura-Music/0.1 (https://github.com/askscience/liteaura)";
 
 fn client() -> &'static reqwest::Client {
     static C: OnceLock<reqwest::Client> = OnceLock::new();
