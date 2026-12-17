@@ -1430,8 +1430,8 @@ public:
                   QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact)));
     }
 
-    /// Results of `runJs`: id 1 is the benchmark, negative ids are the debug
-    /// hooks (eval, probe), everything else is ignored like before.
+    /// Results of `runJs`: id 1 is the benchmark, id 2 the watchdog's sign of
+    /// life (watchdog.rs), negative ids are the debug hooks (eval, probe).
     Q_INVOKABLE void jsResult(int id, const QString &value) {
         if (id == -1) {  // LITEAURA_QT_EVAL
             std::printf("liteaura: eval %s\n", value.toUtf8().constData());
@@ -2195,6 +2195,11 @@ void liteaura_qt_main_run_js(const char *script, int callback_id) {
     QMetaObject::invokeMethod(g_ctx->scene_root, "runJs",
                               Q_ARG(QVariant, QString::fromUtf8(script)),
                               Q_ARG(QVariant, callback_id));
+}
+
+long long liteaura_qt_main_renderer_pid(void) {
+    if (!g_ctx || !g_ctx->app_view) return 0;
+    return g_ctx->app_view->property("renderProcessPid").toLongLong();
 }
 
 void liteaura_qt_pump_rate(int interval_ms, int wake) {

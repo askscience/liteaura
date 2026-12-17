@@ -31,6 +31,7 @@ mod keys;
 mod select_menu;
 mod shim;
 mod touchbar;
+mod watchdog;
 mod widevine;
 mod youtube;
 
@@ -123,6 +124,9 @@ static BAR_LOOKED: Mutex<Option<Instant>> = Mutex::new(None);
 static BOOT_URL: OnceLock<String> = OnceLock::new();
 /// Set once the app's first load finished, i.e. the boot token is spent.
 static BOOT_TOKEN_SPENT: AtomicBool = AtomicBool::new(false);
+/// Asks the app view for a sign of life and restarts a renderer that stopped
+/// answering (`watchdog.rs`).
+static WATCHDOG: Mutex<watchdog::Watchdog> = Mutex::new(watchdog::Watchdog::new());
 
 /// Interface-scale state, polled on the pump (a stat every 100 ms).
 struct DisplayState {
@@ -425,6 +429,15 @@ extern "C" fn on_view(_userdata: *mut c_void, id: *const c_char, kind: *const c_
             if kind == "load" && id == "main" && payload == "started" {
                 bus.close_all();
             }
+            if kind == "load" && id == "main" {
+                // A new document: answers owed by the old one may never come.
+                let mut dog = WATCHDOG.lock();
+                if payload == "finished" {
+                    dog.arm(Instant::now());
+                } else {
+                    dog.restart(Instant::now());
+                }
+            }
             if kind == "load"
                 && id == "main"
                 && payload == "finished"
@@ -437,6 +450,13 @@ extern "C" fn on_view(_userdata: *mut c_void, id: *const c_char, kind: *const c_
         "crashed" => {
             eprintln!("liteaura: view {id} crashed ({payload})");
             if id == "main" {
+                WATCHDOG.lock().restart(Instant::now());
+                // The page drives the Touch Bar's light and starts out
+                // believing it is on; the dead one may have left it off, and
+                // only a change is ever sent.
+                if BAR_PANEL.get().is_some() {
+                    touchbar::set_backlight(2);
+                }
                 // The app's own renderer died: bring it back rather than leaving a
                 // dead white window in the kiosk. The single-use boot link only
                 // works once, so after that the reload leans on the durable
@@ -475,6 +495,39 @@ extern "C" fn on_pump(_userdata: *mut c_void) {
     touchbar_tick();
     display_tick();
     bench_tick();
+    watchdog_tick();
+}
+
+/// Ask the app view for a sign of life, and restart its renderer when it has
+/// stopped answering: killed, it goes down the ordinary crash path above,
+/// which loads the app again.
+fn watchdog_tick() {
+    let action = WATCHDOG.lock().tick(Instant::now());
+    match action {
+        watchdog::Action::Idle => {}
+        watchdog::Action::Ping => {
+            shim::main_run_js(watchdog::PING_SCRIPT, watchdog::PING_CALLBACK_ID);
+        }
+        watchdog::Action::Recover { silent_for } => {
+            let pid = shim::main_renderer_pid();
+            eprintln!(
+                "liteaura: the app view has not answered for {}s, restarting its renderer (pid {pid})",
+                silent_for.as_secs()
+            );
+            if !watchdog::kill_renderer(pid) {
+                // No renderer the shell can name: load the app again instead.
+                let url = if BOOT_TOKEN_SPENT.load(Ordering::SeqCst) {
+                    START_URL.get().cloned()
+                } else {
+                    BOOT_URL.get().cloned().or_else(|| START_URL.get().cloned())
+                };
+                if let Some(url) = url {
+                    eprintln!("liteaura: no renderer to restart, reloading the app view");
+                    shim::main_load(&url);
+                }
+            }
+        }
+    }
 }
 
 /// Create the Touch Bar view once the scene can host it, then forward the
@@ -630,8 +683,13 @@ fn bench_tick() {
     }
 }
 
-/// Results of `run_js`: callback id 1 is the benchmark report.
+/// Results of `run_js`: callback id 1 is the benchmark report, id 2
+/// (`watchdog::PING_CALLBACK_ID`) the app view's sign of life.
 extern "C" fn on_js(_userdata: *mut c_void, id: i32, value: *const c_char) {
+    if id == watchdog::PING_CALLBACK_ID {
+        WATCHDOG.lock().answered(Instant::now());
+        return;
+    }
     if id != 1 {
         return;
     }

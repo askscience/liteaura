@@ -96,6 +96,21 @@ to the job log: which plugins were loaded again, which are shadowed by a copy
 of the user's own (`overridden`), that the server switches when the assistant
 is idle, that the shell relaunches at the next lock.
 
+## A page that stops answering
+
+The kiosk shell (`crates/liteaura/src/watchdog.rs`) runs `"1"` in the app view
+every 10 s. When no answer has come for 60 s (at least 3 pings), it kills that
+view's renderer (only a `QtWebEngineProcess --type=renderer` descended from the
+shell) and the ordinary crash path loads the app again; with no renderer to
+name it loads the start URL. At most one recovery every 180 s; a new document,
+a dead renderer or a shell that itself stalled for 20 s restarts the count.
+After a crash the shell turns the Touch Bar light back on, since the new page
+only sends changes.
+
+This covers a renderer seen after updates staged behind the lock screen: it
+kept running its timers but got no replies, input or frames, so the lock
+screen froze and keyboard and touchpad did nothing until it was restarted.
+
 ## Limits
 
 - A plugin library must be **replaced, not rewritten**: write the new file

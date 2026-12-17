@@ -47,6 +47,7 @@ extern "C" {
     pub fn liteaura_qt_main_load(url: *const c_char);
     pub fn liteaura_qt_main_zoom(factor: f64);
     pub fn liteaura_qt_main_run_js(script: *const c_char, callback_id: i32);
+    pub fn liteaura_qt_main_renderer_pid() -> i64;
     pub fn liteaura_qt_print_html(id: *const c_char, html: *const c_char, options_json: *const c_char);
     pub fn liteaura_qt_pump_rate(interval_ms: i32, wake: i32);
     pub fn liteaura_qt_set_color_scheme(scheme: *const c_char);
@@ -151,6 +152,11 @@ pub fn main_zoom(factor: f64) {
 /// Run JS on the main view; `callback_id` labels the result for [`JsCallback`].
 pub fn main_run_js(script: &str, callback_id: i32) {
     unsafe { liteaura_qt_main_run_js(cs(script).as_ptr(), callback_id) }
+}
+
+/// The pid of the app view's renderer process, 0 when it has none.
+pub fn main_renderer_pid() -> i64 {
+    unsafe { liteaura_qt_main_renderer_pid() }
 }
 
 /// Print an HTML document to PDF (see `liteaura_qt_print_html`); the bytes come

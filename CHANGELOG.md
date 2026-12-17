@@ -23,6 +23,11 @@
 
 ### Fixed
 
+- The lock screen can no longer freeze for good: the kiosk shell checks every
+  10 s that the app's page still answers and, after 60 s of silence, restarts
+  its renderer so the app loads again, Touch Bar light included. Before, a
+  page left half alive after an update staged behind the lock screen ignored
+  keyboard and touchpad until the session was restarted.
 - A Craft app whose AI-control download failed no longer re-installs itself
   and sends an update notification every 30 minutes: the failed release is
   remembered and only a new release, or turning AI control on again, tries

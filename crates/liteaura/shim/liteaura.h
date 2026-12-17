@@ -80,6 +80,8 @@ void liteaura_qt_quit(void);
 void liteaura_qt_main_load(const char *url);
 void liteaura_qt_main_zoom(double factor);
 void liteaura_qt_main_run_js(const char *script, int callback_id);
+/// The app view's renderer process id (0 when it has none yet).
+long long liteaura_qt_main_renderer_pid(void);
 /// Print a complete HTML document to PDF with Chromium's print pipeline (A4 or
 /// Letter, margins in mm: `{"size":"A4","landscape":false,"margins":[t,r,b,l]}`).
 /// The result reaches the app view as `window.__liteauraPrinted({id, ok, data|error})`.
