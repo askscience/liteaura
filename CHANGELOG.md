@@ -17,8 +17,8 @@
 
 ### Changed
 
-- Files: dropping a file dragged from a Files window no longer uploads a
-  copy of it; only files from outside are uploaded.
+- Files 0.2.3: dropping a file dragged from a Files window no longer
+  uploads a copy of it; only files from outside are uploaded.
 
 - From a remote screen (Tailscale, the LAN, a public link), uploading or
   opening a file uses the browser's own picker, so files come from the

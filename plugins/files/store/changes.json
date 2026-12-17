@@ -1,83 +1,83 @@
 {
-  "version": "0.2.2",
+  "version": "0.2.3",
   "changes": {
     "bg": [
-      "Търсенето стига по-бързо до вашите папки и пропуска скритите папки и папките за компилация"
+      "Пуснат файл, плъзнат от Files, вече не се качва отново като копие"
     ],
     "cs": [
-      "Hledání se dříve dostane k vašim složkám a přeskočí skryté složky a složky sestavení"
+      "Soubor přetažený z Files se po upuštění už znovu nenahrává jako kopie"
     ],
     "da": [
-      "Søgning når hurtigere dine mapper og springer skjulte mapper og build-mapper over"
+      "En fil trukket fra Files bliver ikke længere uploadet igen som kopi, når du slipper den"
     ],
     "de": [
-      "Die Suche erreicht Ihre Ordner schneller und überspringt versteckte und Build-Ordner"
+      "Eine aus Files gezogene Datei wird beim Ablegen nicht mehr als Kopie hochgeladen"
     ],
     "el": [
-      "Η αναζήτηση φτάνει νωρίτερα στους φακέλους σας και παραλείπει κρυφούς φακέλους και φακέλους μεταγλώττισης"
+      "Ένα αρχείο που σύρεται από το Files δεν ανεβαίνει πλέον ξανά ως αντίγραφο όταν το αφήνετε"
     ],
     "en": [
-      "Search reaches your folders sooner and skips hidden and build folders"
+      "A file dragged from Files is no longer uploaded again as a copy when you drop it"
     ],
     "es": [
-      "La búsqueda llega antes a tus carpetas y omite las ocultas y las de compilación"
+      "Un archivo arrastrado desde Files ya no se vuelve a subir como copia al soltarlo"
     ],
     "et": [
-      "Otsing jõuab su kaustadeni varem ja jätab peidetud ning ehituskaustad vahele"
+      "Files'ist lohistatud faili ei laadita lahtilaskmisel enam koopiana uuesti üles"
     ],
     "fi": [
-      "Haku ehtii kansioihisi nopeammin ja ohittaa piilotetut ja käännöskansiot"
+      "Files-ikkunasta vedettyä tiedostoa ei enää ladata uudelleen kopiona, kun pudotat sen"
     ],
     "fr": [
-      "La recherche atteint vos dossiers plus tôt et ignore les dossiers cachés et de compilation"
+      "Un fichier glissé depuis Files n'est plus téléversé à nouveau en copie quand vous le déposez"
     ],
     "ga": [
-      "Sroicheann an cuardach d'fhillteáin níos luaithe agus scipeálann sé fillteáin fholaithe agus tógála"
+      "Ní uaslódáiltear comhad a tharraingítear ó Files arís mar chóip nuair a scaoileann tú é"
     ],
     "hr": [
-      "Pretraga ranije stiže do vaših mapa i preskače skrivene mape i mape izgradnje"
+      "Datoteka povučena iz Filesa više se ne prenosi ponovno kao kopija kada je ispustite"
     ],
     "hu": [
-      "A keresés hamarabb eléri a mappáidat, és kihagyja a rejtett és a fordítási mappákat"
+      "A Filesból húzott fájl elengedéskor már nem töltődik fel újra másolatként"
     ],
     "it": [
-      "La ricerca arriva prima alle tue cartelle e salta quelle nascoste e di compilazione"
+      "Un file trascinato da Files non viene più ricaricato come copia quando lo lasci"
     ],
     "lt": [
-      "Paieška greičiau pasiekia jūsų aplankus ir praleidžia paslėptus bei kompiliavimo aplankus"
+      "Iš Files nutemptas failas paleidus nebeįkeliamas iš naujo kaip kopija"
     ],
     "lv": [
-      "Meklēšana ātrāk sasniedz tavas mapes un izlaiž slēptās un būvēšanas mapes"
+      "No Files ievilkts fails, to nometot, vairs netiek augšupielādēts vēlreiz kā kopija"
     ],
     "mt": [
-      "Il-tfittxija tasal qabel fil-folders tiegħek u taqbeż il-folders moħbija u tal-bini"
+      "Fajl imkaxkar minn Files ma jibqax jittella' mill-ġdid bħala kopja meta titilqu"
     ],
     "nl": [
-      "Zoeken bereikt je mappen eerder en slaat verborgen en build-mappen over"
+      "Een bestand dat je uit Files sleept, wordt bij loslaten niet meer opnieuw als kopie geüpload"
     ],
     "pl": [
-      "Wyszukiwanie szybciej dociera do Twoich folderów i pomija foldery ukryte oraz kompilacji"
+      "Plik przeciągnięty z Files nie jest już ponownie przesyłany jako kopia po upuszczeniu"
     ],
     "pt": [
-      "A pesquisa chega mais cedo às suas pastas e ignora as ocultas e as de compilação"
+      "Um ficheiro arrastado do Files já não é carregado de novo como cópia ao largá-lo"
     ],
     "ro": [
-      "Căutarea ajunge mai repede la folderele tale și sare peste cele ascunse și de compilare"
+      "Un fișier tras din Files nu mai este încărcat din nou ca o copie când îl eliberezi"
     ],
     "ru": [
-      "Поиск быстрее добирается до ваших папок и пропускает скрытые папки и папки сборки"
+      "Файл, перетащенный из Files, больше не загружается повторно как копия"
     ],
     "sk": [
-      "Vyhľadávanie sa skôr dostane k vašim priečinkom a preskočí skryté priečinky a priečinky zostavenia"
+      "Súbor pretiahnutý z Files sa po pustení už znova nenahráva ako kópia"
     ],
     "sl": [
-      "Iskanje prej doseže vaše mape in preskoči skrite mape ter mape gradnje"
+      "Datoteka, povlečena iz Files, se ob spustu ne naloži več znova kot kopija"
     ],
     "sv": [
-      "Sökningen når dina mappar tidigare och hoppar över dolda mappar och byggmappar"
+      "En fil som dras från Files laddas inte längre upp igen som kopia när du släpper den"
     ],
     "uk": [
-      "Пошук швидше дістається ваших тек і пропускає приховані теки та теки збирання"
+      "Файл, перетягнутий із Files, більше не завантажується повторно як копія"
     ]
   }
 }
