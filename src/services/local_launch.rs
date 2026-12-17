@@ -7,6 +7,19 @@
 //! server as a user service) and, to stop it, a stop command. A stopped
 //! server holds no RAM or VRAM, which a 35B model on a laptop needs.
 //!
+//! One server can offer several models when its engine loads one at a time
+//! (Strata): the start command names them in a placeholder,
+//! `{model:qwen4-q4,qwen4-q3,qwen4-q2}`, replaced by the one a request asks
+//! for. The chat's selector lists them whether the server runs or not, and
+//! a request for one that is not loaded waits for the requests in flight,
+//! stops the server and starts it again with that model ([`before_request`]).
+//! A name outside the list never restarts a running server.
+//!
+//! Two setups may share one server, for instance two models of one engine
+//! on two ports run as the same user service: the start command of one
+//! stops the other. An idle stop therefore runs only while its endpoint
+//! still answers, so it never stops the model now in use.
+//!
 //! The idle time is the one in Settings › Assistant › local model
 //! (`local_ai::Settings::idle_minutes`, 0 = never stop). A request in flight
 //! holds the server up however long it takes.
@@ -24,12 +37,40 @@ struct Launch {
     stop: String,
 }
 
+/// The models a start command offers (`{model:a,b,c}`), in order.
+pub fn placeholder_models(start: &str) -> Vec<String> {
+    let Some(i) = start.find("{model:") else { return Vec::new() };
+    let rest = &start[i + "{model:".len()..];
+    let Some(end) = rest.find('}') else { return Vec::new() };
+    rest[..end].split(',').map(|m| m.trim().to_string()).filter(|m| !m.is_empty()).collect()
+}
+
+/// The start command with its `{model:…}` (or `{model}`) placeholder
+/// replaced by `model`.
+pub fn with_model(start: &str, model: &str) -> String {
+    if let Some(i) = start.find("{model") {
+        if let Some(end) = start[i..].find('}') {
+            return format!("{}{}{}", &start[..i], model, &start[i + end + 1..]);
+        }
+    }
+    start.to_string()
+}
+
+/// The models a local server can be started with, for the chat's selector;
+/// empty when its start command names none.
+pub fn models(base_url: &str) -> Vec<String> {
+    let Some(key) = local_key(base_url) else { return Vec::new() };
+    LAUNCH.lock().get(&key).map(|l| placeholder_models(&l.start)).unwrap_or_default()
+}
+
 #[derive(Default)]
 struct Activity {
     last: Option<Instant>,
     busy: Arc<AtomicUsize>,
     /// Used through us since it last stopped (so the reaper stops it).
     started: bool,
+    /// The endpoint, to see that it still runs before stopping it.
+    base: String,
 }
 
 static LAUNCH: LazyLock<Mutex<HashMap<String, Launch>>> = LazyLock::new(Default::default);
@@ -115,9 +156,25 @@ impl Drop for Busy {
     }
 }
 
-/// Before a request to `base_url`: start the server when it is ours and
-/// down, and mark it busy until the returned guard drops.
-pub async fn before_request(base_url: &str) -> Result<Option<Busy>, String> {
+/// The models a running server says it serves (names and aliases).
+async fn served(base_url: &str) -> Vec<String> {
+    let Ok(client) = reqwest::Client::builder().timeout(Duration::from_secs(3)).build() else {
+        return Vec::new();
+    };
+    let Ok(resp) = client.get(format!("{}/models", base_url.trim_end_matches('/'))).send().await else {
+        return Vec::new();
+    };
+    let v: serde_json::Value = resp.json().await.unwrap_or_default();
+    v["data"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
+}
+
+/// Before a request to `base_url` for `model`: start the server when it is
+/// ours and down, or start it again with `model` when it offers several and
+/// another is loaded, and mark it busy until the returned guard drops.
+pub async fn before_request(base_url: &str, model: &str) -> Result<Option<Busy>, String> {
     let Some(key) = local_key(base_url) else { return Ok(None) };
     if !can_start(base_url) {
         if !reachable(base_url).await {
@@ -128,32 +185,86 @@ pub async fn before_request(base_url: &str) -> Result<Option<Busy>, String> {
         }
         return Ok(None);
     }
+    let choices = models(base_url);
+    let wanted = match choices.iter().find(|m| m.as_str() == model.trim()) {
+        Some(m) => Some(m.clone()),
+        None => choices.first().cloned(),
+    };
     if !answers(base_url).await {
-        start(base_url, &key).await?;
+        start(base_url, &key, wanted.as_deref()).await?;
+    } else if choices.iter().any(|m| m.as_str() == model.trim()) && !served(base_url).await.iter().any(|m| m == model.trim()) {
+        switch(base_url, &key, model.trim()).await?;
     }
     let mut acts = ACTIVITY.lock();
     let a = acts.entry(key.clone()).or_default();
     a.last = Some(Instant::now());
     // Ours to stop once idle, whoever started it: we know how.
     a.started = true;
+    a.base = base_url.to_string();
     a.busy.fetch_add(1, Ordering::SeqCst);
     Ok(Some(Busy(a.busy.clone(), key)))
 }
 
-async fn start(base_url: &str, key: &str) -> Result<(), String> {
+/// Stop the server once the requests in flight are done, then start it
+/// with `model`.
+async fn switch(base_url: &str, key: &str, model: &str) -> Result<(), String> {
+    let _g = STARTING.lock().await;
+    if served(base_url).await.iter().any(|m| m == model) {
+        return Ok(());
+    }
+    let busy = ACTIVITY.lock().get(key).map(|a| a.busy.clone());
+    if let Some(busy) = busy {
+        for _ in 0..1800 {
+            if busy.load(Ordering::SeqCst) == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    }
+    tracing::info!("local model {key}: switching to {model}");
+    let stop = LAUNCH.lock().get(key).map(|l| l.stop.clone()).unwrap_or_default();
+    if !stop.is_empty() {
+        let _ = tokio::process::Command::new("sh")
+            .args(["-c", &stop])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .await;
+    }
+    for _ in 0..120 {
+        if !answers(base_url).await {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    launch(base_url, key, Some(model)).await
+}
+
+async fn start(base_url: &str, key: &str, model: Option<&str>) -> Result<(), String> {
     let _g = STARTING.lock().await;
     if answers(base_url).await {
         return Ok(());
     }
+    launch(base_url, key, model).await
+}
+
+/// Run the start command (with `model` in its placeholder) and wait for the
+/// server to answer.
+async fn launch(base_url: &str, key: &str, model: Option<&str>) -> Result<(), String> {
     if packaged(base_url) {
         crate::services::local_ai::start(&crate::services::local_ai::Ctx::from_env()).await?;
     } else {
         let launch = LAUNCH.lock().get(key).cloned().unwrap_or_default();
-        tracing::info!("local model {key}: starting ({})", launch.start);
+        let command = match model {
+            Some(m) => with_model(&launch.start, m),
+            None => launch.start.clone(),
+        };
+        tracing::info!("local model {key}: starting ({command})");
         // No pipes: a command that leaves the server running in the
         // background (`… &`) would hold them open and never "finish".
         let status = tokio::process::Command::new("sh")
-            .args(["-c", &launch.start])
+            .args(["-c", &command])
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -220,7 +331,7 @@ pub fn spawn_idle_reaper() {
                 continue;
             }
             let idle = Duration::from_secs(minutes as u64 * 60);
-            let due: Vec<String> = ACTIVITY
+            let due: Vec<(String, String)> = ACTIVITY
                 .lock()
                 .iter()
                 .filter(|(_, a)| {
@@ -228,10 +339,15 @@ pub fn spawn_idle_reaper() {
                         && a.busy.load(Ordering::SeqCst) == 0
                         && a.last.is_some_and(|t| t.elapsed() >= idle)
                 })
-                .map(|(k, _)| k.clone())
+                .map(|(k, a)| (k.clone(), a.base.clone()))
                 .collect();
-            for key in due {
-                stop(&key).await;
+            for (key, base) in due {
+                // Already off: two setups can share one server (two models
+                // of one engine on two ports, one service), and starting one
+                // stops the other. Its stop command would stop the one in use.
+                if base.is_empty() || answers(&base).await {
+                    stop(&key).await;
+                }
                 if let Some(a) = ACTIVITY.lock().get_mut(&key) {
                     a.started = false;
                     a.last = None;
@@ -253,12 +369,22 @@ mod tests {
         assert_eq!(local_key("http://192.168.1.5:8000/v1"), None);
     }
 
+    #[test]
+    fn a_start_command_names_the_models_it_can_load() {
+        let cmd = "~/strata/terminal/start-5500m.sh strata-{model:qwen4-q4, qwen4-q3,qwen4-q2}-5500m.json";
+        assert_eq!(super::placeholder_models(cmd), ["qwen4-q4", "qwen4-q3", "qwen4-q2"]);
+        assert_eq!(super::with_model(cmd, "qwen4-q3"), "~/strata/terminal/start-5500m.sh strata-qwen4-q3-5500m.json");
+        assert_eq!(super::with_model("run {model} now", "m"), "run m now");
+        assert!(super::placeholder_models("~/strata/terminal/start-5500m.sh").is_empty());
+        assert_eq!(super::with_model("plain", "m"), "plain");
+    }
+
     #[tokio::test]
     async fn a_silent_server_without_a_start_command_says_what_to_do() {
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let err = super::before_request(&format!("http://127.0.0.1:{port}/v1")).await.err().unwrap();
+        let err = super::before_request(&format!("http://127.0.0.1:{port}/v1"), "").await.err().unwrap();
         assert!(err.contains("start command"), "{err}");
         // A remote endpoint is none of this module's business.
-        assert!(super::before_request("https://api.deepseek.com/v1").await.unwrap().is_none());
+        assert!(super::before_request("https://api.deepseek.com/v1", "").await.unwrap().is_none());
     }
 }

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- A local server that loads one model at a time can offer several: its
+  start command names them (`{model:qwen4-q4,qwen4-q3,qwen4-q2}`), the
+  chat's selector lists them, and picking another restarts the server with
+  it on the same port once the answer in progress is done.
+
 ### Changed
 
 - Chat summaries are working notes under fixed headings: the goal, the
@@ -20,6 +27,9 @@
   five at a time, keeping the five newest whole.
 
 ### Fixed
+
+- An idle stop no longer stops a local server that another setup's start
+  command already replaced with its own model.
 
 - The assistant no longer answers with a summary of the whole conversation
   (`<analysis>`/`<summary>` blocks) in the middle of a task: it is told to

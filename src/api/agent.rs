@@ -1082,9 +1082,11 @@ async fn turn_ai(
     };
     // A local server started on demand is started now, so its window is
     // read from it rather than guessed.
+    // A server that loads one of several models is switched to the chosen one.
     if let crate::services::ai::AiClient::OpenAi(c) = &ai.client {
-        if crate::services::local_launch::is_down(c.base_url()).await {
-            if let Err(e) = crate::services::local_launch::before_request(c.base_url()).await {
+        let model = requested_model.unwrap_or(c.default_model());
+        if crate::services::local_launch::can_start(c.base_url()) {
+            if let Err(e) = crate::services::local_launch::before_request(c.base_url(), model).await {
                 tracing::warn!("{e}");
             }
         }

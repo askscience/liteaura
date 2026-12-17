@@ -261,6 +261,25 @@ server. The packaged Strata uses its own service instead of commands. A
 local server that does not answer and has no start command fails the
 request with a message that says to start it or to add the commands.
 
+One server can offer several models when its engine loads one at a time,
+such as Strata with three quantizations of one model. The start command
+names them in a placeholder, replaced by the one a request asks for:
+
+```
+~/strata/terminal/start-5500m.sh strata-{model:qwen4-q4,qwen4-q3,qwen4-q2}-5500m.json
+```
+
+The chat's selector lists those names whether the server runs or not
+(`local_launch::models`). Before a request for one of them that the server
+does not list in `/models` (names and aliases; each Strata config carries
+its name as an alias), the requests in flight finish, the stop command runs
+and the start command runs again with that model, on the same port
+(`local_launch::switch`). A name outside the list never restarts a running
+server; a server that is off starts with the asked model, else the first
+one. An idle stop runs only while its endpoint still answers, so a setup
+whose server another setup's start command replaced never stops the one in
+use.
+
 ---
 
 ## Frontend

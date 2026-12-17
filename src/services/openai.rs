@@ -186,7 +186,7 @@ impl OpenAiClient {
             _ => opts.effort,
         };
         // The local model's server starts when it is first needed.
-        let _busy = crate::services::local_launch::before_request(&self.base_url)
+        let _busy = crate::services::local_launch::before_request(&self.base_url, self.resolve_model(model))
             .await
             .map_err(AppError::Internal)?;
         // The reasoning fields go out until the endpoint refuses them once.
@@ -306,6 +306,11 @@ impl OpenAiClient {
     }
 
     pub async fn list_models(&self) -> Result<Vec<String>, AppError> {
+        // A server that loads one of several models at a time offers them all.
+        let choices = crate::services::local_launch::models(&self.base_url);
+        if !choices.is_empty() {
+            return Ok(choices);
+        }
         // A local model's server starts on the first chat, not for a list.
         if crate::services::local_launch::is_down(&self.base_url).await {
             return Ok(vec![self.model.clone()]);
