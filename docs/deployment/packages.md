@@ -43,6 +43,9 @@ not follow a rename, so the release workflow also copies the whole site under
 `shiny/` in the `askscience/askscience.github.io` user site (step "Mirror the
 site to the old address", deploy key in the `PAGES_MIRROR_KEY` secret). That
 repository holds one commit, replaced on every release.
+The package's postinst rewrites any APT source still naming
+`askscience.github.io/shiny/apt` to the new address, so once the installed
+systems have taken one update the copy can be retired.
 
 > **Settings → Pages → Source must be "GitHub Actions".** With "Deploy from a
 > branch", GitHub rebuilds the site from `main` on every push (the

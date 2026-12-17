@@ -274,6 +274,18 @@ if [ "$1" = configure ] && [ -f /etc/liteaura/boot.conf ]; then
     fi
     /usr/sbin/liteaura-update-boot >/dev/null 2>&1 || true
 fi
+# The repository was renamed from `shiny` to `liteaura`, and GitHub Pages does
+# not follow a rename: a system installed before that reads its updates from
+# askscience.github.io/shiny/apt/, which is only a copy kept for this move.
+# Point every LiteAura APT source at the new address (same key, same suite).
+if [ "$1" = configure ]; then
+    for source in /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list /etc/apt/sources.list; do
+        [ -f "$source" ] || continue
+        if grep -q 'askscience\.github\.io/shiny/apt' "$source"; then
+            sed -i 's#askscience\.github\.io/shiny/apt#askscience.github.io/liteaura/apt#g' "$source" || true
+        fi
+    done
+fi
 # Family settings: the weekly refresh of the web category lists. It does
 # nothing until an account is a child.
 systemctl enable liteaura-family-lists.timer >/dev/null 2>&1 || true

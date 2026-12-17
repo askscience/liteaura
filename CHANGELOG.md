@@ -2,14 +2,15 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- Systems installed before the repository rename keep getting updates: the
-  release also publishes the APT repository at its old address,
-  `askscience.github.io/shiny/apt/`, through the `askscience.github.io` user
-  site. New installs use `askscience.github.io/liteaura/apt/`.
-
 ## [0.5.5] - 2026-12-17
+
+### Repository address
+
+The repository is now `askscience/liteaura`. Systems installed before the
+rename read their updates from `askscience.github.io/shiny/apt/`, which GitHub
+Pages does not redirect: every release now also publishes a copy there,
+through the `askscience.github.io` user site, and this package moves the APT
+source to `askscience.github.io/liteaura/apt/` when it is installed.
 
 ### Published plugins
 
