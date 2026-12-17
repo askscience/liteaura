@@ -1,5 +1,5 @@
 //! Try the chat summary on a real conversation, read-only:
-//! `cargo run --release --example summary_try -- <db> <conversation-id> <ai> [old|update]`
+//! `[ALL=1] [SHOW_TOOLS=1] cargo run --release --example summary_try -- <db> <conversation-id> <ai> [old|update]`
 //!
 //! `<ai>` is a saved setup (`profile:<id>`, its default model) or a model on
 //! the local Ollama. `old` runs the previous free-form telegraph notes for a
@@ -40,7 +40,7 @@ async fn main() {
         None => ResolvedAi { client: AiClient::Ollama(OllamaClient::new(url.clone(), spec.clone())), model: Some(spec.clone()) },
     };
     let rows: Vec<(i64, String, String)> = sqlx::query_as(
-        "SELECT rowid, role, content FROM chat_messages WHERE conversation_id = ?1 AND role IN ('user','assistant')
+        "SELECT rowid, role, content FROM chat_messages WHERE conversation_id = ?1 AND role IN ('user','assistant','tool')
          ORDER BY timestamp ASC, rowid ASC",
     )
     .bind(conv)
@@ -48,21 +48,20 @@ async fn main() {
     .await
     .unwrap();
     let limit = ai_context::limit_for(&ai.client, ai.model.as_deref(), &url, 0).await;
-    // `KEEP=n` keeps only the newest n messages: a long chat folded at once.
-    let kept = std::env::var("KEEP").ok().and_then(|k| k.parse().ok()).unwrap_or_else(|| chat_summary::keep_count(&rows, limit));
-    let fold: Vec<(String, String)> = rows[..rows.len() - kept]
-        .iter()
-        .filter(|(_, r, c)| !(r == "assistant" && chat_summary::is_self_summary(c)))
-        .map(|(_, r, c)| (r.clone(), c.clone()))
-        .collect();
-    let skipped = rows.len() - kept - fold.len();
+    // `ALL=1` folds everything but the last exchange (as a small window does).
+    let limit_for_fold = if std::env::var("ALL").is_ok() { 4_000 } else { limit };
+    let (fold, _) = chat_summary::fold(&rows, limit_for_fold).expect("nothing to fold");
+    let tools = fold.iter().filter(|(r, _)| r == "tool").count();
+    if std::env::var("SHOW_TOOLS").is_ok() {
+        fold.iter().filter(|(r, _)| r == "tool").for_each(|(_, l)| println!("TOOL: {l}"));
+    }
+    println!("window {limit}; {} lines folded ({tools} tool lines) of {} rows", fold.len(), rows.len());
     let chars: usize = fold.iter().map(|(_, c)| c.chars().count()).sum();
-    println!("window {limit}; messages folded {} of {} ({skipped} self-summaries left out), kept {kept}", fold.len(), rows.len());
     println!("input {chars} chars, ~{} tokens", chars / 3);
 
     let t = std::time::Instant::now();
     let notes = match mode {
-        "old" => old_notes(&ai, &fold).await,
+        "old" => old_notes(&ai, &fold.iter().filter(|(r, _)| r != "tool").cloned().collect::<Vec<_>>()).await,
         "update" => {
             let half = fold.len() / 2;
             let first = chat_summary::summarize_chat(&ai, &url, "", &fold[..half]).await;

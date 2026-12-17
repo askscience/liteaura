@@ -87,6 +87,8 @@ FACTS: anything else the next AI needs and could not find again by itself\n\
 Under an empty heading write \"- none\".\n\
 Style: caveman telegraph. No articles, no politeness, almost no verbs, fragments, arrows (→). Each fact once.\n\
 Keep exact: names, numbers, dates, paths, commands, error text, URLs, and whether work is saved, committed or published.\n\
+TOOL lines are the calls the assistant made, with their real parameters. Paths, commands and URLs: only as written in the messages \
+or TOOL lines, never guessed or completed; when one is not there, write just the file's name.\n\
 Leave out: greetings, chit-chat, the assistant's reasoning, long tool output, what the files themselves say.\n\
 English only, whatever language the chat uses. Do not call tools, do not answer the user, do not mention these notes. Output only the notes.";
 
@@ -190,7 +192,7 @@ pub async fn maybe_summarize(
     let (old, upto) = current(pool, conversation_id).await.unwrap_or_default();
     let rows: Vec<(i64, String, String)> = match sqlx::query_as(
         "SELECT rowid, role, content FROM chat_messages
-         WHERE conversation_id = ?1 AND rowid > ?2 AND role IN ('user', 'assistant')
+         WHERE conversation_id = ?1 AND rowid > ?2 AND role IN ('user', 'assistant', 'tool')
          ORDER BY timestamp ASC, rowid ASC",
     )
     .bind(conversation_id)
@@ -204,21 +206,11 @@ pub async fn maybe_summarize(
             return;
         }
     };
-    if used < ai_context::summary_threshold(limit) && rows.len() <= FOLD_AT_MESSAGES {
+    let messages = rows.iter().filter(|r| r.1 != "tool").count();
+    if used < ai_context::summary_threshold(limit) && messages <= FOLD_AT_MESSAGES {
         return;
     }
-    let kept = keep_count(&rows, limit);
-    if kept >= rows.len() {
-        return;
-    }
-    let fold = &rows[..rows.len() - kept];
-    let new_upto = fold.last().map(|r| r.0).unwrap_or(upto);
-
-    let fold_text: Vec<(String, String)> = fold
-        .iter()
-        .filter(|(_, r, c)| !(r == "assistant" && is_self_summary(c)))
-        .map(|(_, r, c)| (r.clone(), c.clone()))
-        .collect();
+    let Some((fold_text, new_upto)) = fold(&rows, limit) else { return };
 
     // The model for summaries, else the chat's own.
     let profile = pref(pool, user_id, PREF_SUMMARY_PROFILE).await;
@@ -254,7 +246,7 @@ pub async fn maybe_summarize(
     let _ = crate::services::agent_transcript::forget(pool, conversation_id, user_id).await;
     tracing::info!(
         "chat {conversation_id}: {} messages folded into a {}-word summary",
-        fold.len(),
+        fold_text.len(),
         notes.split_whitespace().count()
     );
 }
@@ -289,6 +281,59 @@ pub fn keep_count<T>(rows: &[(T, String, String)], limit: usize) -> usize {
     n
 }
 
+/// The part of `rows` (rowid, role, content; user and assistant messages and
+/// tool cards, oldest first) that goes into the notes, as the summarizer
+/// reads it, and the last rowid it covers. `None` when there is nothing to
+/// fold. The newest messages stay ([`keep_count`], tool cards not counted);
+/// a tool card becomes one short line ([`tool_line`]); a reply that
+/// summarized the chat by itself is left out.
+pub fn fold(rows: &[(i64, String, String)], limit: usize) -> Option<(Vec<(String, String)>, i64)> {
+    let talk: Vec<&(i64, String, String)> = rows.iter().filter(|r| r.1 != "tool").collect();
+    let kept = keep_count(&talk.iter().map(|r| (r.0, r.1.clone(), r.2.clone())).collect::<Vec<_>>(), limit);
+    if kept >= talk.len() {
+        return None;
+    }
+    let first_kept = talk[talk.len() - kept].0;
+    let end = rows.iter().position(|r| r.0 == first_kept)?;
+    let folded = &rows[..end];
+    let upto = folded.iter().map(|r| r.0).max()?;
+    let text = folded
+        .iter()
+        .filter_map(|(_, role, content)| match role.as_str() {
+            "tool" => tool_line(content).map(|l| ("tool".to_string(), l)),
+            "assistant" if is_self_summary(content) => None,
+            _ => Some((role.clone(), content.clone())),
+        })
+        .collect();
+    Some((text, upto))
+}
+
+/// A tool card (`{"action", "params", "result", …}`) as one line: the action,
+/// its parameters, and "failed" when it did; never its output. The paths,
+/// commands and URLs the work used are here, not in the chat's messages.
+pub fn tool_line(card: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(card).ok()?;
+    let action = v.get("action")?.as_str()?;
+    let mut line = action.to_string();
+    if let Some(params) = v.get("params").and_then(|p| p.as_object()) {
+        for (k, val) in params {
+            let val = match val {
+                serde_json::Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            let val = val.split_whitespace().collect::<Vec<_>>().join(" ");
+            line.push_str(&format!(" {k}={val}"));
+        }
+    }
+    if v.get("result").and_then(|r| r.as_str()).is_some_and(|r| r != "ok") {
+        line.push_str(" → failed");
+    }
+    Some(clip(&line, TOOL_LINE, 0))
+}
+
+/// The longest a tool line gets.
+const TOOL_LINE: usize = 240;
+
 /// Characters a long message keeps when the text is shortened: its head and tail.
 const CLIP_HEAD: usize = 1_400;
 const CLIP_TAIL: usize = 600;
@@ -297,10 +342,11 @@ const ANSWER_LINE: usize = 300;
 
 /// The messages as the summarizer reads them, shortened to `level`: 0 as
 /// they are, 1 long messages cut to their head and tail, 2 the assistant's
-/// answers cut to a line as well.
+/// answers cut to a line as well and the tool lines left out.
 fn render(messages: &[(String, String)], level: u8) -> Vec<String> {
     messages
         .iter()
+        .filter(|(role, _)| level < 2 || role != "tool")
         .map(|(role, content)| {
             let content = content.trim();
             let content = match (level, role.as_str()) {
@@ -308,7 +354,12 @@ fn render(messages: &[(String, String)], level: u8) -> Vec<String> {
                 (2, "assistant") => clip(content, ANSWER_LINE, 0),
                 _ => clip(content, CLIP_HEAD, CLIP_TAIL),
             };
-            format!("{}{}\n", if role == "user" { "USER: " } else { "AI: " }, content)
+            let who = match role.as_str() {
+                "user" => "USER: ",
+                "tool" => "TOOL: ",
+                _ => "AI: ",
+            };
+            format!("{who}{content}\n")
         })
         .collect()
 }
@@ -550,6 +601,34 @@ mod tests {
         // Everything fits: all but the last exchange is folded.
         let few = rows(&[("user", 30), ("assistant", 30), ("user", 30), ("assistant", 30)]);
         assert_eq!(keep_count(&few, 1_000_000), 2);
+    }
+
+    #[test]
+    fn tool_calls_reach_the_summary_as_short_lines() {
+        let card = r#"{"action":"terminal_exec","data":{"output":"secret listing"},"params":{"command":"cd ~/Downloads/archive\nls -la"},"result":"ok"}"#;
+        assert_eq!(tool_line(card).unwrap(), "terminal_exec command=cd ~/Downloads/archive ls -la");
+        let failed = r#"{"action":"file_read","params":{"path":"a.txt","max":5},"result":"error"}"#;
+        assert_eq!(tool_line(failed).unwrap(), "file_read max=5 path=a.txt → failed");
+        assert!(tool_line(&format!(r#"{{"action":"x","params":{{"p":"{}"}}}}"#, "y".repeat(1_000))).unwrap().len() < 300);
+        assert!(tool_line("not json").is_none());
+
+        let rows: Vec<(i64, String, String)> = vec![
+            (1, "user".into(), "find the zip".into()),
+            (2, "tool".into(), card.into()),
+            (3, "assistant".into(), "<analysis>Let me reconstruct".into()),
+            (4, "user".into(), "and now?".into()),
+            (5, "tool".into(), card.into()),
+            (6, "assistant".into(), "done".into()),
+        ];
+        let (text, upto) = fold(&rows, 1_000_000).unwrap();
+        assert_eq!(upto, 3);
+        assert_eq!(text.len(), 2);
+        assert_eq!(text[1].0, "tool");
+        assert!(!text.iter().any(|(_, c)| c.contains("secret listing")));
+        // Tool lines go first when the text must be cut to its shortest.
+        let p = parts(&text, 10_000);
+        assert!(p[0].contains("TOOL: terminal_exec"));
+        assert!(!render(&text, 2).concat().contains("TOOL:"));
     }
 
     #[test]

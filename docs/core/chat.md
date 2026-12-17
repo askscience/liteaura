@@ -171,12 +171,20 @@ does not fit is it read in parts, each updating the notes the part before
 left. A part is up to 24,000 tokens (less when the summarizer's window is
 small), 1,800 for a model on the local Ollama, where a small model keeps
 every topic of a short part and only the last of a long one. The summarizer
-gets only its own fixed prompt and the chat's user and assistant messages:
-no system prompt, no tools, no tool output.
+gets only its own fixed prompt, the chat's user and assistant messages, and
+one short line per tool call (`chat_summary::tool_line`: the action and its
+parameters, "failed" when it failed, at most 240 characters, never the
+output): no system prompt, no tools. The paths, commands and URLs the work
+used are in those calls, not in the messages; without them the model
+filled FILES with plausible made-up paths (`/Users/…/Downloads` on this
+Linux machine). The prompt also says to write paths only as they appear
+and never guess one. The tool lines are the first to go when the text must
+be cut to its shortest.
 
 Measured with DeepSeek on three long chats of this machine (5,000 to 7,000
 tokens folded at once): 4 to 7 s, notes of 600 to 1,000 tokens with all
-headings, against 15 to 22 s and 1,700 to 3,800 tokens for the earlier
+headings (with the tool lines, 7,000 to 15,000 tokens in, 2.5 to 4.5 s,
+every path real), against 15 to 22 s and 1,700 to 3,800 tokens for the earlier
 free-form notes in 1,800-token parts. Updating notes from the first half
 with the second half took 9 to 13 s and moved finished work to DONE.
 

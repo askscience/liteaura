@@ -12,7 +12,9 @@
   chats are read in one go. The newest messages stay word for word by size
   (about 15,000 tokens) instead of a fixed six, and a chat with more than
   40 messages since its summary is summarized too, so nothing falls out of
-  the history unsummarized.
+  the history unsummarized. The summary also reads a short line for each tool call
+  (the action and its parameters, never the output), so the paths and
+  commands in it are the real ones instead of plausible guesses.
 
 - In a long turn the older tool results are cut to their head and tail,
   five at a time, keeping the five newest whole.
