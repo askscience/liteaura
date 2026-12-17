@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
-## [0.5.5] - 2026-12-17
+## [0.5.6] - 2026-12-17
+
+The `v0.5.5` tag was never published; 0.5.6 is the release that carries
+everything below.
 
 ### Repository address
 
