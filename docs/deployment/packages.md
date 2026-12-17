@@ -33,9 +33,16 @@ new tag for every release.
 
 ## Repository layout
 
-The repository is served from <https://askscience.github.io/shiny/apt/>. The
+The repository is served from <https://askscience.github.io/liteaura/apt/>. The
 whole Pages site — `apt/` and, at the root, the iroh web client
 (`liteaura-web/www`) — is one artifact the release workflow deploys.
+
+The repository was called `shiny` until 2026-12-17, and systems installed
+before then read `https://askscience.github.io/shiny/apt/`. GitHub Pages does
+not follow a rename, so the release workflow also copies the whole site under
+`shiny/` in the `askscience/askscience.github.io` user site (step "Mirror the
+site to the old address", deploy key in the `PAGES_MIRROR_KEY` secret). That
+repository holds one commit, replaced on every release.
 
 > **Settings → Pages → Source must be "GitHub Actions".** With "Deploy from a
 > branch", GitHub rebuilds the site from `main` on every push (the
@@ -58,7 +65,7 @@ The suite is called `liteaura`, not a Debian codename. Install with:
 
 ```sh
 sudo install -m 0644 liteaura-archive.gpg /usr/share/keyrings/liteaura-archive.gpg
-echo 'deb [signed-by=/usr/share/keyrings/liteaura-archive.gpg] https://askscience.github.io/shiny/apt/ liteaura main' \
+echo 'deb [signed-by=/usr/share/keyrings/liteaura-archive.gpg] https://askscience.github.io/liteaura/apt/ liteaura main' \
   | sudo tee /etc/apt/sources.list.d/liteaura.list
 sudo apt update
 sudo apt install liteaura
@@ -120,7 +127,7 @@ the source:
 
 ```text
 /etc/apt/sources.list.d/liteaura.sources
-  URIs: https://askscience.github.io/shiny/apt/
+  URIs: https://askscience.github.io/liteaura/apt/
   Suites: liteaura
   Signed-By: /usr/share/keyrings/liteaura-archive.gpg
 ```

@@ -227,6 +227,39 @@ jobs:
           mkdir -p site/plugins
           cp packaging/plugins-legacy/index.json packaging/plugins-legacy/index.json.sig site/plugins/
 
+      # The repository was called `shiny`, and every system installed before
+      # the rename reads its APT source from askscience.github.io/shiny/apt/.
+      # GitHub Pages does not follow a rename, so the same site is copied
+      # under shiny/ in the askscience.github.io user site, which serves that
+      # path. One commit, replaced each time, so that repository stays small.
+      - name: Mirror the site to the old address
+        env:
+          PAGES_MIRROR_KEY: ${{ secrets.PAGES_MIRROR_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PAGES_MIRROR_KEY:-}" ]; then
+            echo "::warning::PAGES_MIRROR_KEY is not set; askscience.github.io/shiny/ is not updated."
+            exit 0
+          fi
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$PAGES_MIRROR_KEY" > ~/.ssh/mirror
+          chmod 0600 ~/.ssh/mirror
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          mirror="$RUNNER_TEMP/mirror"
+          mkdir -p "$mirror/shiny"
+          cp -a site/. "$mirror/shiny/"
+          touch "$mirror/.nojekyll"
+          printf '%s\n' '<!doctype html><meta http-equiv="refresh" content="0; url=https://liteaura.eu/">' > "$mirror/index.html"
+          cd "$mirror"
+          git init -q -b main
+          git config user.name "LiteAura publish"
+          git config user.email "askscience@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Mirror of askscience.github.io/liteaura/ for LiteAura ${GITHUB_REF_NAME}"
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/mirror -o IdentitiesOnly=yes" \
+            git push -q --force git@github.com:askscience/askscience.github.io.git main
+          rm -f ~/.ssh/mirror
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

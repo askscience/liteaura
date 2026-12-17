@@ -122,7 +122,7 @@ Microphone access needs HTTPS unless you connect over `localhost`.
 ## Packages
 
 Each release tag (`v*`) builds the `liteaura` Debian package, publishes the signed
-APT repository to <https://askscience.github.io/shiny/apt/>, and creates a
+APT repository to <https://askscience.github.io/liteaura/apt/>, and creates a
 GitHub Release with the `.deb`. Ordinary pushes do not build packages.
 
 ### Add the APT repository
@@ -130,9 +130,9 @@ GitHub Release with the `.deb`. Ordinary pushes do not build packages.
 The repository is signed. Add its public key and the `liteaura` suite once:
 
 ```sh
-sudo curl -fsSL https://askscience.github.io/shiny/apt/liteaura-archive.gpg \
+sudo curl -fsSL https://askscience.github.io/liteaura/apt/liteaura-archive.gpg \
   -o /usr/share/keyrings/liteaura-archive.gpg
-echo 'deb [signed-by=/usr/share/keyrings/liteaura-archive.gpg] https://askscience.github.io/shiny/apt/ liteaura main' \
+echo 'deb [signed-by=/usr/share/keyrings/liteaura-archive.gpg] https://askscience.github.io/liteaura/apt/ liteaura main' \
   | sudo tee /etc/apt/sources.list.d/liteaura.list
 sudo apt update
 ```

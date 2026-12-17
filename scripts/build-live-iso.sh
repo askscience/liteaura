@@ -30,7 +30,7 @@ T2_PACKAGES="linux-t2 apfs-dkms dkms build-essential apple-firmware-script
 # The version installed from the repository; read back after the install.
 PKG_VERSION=
 APT_KEYRING=${LITEAURA_KEYRING:-$REPO/packaging/liteaura-archive.gpg}
-APT_URL=${LITEAURA_APT_URL:-https://askscience.github.io/shiny/apt}
+APT_URL=${LITEAURA_APT_URL:-https://askscience.github.io/liteaura/apt}
 DEBIAN_MIRROR=${LITEAURA_DEBIAN_MIRROR:-http://deb.debian.org/debian}
 # Not dependencies of liteaura, but wanted in the image: the voice pack builds
 # its own venvs (faster-whisper, Supertonic) on the first online start, and the

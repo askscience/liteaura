@@ -107,7 +107,7 @@ Signed static APT repository for the \`liteaura\` package.
 
 \`\`\`sh
 sudo install -m 0644 liteaura-archive.gpg /usr/share/keyrings/liteaura-archive.gpg
-echo 'deb [signed-by=/usr/share/keyrings/liteaura-archive.gpg] https://askscience.github.io/shiny/apt/ ${SUITE} main' | sudo tee /etc/apt/sources.list.d/liteaura.list
+echo 'deb [signed-by=/usr/share/keyrings/liteaura-archive.gpg] https://askscience.github.io/liteaura/apt/ ${SUITE} main' | sudo tee /etc/apt/sources.list.d/liteaura.list
 sudo apt update
 sudo apt install liteaura
 \`\`\`
