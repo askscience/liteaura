@@ -17,6 +17,11 @@
 
 ### Fixed
 
+- The assistant no longer stops at "Now I'll write the engine…" without
+  writing anything. A tool call holding code was dropped when the code had a
+  brace inside a string or a Python escape like `\'`; such calls are now read,
+  and a call that still cannot be read after a sentence is asked for again
+  instead of ending the turn.
 - A dropped connection no longer stops the assistant's work. Over a remote
   link the chat showed "network error" and the turn was cancelled; now the
   server finishes the turn, the chat keeps its working look, and it reloads

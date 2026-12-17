@@ -666,13 +666,16 @@ where
                 // The model replied in plain language — that IS the final reply
                 // (tool results already reached it via the [Done] step notes).
                 final_reply = strip_action_blocks(&response);
-                if final_reply.is_empty() {
+                // A call that could not be read, even after a sentence of
+                // prose: the work is not done, so it must not end the turn.
+                let broken_call = crate::services::agent_tools::has_call_shape(&response);
+                if final_reply.is_empty() || broken_call {
                     let trimmed = response.trim();
                     // If the whole response was (malformed) JSON, don't leak the
                     // raw tool call into the chat — fall back to a neutral ack.
                     let markup = trimmed.starts_with('<')
                         && (trimmed.contains("DSML") || trimmed.contains("invoke") || trimmed.contains("tool_call") || trimmed.contains("<function="));
-                    if trimmed.starts_with('{') || trimmed.starts_with('[') || markup {
+                    if trimmed.starts_with('{') || trimmed.starts_with('[') || markup || broken_call {
                         // A tool call we could not read: never show it, and
                         // never pretend with a canned "Done.". Ask once for a
                         // readable call or a plain answer; after that the
@@ -688,7 +691,7 @@ where
                             ));
                             continue;
                         }
-                    } else {
+                    } else if final_reply.is_empty() {
                         final_reply = trimmed.to_string();
                     }
                 }

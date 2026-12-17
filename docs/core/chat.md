@@ -341,6 +341,14 @@ it found and what is left (`closing_reply` in `agent_runner.rs`). An
 unreadable tool call is asked for again, twice at most. Only if the closing
 call fails does a short translated fallback say the work stopped.
 
+**Reading a call** (`parse_actions` in `agent_tools.rs`). A call's braces are
+counted outside strings only, so code in a file being written (`'{'`, a dict)
+does not cut it short. A call that does not parse is mended once and parsed
+again: raw new lines and tabs inside strings are escaped, and backslashes JSON
+does not know (`\'`, `\d`) are doubled. A reply with a sentence and then a
+call that still cannot be read (`has_call_shape`) counts as unreadable too:
+the sentence alone ("Now I'll write the engine…") never ends the turn.
+
 **Hints on a failed tool call** (`services/tool_hints.rs`, `error_hint` in
 `agent_runner.rs`). Every failed call gets one line of correct use, each
 time it fails, so the model can fix the call and go on:

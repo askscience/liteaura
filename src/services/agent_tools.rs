@@ -1061,7 +1061,8 @@ pub fn parse_actions(text: &str) -> Vec<(String, Value)> {
         let abs_start = search_from + start;
         if let Some(end) = find_json_end(&normalized[abs_start..]) {
             let slice = &normalized[abs_start..abs_start + end + 1];
-            if let Ok(v) = serde_json::from_str::<Value>(slice) {
+            let parsed = serde_json::from_str::<Value>(slice).or_else(|_| serde_json::from_str::<Value>(&repair_json(slice)));
+            if let Ok(v) = parsed {
                 let action = v
                     .get("action")
                     .and_then(|a| a.as_str())
@@ -1290,9 +1291,23 @@ fn strip_markup_blocks(text: &str) -> String {
 }
 
 fn find_json_end(s: &str) -> Option<usize> {
+    // Braces inside strings (code in a file a tool writes) do not count.
     let mut depth = 0;
+    let mut in_str = false;
+    let mut escaped = false;
     for (i, c) in s.char_indices() {
+        if in_str {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                in_str = false;
+            }
+            continue;
+        }
         match c {
+            '"' => in_str = true,
             '{' => depth += 1,
             '}' => {
                 depth -= 1;
@@ -1304,6 +1319,50 @@ fn find_json_end(s: &str) -> Option<usize> {
         }
     }
     None
+}
+
+/// Mend the slips a model makes when it writes code inside a JSON string:
+/// raw newlines and tabs, and backslashes JSON does not know (`\'`, `\d`).
+fn repair_json(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 16);
+    let mut in_str = false;
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if !in_str {
+            if c == '"' {
+                in_str = true;
+            }
+            out.push(c);
+            continue;
+        }
+        match c {
+            '"' => {
+                in_str = false;
+                out.push(c);
+            }
+            '\\' => match chars.peek().copied() {
+                Some(n) if matches!(n, '"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't' | 'u') => {
+                    out.push(c);
+                    out.push(n);
+                    chars.next();
+                }
+                _ => out.push_str("\\\\"),
+            },
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Does the reply hold something shaped like a tool call (`{"action": …}`)?
+/// When `parse_actions` found none, that call could not be read.
+pub fn has_call_shape(text: &str) -> bool {
+    let compact: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    compact.contains("{\"action\":\"") || compact.contains("{\"tool\":\"")
 }
 
 pub fn strip_action_blocks(text: &str) -> String {
@@ -1361,6 +1420,25 @@ mod tests {
         focus_blocks_core, focus_blocks_plugin, focus_core_refusal, focus_plugin_refusal,
         workspace_move_target, workspace_switch_target, workspaces_unavailable, AgentContext,
     };
+    use super::{has_call_shape, parse_actions};
+
+    #[test]
+    fn a_written_file_with_braces_and_slips_is_still_read() {
+        // Code inside the content: a lone brace in a string, a Python escape
+        // JSON does not know, and raw new lines.
+        let reply = "Now I write the engine.\n{\"action\": \"plugin_dev_write\", \"params\": {\"path\": \"engine/plugin.py\", \"content\": \"OPEN = '{'\nquote = '\\''\nrow = 1\n\tpass\"}}";
+        let actions = parse_actions(reply);
+        assert_eq!(actions.len(), 1, "{actions:?}");
+        assert_eq!(actions[0].0, "plugin_dev_write");
+        let content = actions[0].1["content"].as_str().unwrap();
+        assert!(content.starts_with("OPEN = '{'\nquote = '\\''"), "{content}");
+    }
+
+    #[test]
+    fn a_call_shape_is_seen_after_prose() {
+        assert!(has_call_shape("I will now do it.\n{ \"action\" : \"x\", \"params\": {"));
+        assert!(!has_call_shape("A plain answer with {braces} in it."));
+    }
     use serde_json::json;
 
     #[test]
