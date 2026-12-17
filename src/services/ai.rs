@@ -73,6 +73,26 @@ impl AiClient {
         }
     }
 
+    /// [`Self::chat_ex`], with the answer streamed into `live` where the
+    /// provider can stream it (OpenAI-compatible servers). Ollama answers in
+    /// one piece, as before.
+    pub async fn chat_live(
+        &self,
+        messages: Vec<(String, String)>,
+        model: Option<&str>,
+        think: Option<bool>,
+        effort: Option<&'static str>,
+        live: &crate::services::live_text::LiveText,
+    ) -> Result<ChatOutcome, AppError> {
+        match self {
+            AiClient::OpenAi(c) => {
+                c.chat_live(messages, model, crate::services::openai::ChatOptions { think, effort, max_tokens: None }, live)
+                    .await
+            }
+            AiClient::Ollama(_) => self.chat_ex(messages, model, think, effort).await,
+        }
+    }
+
     /// A short side call (a title, a label): no reasoning, at most
     /// `max_tokens` tokens where the provider takes a limit. Reasoning there
     /// cost a 3-word title 10 to 25 s on a local model, holding the GPU while

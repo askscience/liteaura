@@ -105,6 +105,7 @@ const BUILDER_QUIET = new Set([
   'plugin_dev_list', 'plugin_dev_tree', 'plugin_dev_read', 'plugin_dev_status', 'plugin_dev_logs',
   'plugin_dev_console', 'plugin_dev_call', 'plugin_dev_http', 'plugin_dev_guide',
 ]);
+// `plugin_dev_look` is not quiet: what it saw is worth a card.
 
 export function isHousekeepingTool(action) {
   const name = toolName(action);
@@ -635,8 +636,44 @@ function builderCard(record, d, name, p) {
     const verb = name === 'plugin_dev_delete'
       ? t('chat.toolCard.builder.deleted', null, 'Deleted')
       : t('chat.toolCard.builder.edited', null, 'Edited');
-    // One line: the file is the whole story.
-    return shell(record, 'builder', [family, verb, str(d.path) || str(p.path)]);
+    // One line: the file, and how many lines came and went.
+    const card = shell(record, 'builder', [family, verb, str(d.path) || str(p.path)]);
+    const added = num(d.added);
+    const removed = num(d.removed);
+    if (added || removed) {
+      const diff = el('span', 'tool-card-diff');
+      if (added) diff.append(el('span', 'tool-card-diff-add', `+${added}`));
+      if (removed) diff.append(el('span', 'tool-card-diff-del', `\u2212${removed}`));
+      card.children[0]?.append(diff);
+    }
+    return card;
+  }
+  if (name === 'plugin_dev_look') {
+    const problems = list(d.problems).map(str).filter(Boolean);
+    const card = shell(record, 'builder', [family, problems.length
+      ? tp('chat.toolCard.builder.problems', problems.length, null, `${problems.length} problems`)
+      : t('chat.toolCard.builder.looksRight', null, 'Looks right')]);
+    if (record.result !== 'ok' || !d.phone) {
+      if (d.reason) add(card, text(oneLine(d.reason, 240)));
+      return card;
+    }
+    // A phone and a desktop outline, each with a tick or its count.
+    const devices = el('div', 'tool-card-devices');
+    for (const size of ['phone', 'desktop']) {
+      const count = problems.filter((line) => line.startsWith(`${size} (`)).length;
+      const frame = el('span', `tool-card-device tool-card-device--${size}${count ? ' is-wrong' : ''}`);
+      frame.append(count ? el('b', '', String(count)) : icon('ui/check', { size: 12 }));
+      frame.title = size === 'phone'
+        ? t('chat.toolCard.builder.phone', null, 'Phone')
+        : t('chat.toolCard.builder.desktop', null, 'Desktop');
+      devices.append(frame);
+    }
+    add(card, devices);
+    rows(card, problems.map((message) => ({ message })), 4, (item) => row({
+      iconName: 'ui/warning',
+      title: oneLine(item.message.replace(/^(phone|desktop) \(\d+ px wide\): /, ''), 160),
+    }));
+    return card;
   }
   return genericCard(record, d, p, family);
 }

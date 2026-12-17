@@ -428,3 +428,26 @@ semantic classes — `.tool-card`, `.tool-card-head`, `.tool-card-label`,
 `.tool-card-open`, `.tool-card-big`, `.tool-card-unit`, `.tool-card-cells`,
 `.tool-card-row`, `.tool-card-actions`, `.tool-card--<family>`,
 `.tool-card--error`. All model/tool text is set with `textContent`.
+
+The plugin builder's cards add two things. An edit (`plugin_dev_write`,
+`plugin_dev_patch`) shows how many lines it really added and removed
+(`.tool-card-diff`, `+N` in green, `−N` in red); the count is a multiset diff
+of the file before and after (`line_change` in
+`services/plugin_dev/commands.rs`), so a moved line is not counted twice. A
+`plugin_dev_look` card shows a phone frame and a desktop frame
+(`.tool-card-device`), each with a check or the number of problems
+(`is-wrong`), and the problems as rows; its label says how many, or "Looks
+right".
+
+### The status line while the model writes
+
+The answer streams in (`OpenAiClient::chat_live`, Server-Sent Events, when the
+endpoint answers with `text/event-stream`; Ollama is not streamed) into a
+`LiveText` (`services/live_text.rs`). Twice a second the runner reads it: once
+300 characters of a tool call are in, the status line says which file and how
+much (`step.writingFile`, "src/store.rs · 2.1k"; the action and path come from
+JSON, `<function=…>`, `<parameter=path>` or DSML `<invoke name>`), or
+`step.writingAnswer` for plain text. After a tool, the line keeps that step's
+ending for 1.5 s and then says "Thinking…" (`step.thinking.1`) until the next
+call starts to show, so it never shows a finished step while the model works on
+the next one.

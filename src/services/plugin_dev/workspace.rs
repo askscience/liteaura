@@ -362,6 +362,11 @@ impl Workspace {
         Ok((text[start..end].to_string(), total, end < total))
     }
 
+    /// A whole source file as text, when it exists and is text.
+    pub fn text(&self, relative: &str) -> Option<String> {
+        std::fs::read_to_string(self.source_path(relative).ok()?).ok()
+    }
+
     /// Write a source file, replacing it. Returns whether it existed.
     pub fn write(&self, relative: &str, content: &str) -> Result<bool, AppError> {
         let path = self.source_path(relative)?;

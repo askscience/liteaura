@@ -677,6 +677,40 @@ body.compose-awaiting .compose-composer .compose-send {
 
 .tool-card-icon { flex: none; }
 
+/* Builder: lines that came and went (`+12 −3`). */
+.tool-card-diff {
+  flex: none;
+  display: inline-flex;
+  gap: 6px;
+  font-family: var(--tool-card-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.tool-card-diff-add { color: var(--success, #30a46c); }
+.tool-card-diff-del { color: var(--danger, #e5484d); }
+
+/* Builder: the window as seen on a phone and on a desktop. */
+.tool-card-devices {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 6px 0 2px;
+}
+.tool-card-device {
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--success, #30a46c);
+  color: var(--success, #30a46c);
+  font-family: var(--tool-card-mono);
+  font-size: 11px;
+}
+.tool-card-device--phone { width: 22px; height: 36px; border-radius: 5px; }
+.tool-card-device--desktop { width: 54px; height: 34px; border-radius: 4px; }
+.tool-card-device.is-wrong {
+  border-color: var(--danger, #e5484d);
+  color: var(--danger, #e5484d);
+}
+
 .tool-card-label,
 .tool-card-key,
 .tool-card-unit,

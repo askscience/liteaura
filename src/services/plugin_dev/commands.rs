@@ -411,11 +411,13 @@ fn write(workspace: &Workspace, params: &Value) -> Result<ActionOutcome, AppErro
         return Ok(refused("plugin_dev_write", KIT_REFUSAL));
     }
     let content = raw(params, "content").ok_or_else(|| AppError::BadRequest("content required".into()))?;
+    let before = workspace.text(&path).unwrap_or_default();
     let replaced = workspace.write(&path, content)?;
+    let (added, removed) = line_change(&before, content);
     Ok(outcome(
         "plugin_dev_write",
         "ok",
-        json!({ "path": path, "bytes": content.len(), "replaced": replaced }),
+        json!({ "path": path, "bytes": content.len(), "replaced": replaced, "added": added, "removed": removed }),
     ))
 }
 
@@ -428,7 +430,29 @@ fn patch(workspace: &Workspace, params: &Value) -> Result<ActionOutcome, AppErro
     let replace = raw(params, "replace").ok_or_else(|| AppError::BadRequest("replace required".into()))?;
     let all = params.get("all").and_then(Value::as_bool).unwrap_or(false);
     let replaced = workspace.patch(&path, find, replace, all)?;
-    Ok(outcome("plugin_dev_patch", "ok", json!({ "path": path, "replaced": replaced })))
+    let (added, removed) = line_change(find, replace);
+    Ok(outcome(
+        "plugin_dev_patch",
+        "ok",
+        json!({ "path": path, "replaced": replaced, "added": added * replaced, "removed": removed * replaced }),
+    ))
+}
+
+/// Lines added and removed going from `before` to `after`, counted as a
+/// multiset: a line that moved counts as neither. For the chat's `+12 −3`.
+fn line_change(before: &str, after: &str) -> (usize, usize) {
+    let mut old: BTreeMap<&str, usize> = BTreeMap::new();
+    for line in before.lines() {
+        *old.entry(line).or_default() += 1;
+    }
+    let mut added = 0;
+    for line in after.lines() {
+        match old.get_mut(line) {
+            Some(count) if *count > 0 => *count -= 1,
+            _ => added += 1,
+        }
+    }
+    (added, old.values().sum())
 }
 
 fn delete(workspace: &Workspace, params: &Value) -> Result<ActionOutcome, AppError> {
@@ -1031,4 +1055,14 @@ fn logs(builder: &Builder<'_>, workspace: &Workspace, params: &Value) -> ActionO
     let install_log = std::path::Path::new(&builder.state.config.plugins_dir).join("install.log");
     let installs = last(tail(&install_log, LOG_TAIL_BYTES), &|line| line.contains(name.as_str()));
     outcome("plugin_dev_logs", "ok", json!({ "plugin": name, "output": output, "install_log": installs }))
+}
+
+#[cfg(test)]
+mod line_tests {
+    #[test]
+    fn line_change_counts_what_really_changed() {
+        assert_eq!(super::line_change("", "a\nb\n"), (2, 0));
+        assert_eq!(super::line_change("a\nb\nc", "a\nc\nd\ne"), (2, 1));
+        assert_eq!(super::line_change("a\nb", "b\na"), (0, 0));
+    }
 }

@@ -4,6 +4,13 @@
 
 ### Added
 
+- The chat shows what the model is doing while it writes: the status line
+  names the file and how much of it is written ("src/store.rs · 2.1k"), and
+  says "Thinking…" between steps instead of the last step's "done" line. The
+  builder's edit cards show the lines added and removed (+N −N), and the
+  window check shows a phone and a desktop frame with a check or the number of
+  problems.
+
 - A local server that loads one model at a time can offer several: its
   start command names them (`{model:qwen4-q4,qwen4-q3,qwen4-q2}`), the
   chat's selector lists them, and picking another restarts the server with
@@ -23,6 +30,9 @@
 
 ### Fixed
 
+- A DSML tool call whose `params` JSON carries code with raw newlines is
+  mended and run; one that stays unreadable is asked for again instead of
+  being run with no parameters (an empty `plugin_dev_patch`).
 - The lock screen can no longer freeze for good: the kiosk shell checks every
   10 s that the app's page still answers and, after 60 s of silence, restarts
   its renderer so the app loads again, Touch Bar light included. Before, a

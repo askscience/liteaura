@@ -173,6 +173,29 @@ impl OpenAiClient {
         model: Option<&str>,
         opts: ChatOptions,
     ) -> Result<shiny_plugin_sdk::services::ChatOutcome, AppError> {
+        self.chat_inner(messages, model, opts, None).await
+    }
+
+    /// [`Self::chat_opts`] with the answer streamed: each piece of it goes to
+    /// `live` as it arrives (the chat shows what is being written). A server
+    /// that answers in one piece anyway is read the same as before.
+    pub async fn chat_live(
+        &self,
+        messages: Vec<(String, String)>,
+        model: Option<&str>,
+        opts: ChatOptions,
+        live: &crate::services::live_text::LiveText,
+    ) -> Result<shiny_plugin_sdk::services::ChatOutcome, AppError> {
+        self.chat_inner(messages, model, opts, Some(live)).await
+    }
+
+    async fn chat_inner(
+        &self,
+        messages: Vec<(String, String)>,
+        model: Option<&str>,
+        opts: ChatOptions,
+        live: Option<&crate::services::live_text::LiveText>,
+    ) -> Result<shiny_plugin_sdk::services::ChatOutcome, AppError> {
         let msgs: Vec<ChatMessage> = messages
             .into_iter()
             .map(|(role, content)| ChatMessage { role, content })
@@ -196,7 +219,7 @@ impl OpenAiClient {
             let body = ChatRequest {
                 model: self.resolve_model(model).to_string(),
                 messages: msgs.clone(),
-                stream: false,
+                stream: live.is_some(),
                 reasoning_effort: if send_reasoning { effort } else { None },
                 chat_template_kwargs: (send_reasoning && effort == Some("none"))
                     .then(|| serde_json::json!({ "enable_thinking": false })),
@@ -230,6 +253,15 @@ impl OpenAiClient {
                 return Err(AppError::Internal(format!(
                     "OpenAI-compatible chat failed ({status})"
                 )));
+            }
+
+            let streamed = resp
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.contains("text/event-stream"));
+            if let (Some(live), true) = (live, streamed) {
+                return read_event_stream(resp, live).await;
             }
 
             let data: ChatResponse = resp.json().await.map_err(|e| {
@@ -456,4 +488,44 @@ mod reasoning_tests {
         assert!(bodies[0].get("reasoning_effort").is_some());
         assert!(bodies[1].get("reasoning_effort").is_none() && bodies[2].get("reasoning_effort").is_none());
     }
+}
+
+/// Read an OpenAI-style `text/event-stream` answer: `data: {choices:[{delta}]}`
+/// lines up to `data: [DONE]`. The answer's pieces go to `live` as they come.
+async fn read_event_stream(
+    resp: reqwest::Response,
+    live: &crate::services::live_text::LiveText,
+) -> Result<shiny_plugin_sdk::services::ChatOutcome, AppError> {
+    use futures::StreamExt;
+    let mut stream = resp.bytes_stream();
+    let mut pending: Vec<u8> = Vec::new();
+    let (mut content, mut thinking) = (String::new(), String::new());
+    'read: while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| AppError::Internal(format!("OpenAI-compatible stream broke: {e}")))?;
+        pending.extend_from_slice(&chunk);
+        while let Some(end) = pending.iter().position(|b| *b == b'\n') {
+            let line: Vec<u8> = pending.drain(..=end).collect();
+            let line = String::from_utf8_lossy(&line);
+            let Some(data) = line.trim().strip_prefix("data:") else { continue };
+            let data = data.trim();
+            if data == "[DONE]" {
+                break 'read;
+            }
+            let Ok(event) = serde_json::from_str::<serde_json::Value>(data) else { continue };
+            let delta = &event["choices"][0]["delta"];
+            if let Some(piece) = delta["content"].as_str() {
+                content.push_str(piece);
+                live.push(piece);
+            }
+            for key in ["reasoning_content", "reasoning"] {
+                if let Some(piece) = delta[key].as_str() {
+                    thinking.push_str(piece);
+                }
+            }
+        }
+    }
+    Ok(shiny_plugin_sdk::services::ChatOutcome {
+        content,
+        thinking: Some(thinking).filter(|t| !t.trim().is_empty()),
+    })
 }

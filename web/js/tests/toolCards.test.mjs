@@ -509,6 +509,16 @@ check('malformed record: no card', renderToolCard('not json') === null && render
     action: 'plugin_dev_write', result: 'refused', data: { reason: 'the user has not approved a plan in this chat.' },
   });
   check('builder: a refusal says why', allText(refusedCard).includes('has not approved a plan'));
+  const diffCard = renderToolCard({ action: 'plugin_dev_write', result: 'ok', data: { path: 'web/plugin.css', added: 12, removed: 3 } });
+  check('builder edit: lines added and removed', allText(diffCard).includes('+12') && allText(diffCard).includes('\u22123'));
+  const lookCard = renderToolCard({
+    action: 'plugin_dev_look', result: 'ok',
+    data: { problems: ['phone (390 px wide): `div.board` sticks out 120 px past the window\'s right edge.'], phone: { width: 390 }, desktop: { width: 1100 } },
+  });
+  check('builder look: problem count and the phone marked', label(lookCard).includes('1 problem')
+    && lookCard.find('.tool-card-device--phone')?.classes().includes('is-wrong')
+    && !lookCard.find('.tool-card-device--desktop')?.classes().includes('is-wrong'));
+  check('builder look: the finding without its size prefix', allText(lookCard).includes('`div.board` sticks out'));
 }
 
 if (failures) {

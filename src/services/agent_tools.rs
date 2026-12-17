@@ -1225,6 +1225,7 @@ fn parse_markup_actions(text: &str) -> Vec<(String, Value)> {
         }
         let mut params = serde_json::Map::new();
         let mut whole: Option<Value> = None;
+        let mut unreadable = false;
         let mut p = 0;
         while let Some(j) = body_lower[p..].find("<parameter") {
             let popen = p + j;
@@ -1239,13 +1240,22 @@ fn parse_markup_actions(text: &str) -> Vec<(String, Value)> {
             let value = if as_string == Some(true) {
                 Value::String(raw.to_string())
             } else {
-                serde_json::from_str::<Value>(raw).unwrap_or_else(|_| Value::String(raw.to_string()))
+                serde_json::from_str::<Value>(raw)
+                    .or_else(|_| serde_json::from_str::<Value>(&repair_json(raw)))
+                    .unwrap_or_else(|_| Value::String(raw.to_string()))
             };
             if key == "params" {
-                // The shape our prompt teaches: one `params` object.
+                // The shape our prompt teaches: one `params` object. One that
+                // cannot be read even after mending is not run with no
+                // parameters: the call is dropped, so the runner asks for it
+                // again instead of patching nothing.
                 whole = Some(match value {
                     Value::Object(_) => value,
-                    _ => json!({}),
+                    _ if raw.is_empty() => json!({}),
+                    _ => {
+                        unreadable = true;
+                        json!({})
+                    }
                 });
             } else {
                 params.insert(key, value);
@@ -1258,6 +1268,9 @@ fn parse_markup_actions(text: &str) -> Vec<(String, Value)> {
             }
             _ => Value::Object(params),
         };
+        if unreadable {
+            continue;
+        }
         actions.push((name, params));
     }
     actions
@@ -1587,6 +1600,19 @@ mod markup_tests {
     }
 
     /// The exact (mangled) form a user saw printed in the chat.
+    /// DeepSeek's DSML with code in a `params` JSON that has raw newlines is
+    /// mended; one that stays unreadable is dropped, never run as `{}`.
+    #[test]
+    fn dsml_params_with_code_are_mended_or_dropped() {
+        let text = "<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"plugin_dev_patch\">\n<｜｜DSML｜｜ parameter name=\"params\" string=\"false\">{\"path\": \"a.rs\", \"find\": \"fn a() {\n    1\n}\", \"replace\": \"x\"}</｜｜DSML｜｜ parameter>\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>";
+        let actions = parse_actions(text);
+        assert_eq!(actions.len(), 1);
+        assert_eq!(actions[0].1["path"], "a.rs");
+        assert_eq!(actions[0].1["find"], "fn a() {\n    1\n}");
+        let broken = "<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"plugin_dev_patch\">\n<｜｜DSML｜｜ parameter name=\"params\" string=\"false\">{\"path\": \"a.rs\", \"find\": </｜｜DSML｜｜ parameter>\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>";
+        assert!(parse_actions(broken).is_empty());
+    }
+
     #[test]
     fn the_mangled_form_from_the_chat_still_runs() {
         let text = "<｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name=\"terminal_exec\"> <｜｜DSML｜｜ parameter name=\"params\" string=\"false\"></｜｜DSML｜｜ parameter> </｜｜DSML｜｜ invoke> </｜｜DSML｜｜ calls>";

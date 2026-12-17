@@ -466,6 +466,20 @@ pub struct AgentRunResult {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// The status line while an answer streams: the file and how much is written
+/// ("plugin.css · 2.1k"), or how much of the answer is written.
+fn live_step(label: &crate::services::live_text::LiveLabel) -> UiText {
+    let mut params = serde_json::Map::new();
+    params.insert("size".into(), json!(label.size));
+    match &label.file {
+        Some(file) => {
+            params.insert("file".into(), json!(file));
+            UiText { key: Some("step.writingFile".into()), params, text: format!("{file} · {}", label.size) }
+        }
+        None => UiText { key: Some("step.writingAnswer".into()), params, text: format!("Writing… {}", label.size) },
+    }
+}
+
 pub async fn run_agent<F, G, H, I>(
     state: &AppState,
     traveler: &Traveler,
@@ -614,17 +628,58 @@ where
             // Dropping the in-flight request is the point of the whole feature: a
             // local model that keeps generating blocks the *next* question, so a
             // stopped turn must abandon the call, not just ignore its answer.
-            let outcome = match &cancel {
-                Some(handle) => tokio::select! {
-                    biased;
-                    _ = handle.cancelled() => {
-                        interrupted = true;
-                        break;
+            // The answer streams in; twice a second the status line says what
+            // is being written (a file and how much of it), so a long tool
+            // call does not look like a stuck chat.
+            let live = crate::services::live_text::LiveText::default();
+            let call = ai.chat_live(messages, model, input.think, input.effort, &live);
+            tokio::pin!(call);
+            let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));
+            tick.tick().await;
+            let mut shown: Option<crate::services::live_text::LiveLabel> = None;
+            // After a tool, the line still says how that step ended; once the
+            // model has been at the next one for a moment it says so instead.
+            let asked_at = std::time::Instant::now();
+            let mut thinking_shown = iteration == 0;
+            let outcome = loop {
+                let cancelled = async {
+                    match &cancel {
+                        Some(handle) => handle.cancelled().await,
+                        None => std::future::pending().await,
                     }
-                    result = ai.chat_ex(messages, model, input.think, input.effort) => result?,
-                },
-                None => ai.chat_ex(messages, model, input.think, input.effort).await?,
+                };
+                tokio::select! {
+                    biased;
+                    _ = cancelled => {
+                        interrupted = true;
+                        break None;
+                    }
+                    result = &mut call => break Some(result?),
+                    _ = tick.tick() => {
+                        let Some(label) = live.label() else {
+                            if !thinking_shown && asked_at.elapsed() >= std::time::Duration::from_millis(1500) {
+                                thinking_shown = true;
+                                on_step(
+                                    &UiText {
+                                        key: Some("step.thinking.1".into()),
+                                        params: serde_json::Map::new(),
+                                        text: "Thinking…".into(),
+                                    },
+                                    None,
+                                );
+                            }
+                            continue;
+                        };
+                        thinking_shown = true;
+                        if shown.as_ref().is_some_and(|old| old.size == label.size && old.file == label.file) {
+                            continue;
+                        }
+                        on_step(&live_step(&label), label.action.as_deref());
+                        shown = Some(label);
+                    }
+                }
             };
+            let Some(outcome) = outcome else { break };
             // A thinking model narrates before it answers: keep every block of the
             // tool loop, hand each one to the UI as it arrives.
             if let Some(trace) = outcome.thinking.as_deref() {
