@@ -322,6 +322,9 @@ pub async fn execute_action(
                 crate::services::tool_docs::core_section(&crate::api::agent::load_core_skill(), &name)
             {
                 json!({ "name": name, "docs": section })
+            } else if let Some(lines) = crate::services::plugin_dev::command_docs(&name) {
+                // A plugin builder command: its lines from the builder's skill.
+                json!({ "name": name, "docs": lines })
             } else {
                 json!({ "error": format!("no tool or plugin named '{name}'") })
             };
@@ -1205,12 +1208,21 @@ fn parse_markup_actions(text: &str) -> Vec<(String, Value)> {
             .map(|e| body_start + e)
             .unwrap_or(lower.len());
         from = body_end.max(body_start);
-        let name = name.trim();
+        let body = &canon[body_start..body_end];
+        let body_lower = &lower[body_start..body_end];
+        // DeepSeek sometimes names the invoke after the JSON key:
+        // `<invoke name="action">tool_name</parameter>` and the params after.
+        let mut name = name.trim().to_string();
+        if matches!(name.as_str(), "action" | "tool") {
+            let lead_end = body_lower.find('<').unwrap_or(body.len());
+            let lead = body[..lead_end].trim();
+            if !lead.is_empty() && lead.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                name = lead.to_string();
+            }
+        }
         if name.is_empty() {
             continue;
         }
-        let body = &canon[body_start..body_end];
-        let body_lower = &lower[body_start..body_end];
         let mut params = serde_json::Map::new();
         let mut whole: Option<Value> = None;
         let mut p = 0;
@@ -1246,7 +1258,7 @@ fn parse_markup_actions(text: &str) -> Vec<(String, Value)> {
             }
             _ => Value::Object(params),
         };
-        actions.push((name.to_string(), params));
+        actions.push((name, params));
     }
     actions
 }
@@ -1432,6 +1444,15 @@ mod tests {
         assert_eq!(actions[0].0, "plugin_dev_write");
         let content = actions[0].1["content"].as_str().unwrap();
         assert!(content.starts_with("OPEN = '{'\nquote = '\\''"), "{content}");
+    }
+
+    #[test]
+    fn a_dsml_invoke_named_action_carries_the_tool_in_its_body() {
+        let reply = "<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name=\"action\" string=\"true\">plugin_dev_guide</｜｜DSML｜｜ parameter>\n<｜｜DSML｜｜ parameter name=\"params\" string=\"false\">{\"file\": \"js/api.js\"}</｜｜DSML｜｜ parameter>\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>";
+        let actions = parse_actions(reply);
+        assert_eq!(actions.len(), 1, "{actions:?}");
+        assert_eq!(actions[0].0, "plugin_dev_guide");
+        assert_eq!(actions[0].1["file"], "js/api.js");
     }
 
     #[test]

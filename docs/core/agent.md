@@ -448,7 +448,9 @@ Key behaviours:
   markup forms models fall back to: DeepSeek DSML, `<invoke name="x">`, Hermes
   `<tool_call>{"name", "arguments"}</tool_call>` and the Qwen XML form
   `<function=x><parameter=k>v</parameter></function>` (Qwen4 on Strata, which
-  leaves it as text because shiny declares no OpenAI `tools`).
+  leaves it as text because shiny declares no OpenAI `tools`). An
+  `<invoke name="action">` whose parameters carry the tool name and its
+  `params` is read as that tool.
   `strip_action_blocks` hides all of them from the chat.
 - `MAX_TOOL_STEPS = 40` caps how many model round-trips one turn may take.
 - A prompt over 200 000 characters logs a warning but still proceeds ("slim

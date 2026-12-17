@@ -26,6 +26,12 @@
   not built names the tool to run. When the same call fails the same way
   again, the assistant is told to change approach, and after four times to
   stop and ask.
+- A DeepSeek call written as `<invoke name="action">` with the tool name in
+  a parameter is now read as that tool instead of failing.
+- `tool_docs` and the one-line hints after a failed call now know the
+  plugin builder's commands, quoting the builder's own docs.
+- The builder warns about square cells in a stretching grid with no width
+  cap, which grow huge in a wide window.
 - An approval or question card sent while the connection was down now shows
   up anyway: the page asks for the cards the turn is waiting on, so an install
   or a command no longer waits forever for an "Allow" nobody can see.

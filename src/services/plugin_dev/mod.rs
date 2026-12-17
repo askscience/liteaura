@@ -199,6 +199,21 @@ pub fn skill_docs(language: Language) -> String {
     [common.trim(), own.trim()].iter().filter(|part| !part.is_empty()).copied().collect::<Vec<_>>().join("\n\n")
 }
 
+/// The lines of the builder's skills (every language) that document one
+/// command, for `tool_docs` and the hint after a failed call.
+pub fn command_docs(action: &str) -> Option<String> {
+    module_of(action)?;
+    let needle = format!("`{action}`");
+    let mut seen = std::collections::BTreeSet::new();
+    let lines: Vec<String> = Language::ALL
+        .iter()
+        .flat_map(|language| skill_docs(*language).lines().map(str::to_string).collect::<Vec<_>>())
+        .filter(|line| line.contains(&needle))
+        .filter(|line| seen.insert(line.clone()))
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
 /// The sentence every prompt carries next to the plugin catalogue. Small
 /// models read the catalogue as the complete list of what they can do and
 /// answer "I cannot create plugins" even with `plugin_dev_start` documented

@@ -94,7 +94,7 @@ Every finding names a file and, where it can, a line.
 | Check | What it holds the plugin to |
 |---|---|
 | `manifest` | `plugin.toml` parses and is what the loader accepts: the workspace's name, a version, `api_level`, `runtime = "process"`, relative directories. A key the manifest does not have is a warning. When anything is wrong, one more finding holds a working manifest filled in with the workspace's name and values, to copy |
-| `web` | `web/plugin.js` has the window's default export and sets `data-plugin`; `mount()` takes no parameter and `getElement()` builds nothing (the finding quotes the module's shape); imports are relative; nothing the Content-Security-Policy refuses (`eval`, inline scripts and handlers, a direct `fetch` to another site); no `pointer-events: none` on a class the window puts on elements it listens to; a warning for grids and widths wider than a phone |
+| `web` | `web/plugin.js` has the window's default export and sets `data-plugin`; `mount()` takes no parameter and `getElement()` builds nothing (the finding quotes the module's shape); imports are relative; nothing the Content-Security-Policy refuses (`eval`, inline scripts and handlers, a direct `fetch` to another site); no `pointer-events: none` on a class the window puts on elements it listens to; a warning for grids and widths wider than a phone, and for square (`aspect-ratio`) cells in a `1fr` grid with no width cap |
 | `i18n` | catalogues are flat JSON with `plugin.<name>.` keys; every key the window uses is in `en.json`; a translation only has the reference's keys |
 | `migrations` | `NNN_name.sql`, unique numbers, not empty; a migration that is installed is neither edited nor removed |
 | `conflicts` | tools are named `<name>_…` and belong to no other plugin; routes are under `/api/<name>/`; the skill names every tool |
@@ -103,7 +103,9 @@ Findings are written for the model to act on: they name the tool to run
 (`py_check` or `rust_build` before `plugin_dev_pack`), or quote what to write.
 When the same call fails the same way twice in a turn, the agent loop adds a
 note to stop repeating the fix; the fourth time, to stop and tell the user what
-blocks it (`repeated_failure_note` in `agent_runner.rs`).
+blocks it (`repeated_failure_note` in `agent_runner.rs`). `tool_docs` and the
+one-line hint after a failed builder call quote the builder skill's own lines
+for that command (`plugin_dev::command_docs`).
 
 A window that throws in `mount()` (or returns something that is not an
 element) is closed by the desktop instead of breaking it: the user sees a

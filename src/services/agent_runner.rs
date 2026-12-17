@@ -1433,6 +1433,9 @@ fn known_tool_names(state: &AppState) -> Vec<String> {
 /// One example of a correct call of `action`, from its plugin's docs or the
 /// core skill; `None` when the docs show none.
 fn usage_line(state: &AppState, action: &str) -> Option<String> {
+    if let Some(lines) = crate::services::plugin_dev::command_docs(action) {
+        return crate::services::tool_hints::usage_from_docs(&lines, action).or(Some(lines.chars().take(400).collect()));
+    }
     let owner = state.plugins.tools().owner_of(action);
     let docs = if !owner.is_empty() && owner != "core" {
         let skills = state.plugins.skills_for(&owner);

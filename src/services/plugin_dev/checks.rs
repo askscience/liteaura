@@ -491,6 +491,26 @@ fn css_reach(path: &str, css: &str, scripts: &str, found: &mut Found<'_>) {
             );
         }
     }
+    // Square cells in a grid of `1fr` columns with no cap: in a wide window
+    // every cell grows to a huge square.
+    if css.contains("aspect-ratio") {
+        let mut from = 0;
+        while let Some(at) = css[from..].find("repeat(").map(|i| i + from) {
+            from = at + 7;
+            let rule_start = css[..at].rfind('{').map_or(0, |i| i + 1);
+            let rule_end = css[at..].find('}').map_or(css.len(), |i| i + at);
+            let rule = &css[rule_start..rule_end];
+            let line_text = &css[at..css[at..].find('\n').map_or(css.len(), |i| i + at)];
+            if line_text.contains("1fr") && !rule.contains("max-width") && !rule.contains("min(") {
+                found.warning(
+                    path,
+                    line_of(css, at),
+                    "square cells in `1fr` columns grow with the window: on a wide desktop window each cell is huge. \
+                     Cap the grid, for example max-width: 28rem, or use fixed cells with repeat(N, minmax(0, 2.5rem)).",
+                );
+            }
+        }
+    }
     // A fixed width wider than a phone (390 px): the window is cut off.
     for (index, line) in css.lines().enumerate() {
         let trimmed = line.trim();
@@ -879,6 +899,17 @@ mod tests {
         assert!(!has("notes-icon"), "a child that lets clicks through is fine: {found:#?}");
         let report = run(&workspace, Some("web"), &Surroundings::default()).unwrap();
         assert!(report.findings.iter().any(|f| !f.error && f.line == 1 && f.message.contains("416 px wide")));
+    }
+
+    #[test]
+    fn square_cells_without_a_cap_are_flagged() {
+        let (_root, workspace) = scaffolded();
+        workspace.write("web/plugin.css", ".notes-grid {\n  display: grid;\n  grid-template-columns: repeat(7, 1fr);\n}\n.notes-cell { aspect-ratio: 1 / 1; }\n").unwrap();
+        let report = run(&workspace, Some("web"), &Surroundings::default()).unwrap();
+        assert!(report.findings.iter().any(|f| !f.error && f.line == 3 && f.message.contains("grow with the window")), "{:#?}", report.findings);
+        workspace.write("web/plugin.css", ".notes-grid {\n  display: grid;\n  grid-template-columns: repeat(7, 1fr);\n  max-width: 28rem;\n}\n.notes-cell { aspect-ratio: 1 / 1; }\n").unwrap();
+        let report = run(&workspace, Some("web"), &Surroundings::default()).unwrap();
+        assert!(!report.findings.iter().any(|f| f.message.contains("grow with the window")));
     }
 
     #[test]
