@@ -17,6 +17,10 @@
 
 ### Fixed
 
+- A dropped connection no longer stops the assistant's work. Over a remote
+  link the chat showed "network error" and the turn was cancelled; now the
+  server finishes the turn, the chat keeps its working look, and it reloads
+  with the full answer when the turn ends. Only Stop cancels a turn.
 - The chat no longer fails with "onAsk is not defined" when the assistant
   asks a question with a card (the plugin builder's language, plan and
   choices): the streamed answer's reader now hands those cards on.

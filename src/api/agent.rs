@@ -1459,18 +1459,13 @@ pub async fn handle_agent_stream(
     let cancel = turn_id
         .as_deref()
         .map(|id| state.agent_turns.register(id, &traveler.id));
-    let disconnect_cancel = cancel.clone();
-    // Detect a closed SSE consumer immediately, not only when the next event
-    // happens to be sent: a long model call should be abandoned as soon as the
-    // receiver disappears. The watcher's sender clone must be dropped when the
-    // turn ends — see the end of the spawned task.
-    let disconnect_watcher = disconnect_cancel.clone().map(|handle| {
-        let closed_tx = tx.clone();
-        tokio::spawn(async move {
-            closed_tx.closed().await;
-            handle.cancel();
-        })
-    });
+    // A page that loses the stream (a phone's screen turning off, a remote
+    // link dropping) does not stop the turn: it runs to its end and is
+    // saved, and the page asks `/api/agent/turn/{id}` and reloads the chat.
+    // Only Stop (`/api/agent/stop`) ends it early.
+    if let Some(id) = turn_id.as_deref() {
+        state.agent_turns.set_conversation(id, &conversation_id);
+    }
 
     tokio::spawn(async move {
         let (ai, limit) = turn_ai(&state, &traveler.id, &ai_choice, requested_model.as_deref()).await;
@@ -1484,14 +1479,8 @@ pub async fn handle_agent_stream(
         let emit: std::sync::Arc<dyn Fn(AgentStreamEvent) + Send + Sync> =
             std::sync::Arc::new(move |event: AgentStreamEvent| {
                 if let Ok(json) = serde_json::to_string(&event) {
-                    if tx.send(json).is_err() {
-                        // The SSE consumer is gone (tab closed, request aborted).
-                        // Stop the model and the tool loop instead of finishing an
-                        // answer nobody can receive.
-                        if let Some(handle) = disconnect_cancel.as_ref() {
-                            handle.cancel();
-                        }
-                    }
+                    // Nobody may be listening any more: the turn goes on.
+                    let _ = tx.send(json);
                 }
             });
         let emit_step = emit.clone();
@@ -1587,21 +1576,30 @@ pub async fn handle_agent_stream(
             }
         }
 
-        // `closed()` can only fire while the receiver is alive, and the
-        // receiver (the SSE body) ends only once every sender is gone. The
-        // watcher holds one, so a finished turn must drop it here — otherwise
-        // the response never ends and the browser keeps the connection
-        // occupied for good.
-        if let Some(watcher) = disconnect_watcher {
-            watcher.abort();
-            let _ = watcher.await;
-        }
     });
 
     let stream = tokio_stream::wrappers::UnboundedReceiverStream::new(rx)
         .map(|payload| Ok(Event::default().data(payload)));
 
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
+}
+
+/// `GET /api/agent/turn/{id}`: whether this user's turn still runs, and its
+/// chat. A page that lost the stream polls it, then reloads the chat.
+pub async fn handle_agent_turn(
+    State(state): State<AppState>,
+    Extension(traveler): Extension<Traveler>,
+    axum::extract::Path(turn_id): axum::extract::Path<String>,
+) -> Json<serde_json::Value> {
+    let status = state.agent_turns.status(&turn_id, &traveler.id);
+    Json(serde_json::json!({
+        "success": true,
+        "data": {
+            "known": status.is_some(),
+            "running": status.as_ref().is_some_and(|s| s.running),
+            "conversation_id": status.and_then(|s| s.conversation_id),
+        },
+    }))
 }
 
 pub async fn handle_agent_dispatch(

@@ -326,7 +326,16 @@ async function readAgentStream(res, onStep, onThinking, onApproval, onArtifact, 
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      let next;
+      try {
+        next = await reader.read();
+      } catch (error) {
+        // The connection dropped mid-answer (a phone's screen went off, a
+        // remote link failed): the turn goes on on the machine.
+        if (error?.name === 'AbortError') throw error;
+        throw lostStream();
+      }
+      const { done, value } = next;
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
 
@@ -378,7 +387,39 @@ async function readAgentStream(res, onStep, onThinking, onApproval, onArtifact, 
     try { await reader.cancel(); } catch (_) { /* already closed */ }
   }
 
-  throw new ApiError(t('agent.streamEnded', null, 'The assistant stopped responding unexpectedly'), 500);
+  throw lostStream();
+}
+
+/** The stream ended without its answer: the turn may still be running. */
+function lostStream() {
+  const error = new ApiError(t('agent.streamEnded', null, 'The assistant stopped responding unexpectedly'), 500);
+  error.lost = true;
+  return error;
+}
+
+const LOST_POLL_MS = 4000;
+const LOST_WAIT_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Wait for a turn whose stream was lost: the server keeps running it, so ask
+ * `/api/agent/turn/{id}` until it is over (or unknown: long finished), then
+ * hand back its chat. Network failures while asking just retry. `null` when
+ * the turn was stopped or replaced meanwhile.
+ */
+async function waitForLostTurn(turn) {
+  const until = Date.now() + LOST_WAIT_MS;
+  while (Date.now() < until) {
+    if (activeTurn !== turn) return null;
+    try {
+      const res = await apiFetch(`/api/agent/turn/${encodeURIComponent(turn.id)}`);
+      const d = res?.data;
+      if (d && (!d.known || !d.running)) return d.conversation_id || turn.conversationId || currentConversationId();
+    } catch (_) {
+      // Still offline: try again.
+    }
+    await new Promise((r) => setTimeout(r, LOST_POLL_MS));
+  }
+  return turn.conversationId || currentConversationId();
 }
 
 async function requestAgent(body, onStep, signal, onThinking, onApproval, onArtifact, onTool, onAsk) {
@@ -637,7 +678,7 @@ export async function respondToAsk({ turnId, requestId, option, text }) {
 }
 
 /** Text compose mode: streams reply into compose panel */
-export async function sendToAgentCompose(message, context, { onStream, onDone, onError, onStopped, onThinking, onApproval, onAsk }) {
+export async function sendToAgentCompose(message, context, { onStream, onDone, onError, onStopped, onThinking, onApproval, onAsk, onRecovered }) {
   onStream?.('');
   setAgentAwaiting(true);
   setSphereState('processing');
@@ -697,6 +738,15 @@ export async function sendToAgentCompose(message, context, { onStream, onDone, o
     return res;
   } catch (e) {
     if (e?.name === 'AbortError' || activeTurn !== turn) return null;
+    if (e?.lost || e instanceof TypeError) {
+      // The answer goes on on the machine: keep the working look, wait for
+      // it, then show the chat as saved.
+      const conversationId = await waitForLostTurn(turn);
+      if (conversationId === null || activeTurn !== turn) return null;
+      if (conversationId) setCurrentConversation(conversationId);
+      onRecovered?.();
+      return null;
+    }
     const msg = e.message || t('agent.unavailable', null, 'Assistant unavailable');
     setSphereState('error');
     setTimeout(() => setSphereState('idle'), 2000);

@@ -45,6 +45,16 @@ struct Entry {
     flag: Arc<Flag>,
     state: State,
     finished_at: Option<Instant>,
+    /// The chat the turn writes to, once known: a page that lost the
+    /// stream reloads it when the turn is over.
+    conversation_id: Option<String>,
+}
+
+/// A turn as a page that lost its stream sees it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct TurnStatus {
+    pub running: bool,
+    pub conversation_id: Option<String>,
 }
 
 /// What a stop request should do.
@@ -125,6 +135,7 @@ impl TurnRegistry {
                 flag: flag.clone(),
                 state: State::Running,
                 finished_at: None,
+                conversation_id: None,
             },
         );
         CancelHandle(flag)
@@ -190,6 +201,21 @@ impl TurnRegistry {
         map.values().filter(|e| e.state == State::Running).count()
     }
 
+    /// Record the chat a turn writes to.
+    pub fn set_conversation(&self, turn_id: &str, conversation_id: &str) {
+        if let Some(entry) = self.inner.lock().unwrap().get_mut(turn_id) {
+            entry.conversation_id = Some(conversation_id.to_string());
+        }
+    }
+
+    /// Whether this user's turn still runs, and its chat; `None` for a turn
+    /// that is unknown (long finished, or someone else's).
+    pub fn status(&self, turn_id: &str, user_id: &str) -> Option<TurnStatus> {
+        let map = self.inner.lock().unwrap();
+        let entry = map.get(turn_id).filter(|e| e.user_id == user_id)?;
+        Some(TurnStatus { running: entry.state == State::Running, conversation_id: entry.conversation_id.clone() })
+    }
+
     pub fn finish(&self, turn_id: &str) {
         let mut map = self.inner.lock().unwrap();
         if let Some(entry) = map.get_mut(turn_id) {
@@ -202,6 +228,19 @@ impl TurnRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn status_follows_a_turn_for_its_owner_only() {
+        let registry = TurnRegistry::default();
+        let _h = registry.register("t1", "one");
+        registry.set_conversation("t1", "conv");
+        let s = registry.status("t1", "one").unwrap();
+        assert!(s.running);
+        assert_eq!(s.conversation_id.as_deref(), Some("conv"));
+        assert!(registry.status("t1", "two").is_none());
+        registry.finish("t1");
+        assert!(!registry.status("t1", "one").unwrap().running);
+        assert!(registry.status("nope", "one").is_none());
+    }
     #[tokio::test]
     async fn shutdown_wakes_active_turns_and_prevents_new_work() {
         let registry = TurnRegistry::default();

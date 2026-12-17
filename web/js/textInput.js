@@ -1090,6 +1090,12 @@ async function submitTextInput(override, { shown = false } = {}) {
         streamAssistantBubble(msg);
         finishSending();
       },
+      onRecovered: async () => {
+        // The stream was lost but the turn ran on: show the chat as saved.
+        finishSending();
+        clearConversation();
+        await loadConversation();
+      },
       onStopped: () => {
         // Keep whatever arrived; the core has recorded the interruption, so
         // the thread stays coherent for the next question.

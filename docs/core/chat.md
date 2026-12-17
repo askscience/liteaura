@@ -90,6 +90,19 @@ turns only bump `updated_at`.
 
 ---
 
+## A lost connection does not stop the turn
+
+Only Stop (`POST /api/agent/stop`) cancels a turn. When the streamed answer's
+connection drops (a phone locking, a remote link through Tailscale timing
+out), the server keeps running the turn and saves it as usual; events sent
+into the closed stream are dropped.
+
+The page notices the lost stream (a read error, or the stream ending without
+its `done` event), keeps its working look without any message, and polls `GET /api/agent/turn/:id` every 4 s. The answer is
+`{ known, running, conversation_id }`, for the turn's owner only. When the
+turn is no longer running (or no longer known), the page opens that
+conversation and reloads it from the database.
+
 ## The stopped-turn note
 
 When a user stops a reply, the conversation records an **invisible** `system`
