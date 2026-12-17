@@ -58,7 +58,10 @@ if [ -n "$PY" ] && ! have_deps "$PY"; then
   echo "WHISPER_PYTHON=$PY does not provide faster-whisper" >&2
   PY=""
 fi
-for candidate in "$VENV/bin/python" "$(command -v python3 || true)" \
+# A LiteAura image ships a ready engine and the tiny model under BUNDLE.
+BUNDLE="${LITEAURA_VOICE_BUNDLE:-/opt/liteaura/voice}"
+for candidate in "$VENV/bin/python" "$BUNDLE/whisper/bin/python" \
+                 "$(command -v python3 || true)" \
                  "$(command -v python || true)" /opt/anaconda3/bin/python3 \
                  /usr/local/bin/python3; do
   if [ -z "$PY" ] && have_deps "$candidate"; then
@@ -173,7 +176,23 @@ mkdir -p "$(dirname "$LOG")"
 # model, and "bundled" is only true after this runs. Stdlib-only downloader, so
 # it works under any python3, before/without the venv.
 MODELS_DIR="${WHISPER_MODELS_DIR:-$ROOT/data/whisper-models}"
-if [ ! -f "$MODELS_DIR/faster-whisper-tiny/model.bin" ]; then
+# The image's models are linked, not copied: they stay read-only and shared.
+for bundled in "$BUNDLE"/models/whisper/faster-whisper-*; do
+  [ -f "$bundled/model.bin" ] || continue
+  name=$(basename "$bundled")
+  if [ ! -f "$MODELS_DIR/$name/model.bin" ]; then
+    mkdir -p "$MODELS_DIR"
+    rm -rf "$MODELS_DIR/$name"
+    ln -s "$bundled" "$MODELS_DIR/$name"
+  fi
+done
+# An image that ships only the small model: use it, and fetch no tiny.
+if [ ! -f "$MODELS_DIR/faster-whisper-tiny/model.bin" ] \
+   && [ -f "$MODELS_DIR/faster-whisper-small/model.bin" ]; then
+  export WHISPER_MODEL="${WHISPER_MODEL:-small}"
+fi
+if [ ! -f "$MODELS_DIR/faster-whisper-tiny/model.bin" ] \
+   && [ ! -f "$MODELS_DIR/faster-whisper-small/model.bin" ]; then
   echo "faster-whisper: tiny model missing — downloading to $MODELS_DIR (~72 MB, one-time)…"
   if [ -t 1 ]; then
     "${WHISPER_BOOTSTRAP_PYTHON:-python3}" "$ROOT/voice/download_whisper.py" tiny \

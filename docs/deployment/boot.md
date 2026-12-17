@@ -76,8 +76,10 @@ frame (60 pre-drawn images) changes, 25 times a second: an earlier design with
 a moving, screen-sized aura stuttered on a 3072×1920 panel. A disk password is
 asked on the same screen (lock, field, dots). The images are sized for a 1080-line screen and scaled to the real one.
 
-- The ISO build sets it as the default theme in the live rootfs, so the T2
-  live initrd and every installed system have it.
+- The ISO build sets it as the default theme in the live rootfs, so both
+  live initrds and every installed system have it. The live menu's two
+  normal entries pass `splash` (the safe-graphics one does not); before
+  0.5.6 they did not, and the live USB never showed the splash.
 - On a system installed before, the package's postinst sets it once (marker
   `/var/lib/liteaura/boot-splash`, so a later choice of theme stays) and
   rebuilds the initramfs.

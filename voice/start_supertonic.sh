@@ -59,7 +59,10 @@ if [ -n "$PY" ] && ! have_deps "$PY"; then
   echo "SUPERTONIC_PYTHON=$PY does not provide supertonic" >&2
   PY=""
 fi
-for candidate in "$VENV/bin/python" "$(command -v python3 || true)" \
+# A LiteAura image ships a ready engine and the Supertonic 3 model under BUNDLE.
+BUNDLE="${LITEAURA_VOICE_BUNDLE:-/opt/liteaura/voice}"
+for candidate in "$VENV/bin/python" "$BUNDLE/supertonic/bin/python" \
+                 "$(command -v python3 || true)" \
                  "$(command -v python || true)"; do
   if [ -z "$PY" ] && have_deps "$candidate"; then
     PY="$candidate"
@@ -149,6 +152,16 @@ if ! accel="$(SUPERTONIC_ONNX_PROVIDERS="${SUPERTONIC_ONNX_PROVIDERS:-}" \
 fi
 # shellcheck disable=SC1090
 eval "$accel"
+
+# The image's Supertonic 3 model is linked into the user's cache, not copied:
+# it stays read-only and shared (the package only reads a complete model).
+MODEL_CACHE="$HOME/.cache/supertonic3"
+if [ -z "${SUPERTONIC_CACHE_DIR:-}" ] && [ ! -f "$MODEL_CACHE/onnx/vocoder.onnx" ] \
+   && [ -f "$BUNDLE/models/supertonic3/onnx/vocoder.onnx" ]; then
+  mkdir -p "$HOME/.cache"
+  rm -rf "$MODEL_CACHE"
+  ln -s "$BUNDLE/models/supertonic3" "$MODEL_CACHE"
+fi
 
 echo "Starting Supertonic sidecar on $HOST:$PORT with $PY (providers=$SUPERTONIC_ONNX_PROVIDERS)"
 if [ -t 1 ]; then

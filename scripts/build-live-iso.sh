@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 # Build the LiteAura live installer ISO without root.
 #
-# The base is the official Debian 13 XFCE live image. We remaster its squashfs,
-# install LiteAura from its signed APT repository (with apt, inside the image,
-# so the dependencies resolve and later updates come from the same suite), add
-# Qt6, the installer helper and the T2 kernel/userspace setup, then rebuild the
-# bootable image with GRUB. Nothing on the host is installed and no running
-# service is touched.
+# The base is a minimal Debian 13 made with mmdebstrap (no desktop, no apps):
+# only what a live LiteAura session and its installer need is added to it,
+# all with apt, so every file belongs to a package. LiteAura comes from its
+# signed APT repository (so later updates come from the same suite), the T2
+# kernel and userspace from the T2 repository; then the bootable image is
+# built with GRUB. Nothing on the host is installed and no running service is
+# touched.
 set -euo pipefail
 
 REPO=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 BUILD=${LITEAURA_ISO_BUILD:-$HOME/liteaura-iso}
-BASE_ISO=${LITEAURA_BASE_ISO:-$BUILD/base.iso}
 OUTDIR=${LITEAURA_ISO_OUT:-$BUILD/out}
 ISO_NAME=liteaura-live-t2-amd64.iso
-LIVE_URL=${LITEAURA_LIVE_URL:-https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/debian-live-13.7.0-amd64-xfce.iso}
 # The T2 kernel comes from the T2 repository (linux-t2, its newest version);
 # the version is read back from the image after the install.
 T2_KVER=
@@ -40,7 +39,36 @@ DEBIAN_MIRROR=${LITEAURA_DEBIAN_MIRROR:-http://deb.debian.org/debian}
 # libnss-mdns to reach them by their .local names, SANE
 # with sane-airscan for driverless (eSCL/WSD) scanners. No cups-browsed:
 # printers are added when the user picks them.
-EXTRA_PACKAGES="libqt6serialport6 libqt6webenginequick6 libqt6webchannelquick6
+# The minimal Debian the image starts from. Grouped by what needs them:
+# live boot and its account; the kernels; console, locales and keyboard;
+# X and the LightDM autologin of the live session; graphics drivers; audio
+# (PulseAudio for generic PCs, PipeWire for the T2 DSP; the session picks);
+# network and Bluetooth; disks, power and accounts over D-Bus; fonts for the
+# 26 interface languages; firmware for common Wi-Fi, GPUs and sound; the
+# installer's tools (GRUB EFI modules for grub-mkstandalone, partitioning).
+BASE_PACKAGES="systemd-sysv systemd-timesyncd dbus dbus-user-session dbus-x11 udev kmod
+    live-boot live-config live-config-systemd live-tools user-setup sudo
+    linux-image-amd64 initramfs-tools zstd
+    locales tzdata console-setup keyboard-configuration
+    xserver-xorg xserver-xorg-video-all xserver-xorg-input-all xinit x11-xserver-utils
+    lightdm lightdm-gtk-greeter
+    libgl1-mesa-dri mesa-vulkan-drivers va-driver-all
+    pulseaudio pulseaudio-module-bluetooth pipewire pipewire-bin pipewire-pulse
+    wireplumber libspa-0.2-bluetooth alsa-utils
+    network-manager wpasupplicant iw wireless-regdb rfkill bluez bluez-firmware
+    polkitd udisks2 upower accountsservice
+    fonts-dejavu-core fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+    firmware-linux-free firmware-misc-nonfree firmware-amd-graphics firmware-intel-graphics
+    firmware-intel-misc firmware-intel-sound firmware-sof-signed firmware-iwlwifi
+    firmware-realtek firmware-atheros firmware-brcm80211 firmware-mediatek firmware-libertas
+    firmware-cirrus firmware-nvidia-graphics intel-microcode amd64-microcode
+    grub-efi-amd64-bin grub-common parted e2fsprogs dosfstools ntfs-3g exfatprogs
+    ca-certificates curl pciutils usbutils dmidecode poppler-utils
+    libpam-systemd rtkit pulseaudio-utils procps psmisc rsync uuid-runtime xclip
+    iproute2 iputils-ping less nano"
+# Recommended by liteaura (apt installs without recommends) and wanted here.
+EXTRA_PACKAGES="plymouth matchbox-window-manager gcc libc6-dev
+    libqt6serialport6 libqt6webenginequick6 libqt6webchannelquick6
     libqt6positioning6-plugins fonts-roboto-unhinted
     python3-pip-whl python3-setuptools-whl python3.13-venv python3-venv
     cups cups-client cups-filters ipp-usb avahi-daemon libnss-mdns
@@ -48,7 +76,6 @@ EXTRA_PACKAGES="libqt6serialport6 libqt6webenginequick6 libqt6webchannelquick6
 
 TOOLS="$BUILD/tools"
 DEBS="$BUILD/debs"
-ISO_BASE="$BUILD/iso-base"
 ROOTFS="$BUILD/rootfs"
 ISO_STAGE="$BUILD/iso-stage"
 OUT="$OUTDIR/$ISO_NAME"
@@ -79,30 +106,57 @@ install_tools() {
     command -v grub-mkrescue >/dev/null || die "grub-mkrescue not available"
 }
 
-download_base() {
-    if [ -s "$BASE_ISO" ]; then
-        log "using existing base ISO: $BASE_ISO"
-        return
-    fi
-    log "downloading Debian live XFCE ISO"
-    curl -fL --retry 3 --retry-delay 5 -o "$BASE_ISO.part" "$LIVE_URL"
-    mv "$BASE_ISO.part" "$BASE_ISO"
-}
-
-extract_base() {
-    [ -s "$BASE_ISO" ] || die "missing base ISO: $BASE_ISO"
-    log "extracting base ISO"
-    chmod -R u+w "$ISO_BASE" 2>/dev/null || true
-    rm -rf "$ISO_BASE"
-    xorriso -osirrox on -indev "$BASE_ISO" -extract / "$ISO_BASE" >/dev/null
-    local squash
-    squash=$(find "$ISO_BASE/live" -maxdepth 1 -name 'filesystem.squashfs' -print -quit)
-    [ -n "$squash" ] || die "base ISO has no live/filesystem.squashfs"
-    log "unsquashing base rootfs"
-    chmod -R u+w "$ROOTFS" 2>/dev/null || true
-    rm -rf "$ROOTFS"
-    unsquashfs -no-xattrs -d "$ROOTFS" "$squash" >/dev/null
+# The image is owned by real users and groups (root, polkitd, lp, messagebus…)
+# with its setuid/setgid bits, so the build works in a user namespace that
+# maps root to the build user and the other ids to its subordinate range
+# (/etc/subuid): as_root runs a command there. mmdebstrap hands the base over
+# as a tar, unpacked and later squashed in that namespace, so the live system
+# and every installed disk keep the packages' owners and modes. Device nodes
+# stay out: the live system's /dev is devtmpfs.
+create_base() {
+    command -v mmdebstrap >/dev/null || die "mmdebstrap is needed (apt install mmdebstrap uidmap)"
+    log "creating the minimal Debian base with mmdebstrap"
+    local tar="$BUILD/base.tar" packages
+    packages=$(echo $BASE_PACKAGES | tr ' ' ',')
+    rm -f "$tar"
+    mmdebstrap --mode=unshare --variant=minbase --format=tar \
+        --components="main contrib non-free non-free-firmware" \
+        --include="$packages" \
+        --aptopt='Acquire::Retries "3"' \
+        --dpkgopt='path-exclude=/usr/share/doc/*' --dpkgopt='path-include=/usr/share/doc/*/copyright' \
+        --dpkgopt='path-exclude=/usr/share/man/*' --dpkgopt='path-exclude=/usr/share/info/*' \
+        trixie "$tar" \
+        "deb $DEBIAN_MIRROR trixie main contrib non-free non-free-firmware" \
+        "deb $DEBIAN_MIRROR trixie-updates main contrib non-free non-free-firmware" \
+        "deb http://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware" \
+        >"$BUILD/mmdebstrap.log" 2>&1 || { tail -40 "$BUILD/mmdebstrap.log" >&2; die "mmdebstrap failed"; }
+    as_root rm -rf "$ROOTFS"
+    mkdir -p "$ROOTFS"
+    as_root tar -xf "$tar" -C "$ROOTFS" --same-owner --preserve-permissions --numeric-owner \
+        --exclude='./dev/*' || die "could not unpack the base"
+    rm -f "$tar"
     chmod 0755 "$ROOTFS"
+    mkdir -p "$ROOTFS/dev" "$ROOTFS/proc" "$ROOTFS/sys" "$ROOTFS/run" "$ROOTFS/tmp"
+    # Installed systems keep Debian's updates and security fixes.
+    rm -f "$ROOTFS/etc/apt/sources.list"
+    printf '%s\n' \
+        'Types: deb' "URIs: $DEBIAN_MIRROR" 'Suites: trixie trixie-updates' \
+        'Components: main contrib non-free non-free-firmware' \
+        'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' '' \
+        'Types: deb' 'URIs: http://security.debian.org/debian-security' 'Suites: trixie-security' \
+        'Components: main contrib non-free non-free-firmware' \
+        'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
+        > "$ROOTFS/etc/apt/sources.list.d/debian.sources"
+    echo liteaura > "$ROOTFS/etc/hostname"
+    printf '127.0.0.1 localhost\n127.0.1.1 liteaura\n' > "$ROOTFS/etc/hosts"
+    # PipeWire's packages enable its user units for everyone; the live session
+    # starts PulseAudio on generic PCs and switches to PipeWire on a T2 Mac
+    # (t2-live-setup.sh), so no audio unit is enabled globally here.
+    rm -f "$ROOTFS"/etc/systemd/user/*.wants/pipewire* "$ROOTFS"/etc/systemd/user/*.wants/wireplumber* \
+        "$ROOTFS"/etc/systemd/user/*.wants/filter-chain*
+    rm -f "$ROOTFS/var/lib/dbus/machine-id"
+    : > "$ROOTFS/etc/machine-id"
+    log "base: $(grep -c '^Package: ' "$ROOTFS/var/lib/dpkg/status") packages"
 }
 
 copy_missing_libs() {
@@ -185,22 +239,34 @@ stage_app() {
     done
 }
 
+# The default plugins (packaging/default-plugins) ship in the image, so the
+# live session is complete without a network and an installed system has them
+# for every account. The seeding server installs them from the signed
+# catalogue the way any server does (its background maintenance), then they
+# move to the image's system plugin folder. The catalogue still updates them:
+# a newer build installs into the account's own folder and takes precedence.
 seed_live_account() {
-    log "seeding the live LiteAura account database"
+    log "seeding the live LiteAura account database and the default plugins"
     # The server that seeds is the one just installed from the repository, so
     # the database carries exactly the migrations of the shipped version.
-    local seed="$BUILD/seed" db="$BUILD/seed/db/shiny.db" pid i
+    local seed="$BUILD/seed" db="$BUILD/seed/db/shiny.db" pid i missing=""
+    local defaults="$ROOTFS/usr/share/shiny/default-plugins"
+    local system="$ROOTFS/usr/lib/shiny/plugins"
     [ -x "$ROOTFS/usr/bin/shiny" ] || die "liteaura is not installed in the image"
+    [ -r "$defaults" ] || die "the image has no default plugin list ($defaults)"
     rm -rf "$seed"
     mkdir -p "$seed/home" "$seed/run" "$seed/plugins" "$seed/db"
+    # Its own session, so the plugin processes it starts stop with it.
     HOME="$seed/home" XDG_RUNTIME_DIR="$seed/run" \
         DATABASE_URL="sqlite://$db" SERVER_HOST=127.0.0.1 SERVER_PORT=18183 \
         LOG_FILE="$seed/shiny.log" WEB_DIR="$ROOTFS/usr/share/shiny/web" \
-        PLUGINS_DIR="$seed/plugins" SYSTEM_PLUGINS_DIR="$ROOTFS/usr/lib/shiny/plugins" \
+        PLUGINS_DIR="$seed/plugins" SYSTEM_PLUGINS_DIR="$system" \
+        SHINY_PLUGIN_KEYRING="$ROOTFS/usr/share/keyrings/liteaura-archive.gpg" \
+        SHINY_DEFAULT_PLUGINS_FILE="$defaults" \
         SHINY_AUTH_ENABLED=false SHINY_LINUX_USERS=false SHINY_HOME_MODE=virtual \
         SUPERTONIC_AUTO_INSTALL=0 WHISPER_AUTO_INSTALL=0 \
         AUTO_START_SUPERTONIC=false AUTO_START_WHISPER=false AUTO_START_QWEN_TTS=false \
-        "$ROOTFS/usr/bin/shiny" >"$seed/server.out" 2>&1 &
+        setsid "$ROOTFS/usr/bin/shiny" >"$seed/server.out" 2>&1 &
     pid=$!
     for i in $(seq 1 80); do
         curl -sf http://127.0.0.1:18183/api/health/live >/dev/null 2>&1 && break
@@ -209,9 +275,44 @@ seed_live_account() {
     curl -fsS -X POST http://127.0.0.1:18183/api/auth/register \
         -H 'Content-Type: application/json' \
         -d '{"username":"user","password":"live-installer"}' >/dev/null \
-        || { kill "$pid" 2>/dev/null || true; die "could not seed the live account"; }
-    kill "$pid" 2>/dev/null || true
+        || { kill -- "-$pid" 2>/dev/null || true; die "could not seed the live account"; }
+    local token
+    token=$(curl -fsS -X POST http://127.0.0.1:18183/api/auth/login \
+        -H 'Content-Type: application/json' \
+        -d '{"username":"user","password":"live-installer"}' \
+        | python3 -c 'import json, sys; r = json.load(sys.stdin); print(r.get("data", r)["token"])') \
+        || { kill -- "-$pid" 2>/dev/null || true; die "could not sign in to the seeding server"; }
+    # Maintenance starts 20 s after the server and installs every default.
+    for i in $(seq 1 120); do
+        missing=$(curl -fsS -H "Authorization: Bearer $token" \
+            http://127.0.0.1:18183/api/plugins/catalog 2>/dev/null \
+            | python3 -c '
+import json, sys
+wanted = [l.strip() for l in open(sys.argv[1]) if l.strip() and not l.startswith("#")]
+entries = json.load(sys.stdin)["data"]
+entries = entries.get("plugins", entries) if isinstance(entries, dict) else entries
+have = {e["name"] for e in entries if e.get("installed_version")}
+offered = {e["name"] for e in entries}
+if not offered:
+    print("catalogue-not-loaded")
+else:
+    print(" ".join(n for n in wanted if n in offered and n not in have))
+' "$defaults" 2>/dev/null || echo "?")
+        [ -z "$missing" ] && break
+        sleep 5
+    done
+    kill -- "-$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
+    [ -z "$missing" ] || { tail -20 "$seed/plugins/install.log" >&2 2>/dev/null; die "default plugins not installed: $missing"; }
+    local dir name count=0
+    for dir in "$seed/plugins"/*/; do
+        name=$(basename "$dir")
+        [ -f "$dir/plugin.toml" ] || continue
+        rm -rf "${system:?}/$name"
+        mv "$dir" "$system/$name"
+        count=$((count + 1))
+    done
+    log "default plugins in the image: $count ($(du -sh "$system" | cut -f1) with the packaged ones)"
     [ -s "$db" ] || die "seeded live database was not created"
     # The server folds its write-ahead log into the file when it stops. Only
     # the file is shipped, so a log left behind would mean a seed without
@@ -224,8 +325,14 @@ seed_live_account() {
 
 # A private /proc (own PID namespace) is mounted for the command: kernel
 # packages and DKMS builds need it (objtool reads /proc while linking).
+# root in the build namespace: uid 0 is the build user, 1-65535 its
+# subordinate ids, so the image's owners are kept (see create_base).
+as_root() {
+    unshare --map-root-user --map-auto "$@"
+}
+
 in_root() {
-    unshare -Urpf --mount bash -c '
+    unshare --map-root-user --map-auto -pf --mount bash -c '
         root=$1; shift
         mount -t proc proc "$root/proc" 2>/dev/null || true
         exec /usr/sbin/chroot "$root" /usr/bin/env \
@@ -382,20 +489,53 @@ verify_package() {
         || die "liteaura is not installed in the image (status: ${status:-missing})"
 }
 
-stage_qt() {
-    log "staging Qt 6 WebEngine runtime"
-    install -d "$ROOTFS/usr/lib/x86_64-linux-gnu" "$ROOTFS/usr/lib" "$ROOTFS/usr/share"
-    cp -a /usr/lib/x86_64-linux-gnu/libQt6*.so* "$ROOTFS/usr/lib/x86_64-linux-gnu/"
-    cp -a /usr/lib/x86_64-linux-gnu/qt6 "$ROOTFS/usr/lib/x86_64-linux-gnu/"
-    cp -a /usr/lib/qt6 "$ROOTFS/usr/lib/"
-    install -d "$ROOTFS/usr/share/qt6/resources" "$ROOTFS/usr/share/qt6/translations"
-    find /usr/share/qt6/resources -maxdepth 1 -type f -exec cp -a {} "$ROOTFS/usr/share/qt6/resources/" \;
-    cp -a /usr/share/qt6/translations/. "$ROOTFS/usr/share/qt6/translations/"
-    local plugin
-    for plugin in "$ROOTFS"/usr/lib/x86_64-linux-gnu/qt6/plugins/*/*.so; do
-        copy_missing_libs "$plugin"
+# The speech engines, ready to run offline: faster-whisper with its small model
+# (much better than tiny outside English) and Supertonic 3. The voice
+# helpers find them under /opt/liteaura/voice and link the models into each
+# user's data; the installer drops them for tiers without speech, and
+# Settings › Voice downloads them again. The models come from this machine
+# (WHISPER_SMALL_DIR, SUPERTONIC_MODEL_DIR) so the build fetches nothing
+# twice; the packages are pip-installed inside the image, for its Python.
+stage_voice() {
+    local bundle="$ROOTFS/opt/liteaura/voice" vlog="$BUILD/voice-install.log"
+    local small="${WHISPER_SMALL_DIR:-$REPO/data/whisper-models/faster-whisper-small}"
+    local tonic="${SUPERTONIC_MODEL_DIR:-$HOME/.cache/supertonic3}"
+    [ -f "$small/model.bin" ] || die "faster-whisper small model not found in $small (set WHISPER_SMALL_DIR)"
+    [ -f "$tonic/onnx/vocoder.onnx" ] || die "Supertonic 3 model not found in $tonic (set SUPERTONIC_MODEL_DIR)"
+    log "staging the speech engines (faster-whisper small, Supertonic 3)"
+    rm -rf "$bundle"
+    install -d "$bundle/models/whisper" "$bundle/models/supertonic3"
+    cp -a "$small" "$bundle/models/whisper/faster-whisper-small"
+    local part
+    for part in config.json onnx voice_styles LICENSE README.md; do
+        [ -e "$tonic/$part" ] && cp -a "$tonic/$part" "$bundle/models/supertonic3/"
     done
-    copy_missing_libs "$ROOTFS/usr/lib/qt6/libexec/QtWebEngineProcess"
+
+    local resolv="$ROOTFS/etc/resolv.conf" saved_resolv=0
+    if [ -e "$resolv" ] || [ -L "$resolv" ]; then
+        mv "$resolv" "$resolv.liteaura-build"
+        saved_resolv=1
+    fi
+    cp -L /etc/resolv.conf "$resolv"
+    : >"$vlog"
+    local ok=1
+    in_root /bin/sh -c '
+        set -e
+        v=/opt/liteaura/voice
+        python3 -m venv "$v/whisper"
+        "$v/whisper/bin/pip" install --no-cache-dir --quiet "faster-whisper>=1.2,<2" "fastapi>=0.110" "uvicorn>=0.27"
+        python3 -m venv "$v/supertonic"
+        "$v/supertonic/bin/pip" install --no-cache-dir --quiet "supertonic[serve]>=1.3.1"
+        "$v/whisper/bin/python" -c "import faster_whisper, fastapi, uvicorn"
+        "$v/supertonic/bin/python" -c "import supertonic, fastapi, uvicorn"
+    ' >>"$vlog" 2>&1 || ok=0
+    rm -f "$resolv"
+    [ "$saved_resolv" = 1 ] && mv "$resolv.liteaura-build" "$resolv"
+    if [ "$ok" != 1 ]; then
+        tail -30 "$vlog" >&2
+        die "could not install the speech engines in the image"
+    fi
+    log "speech engines staged: $(du -sh "$bundle" | cut -f1)"
 }
 
 stage_ollama() {
@@ -424,35 +564,10 @@ stage_ollama() {
     log "Ollama runtime staged (CPU + Vulkan); models are downloaded on demand"
 }
 
-stage_audio_runtime() {
-    log "staging PipeWire/WirePlumber runtime"
-    local pkg deb
-    for pkg in pipewire pipewire-bin pipewire-pulse wireplumber \
-        libpipewire-0.3-0t64 libpipewire-0.3-modules libwireplumber-0.5-0 \
-        libspa-0.2-modules libspa-0.2-bluetooth liblua5.4-0; do
-        (cd "$DEBS" && apt-get download "$pkg" >/dev/null 2>&1) || true
-        for deb in "$DEBS/${pkg}_"*.deb; do
-            [ -f "$deb" ] || continue
-            dpkg-deb -x "$deb" "$ROOTFS"
-        done
-    done
-    local bin
-    for bin in "$ROOTFS/usr/bin/pipewire" "$ROOTFS/usr/bin/wireplumber" \
-        "$ROOTFS/usr/bin/wpctl" "$ROOTFS/usr/bin/pactl"; do
-        [ -e "$bin" ] && copy_missing_libs "$bin"
-    done
-    local so
-    for so in "$ROOTFS"/usr/lib/x86_64-linux-gnu/pipewire-0.3/*.so \
-        "$ROOTFS"/usr/lib/x86_64-linux-gnu/spa-0.2/*/*.so \
-        "$ROOTFS"/usr/lib/x86_64-linux-gnu/wireplumber-0.5/*.so; do
-        [ -e "$so" ] && copy_missing_libs "$so"
-    done
-}
-
 verify_audio_runtime() {
     log "verifying PipeWire/WirePlumber runtime dependencies"
     local missing
-    missing=$(unshare -Ur /usr/sbin/chroot "$ROOTFS" /bin/sh -c '
+    missing=$(as_root /usr/sbin/chroot "$ROOTFS" /bin/sh -c '
         for f in /usr/bin/pipewire /usr/bin/pipewire-pulse /usr/bin/wireplumber \
             /usr/bin/wpctl /usr/bin/filter-chain \
             /usr/lib/x86_64-linux-gnu/wireplumber-0.5/*.so \
@@ -465,44 +580,6 @@ verify_audio_runtime() {
     if [ -n "$missing" ]; then
         printf '%s\n' "$missing" >&2
         die "audio runtime has unresolved shared-library dependencies"
-    fi
-}
-
-stage_extra_packages() {
-    log "staging parted and filesystem tools"
-    local pkg
-    for pkg in parted libparted2t64 e2fsprogs dosfstools matchbox-window-manager; do
-        (cd "$DEBS" && apt-get download "$pkg" >/dev/null 2>&1) || true
-        local deb
-        for deb in "$DEBS/${pkg}_"*.deb; do
-            [ -f "$deb" ] || continue
-            dpkg-deb -x "$deb" "$ROOTFS"
-        done
-    done
-    local p
-    for p in "$ROOTFS"/usr/sbin/parted "$ROOTFS"/usr/bin/parted \
-        "$ROOTFS"/usr/sbin/mke2fs "$ROOTFS"/usr/sbin/mkfs.fat \
-        "$ROOTFS"/usr/bin/matchbox-window-manager; do
-        if [ -e "$p" ]; then
-            copy_missing_libs "$p"
-        fi
-    done
-    if [ -e "$ROOTFS/usr/sbin/mke2fs" ] && [ ! -e "$ROOTFS/usr/sbin/mkfs.ext4" ]; then
-        ln -sf mke2fs "$ROOTFS/usr/sbin/mkfs.ext4"
-    fi
-    if [ -e "$ROOTFS/usr/sbin/mkfs.fat" ] && [ ! -e "$ROOTFS/usr/sbin/mkfs.vfat" ]; then
-        ln -sf mkfs.fat "$ROOTFS/usr/sbin/mkfs.vfat"
-    fi
-    cp -a "$TOOLS"/usr/lib/x86_64-linux-gnu/libparted.so* "$ROOTFS/usr/lib/x86_64-linux-gnu/" 2>/dev/null || true
-
-    # grub-mkstandalone is in the base image, but its platform modules are not.
-    local grubdir=/usr/lib/grub/x86_64-efi
-    [ -d "$grubdir" ] || grubdir="$TOOLS/usr/lib/grub/x86_64-efi"
-    if [ -d "$grubdir" ]; then
-        mkdir -p "$ROOTFS/usr/lib/grub"
-        cp -a "$grubdir" "$ROOTFS/usr/lib/grub/"
-    else
-        die "GRUB x86_64-efi modules not found for the installer"
     fi
 }
 
@@ -566,8 +643,7 @@ stage_overlay() {
     rm -f "$ROOTFS/etc/systemd/system/multi-user.target.wants/ollama.service" \
         "$ROOTFS/etc/systemd/system/graphical.target.wants/ollama.service"
 
-    # The Debian live base enables PulseAudio, which is what the generic
-    # profile used before. Keep it as the default; the T2 session switches to
+    # PulseAudio is the default for generic PCs; the T2 session switches to
     # PipeWire/WirePlumber itself, because that is the stack the T2 DSP needs.
     local user_units="$ROOTFS/etc/systemd/user"
     install -d "$user_units/default.target.wants" "$user_units/sockets.target.wants"
@@ -604,7 +680,7 @@ stage_overlay() {
         [ -e "$so" ] && copy_missing_libs "$so"
     done
 
-    # The live session is the LiteAura kiosk, not an XFCE desktop session.
+    # The live session is the LiteAura kiosk: no other X session is offered.
     rm -f "$ROOTFS/etc/xdg/autostart/liteaura-live.desktop"
     find "$ROOTFS/usr/share/xsessions" -maxdepth 1 -type f ! -name liteaura.desktop -delete 2>/dev/null || true
 
@@ -639,11 +715,6 @@ stage_overlay() {
     log "live account: $live_user"
 }
 
-remove_xfce() {
-    log "removing XFCE desktop payload"
-    "$REPO/scripts/live/remove-xfce.sh" "$ROOTFS"
-}
-
 add_group_member() {
     local group=$1 user=$2 file="$ROOTFS/etc/group"
     awk -F: -v g="$group" -v u="$user" 'BEGIN { OFS=":" }
@@ -661,31 +732,38 @@ add_group_member() {
     mv "$file.tmp" "$file"
 }
 
-build_t2_initrd() {
-    log "building live-boot initrd for the T2 kernel"
-    [ -x "$ROOTFS/usr/sbin/mkinitramfs" ] || die "mkinitramfs absent from the live rootfs"
-    rm -f "$ROOTFS/tmp/initrd-t2.img"
-    unshare -Ur chroot "$ROOTFS" /usr/sbin/mkinitramfs -o /tmp/initrd-t2.img "$T2_KVER" \
-        >"$BUILD/mkinitramfs-t2.log" 2>&1 || {
-            tail -40 "$BUILD/mkinitramfs-t2.log" >&2
-            die "could not build the T2 live initrd"
+# The generic kernel is Debian's linux-image-amd64, the other one the T2
+# kernel; each live initrd is made in the image, with the live-boot hooks.
+GENERIC_KVER=
+
+build_live_initrd() {
+    local kver=$1 name=$2
+    rm -f "$ROOTFS/tmp/$name"
+    as_root chroot "$ROOTFS" /usr/sbin/mkinitramfs -o "/tmp/$name" "$kver" \
+        >"$BUILD/mkinitramfs-$name.log" 2>&1 || {
+            tail -40 "$BUILD/mkinitramfs-$name.log" >&2
+            die "could not build the live initrd for $kver"
         }
-    [ -s "$ROOTFS/tmp/initrd-t2.img" ] || die "T2 initrd was not created"
-    cp "$ROOTFS/tmp/initrd-t2.img" "$BUILD/initrd-t2.img"
-    rm -f "$ROOTFS/tmp/initrd-t2.img"
+    [ -s "$ROOTFS/tmp/$name" ] || die "initrd for $kver was not created"
+    cp "$ROOTFS/tmp/$name" "$BUILD/$name"
+    rm -f "$ROOTFS/tmp/$name"
+}
+
+build_initrds() {
+    log "building the live-boot initrds"
+    [ -x "$ROOTFS/usr/sbin/mkinitramfs" ] || die "mkinitramfs absent from the live rootfs"
+    GENERIC_KVER=$(find "$ROOTFS/lib/modules" -mindepth 1 -maxdepth 1 ! -name '*-t2-*' -printf '%f\n' | sort -V | tail -1)
+    [ -n "$GENERIC_KVER" ] && [ -f "$ROOTFS/boot/vmlinuz-$GENERIC_KVER" ] || die "the generic kernel is missing"
+    build_live_initrd "$GENERIC_KVER" initrd-generic.img
+    build_live_initrd "$T2_KVER" initrd-t2.img
 }
 
 assemble_boot() {
     log "assembling live boot tree"
     rm -rf "$ISO_STAGE"
     install -d "$ISO_STAGE/live" "$ISO_STAGE/boot/grub" "$ISO_STAGE/.disk"
-    local base_kernel base_initrd
-    base_kernel=$(find "$ISO_BASE/live" -maxdepth 1 -name 'vmlinuz*' -print -quit)
-    base_initrd=$(find "$ISO_BASE/live" -maxdepth 1 -name 'initrd*' -print -quit)
-    [ -n "$base_kernel" ] && [ -n "$base_initrd" ] || die "base live kernel/initrd not found"
-    install -m 0644 "$base_kernel" "$ISO_STAGE/live/vmlinuz"
-    install -m 0644 "$base_initrd" "$ISO_STAGE/live/initrd.img"
-    [ -s "$BUILD/initrd-t2.img" ] || die "missing generated T2 initrd"
+    install -m 0644 "$ROOTFS/boot/vmlinuz-$GENERIC_KVER" "$ISO_STAGE/live/vmlinuz"
+    install -m 0644 "$BUILD/initrd-generic.img" "$ISO_STAGE/live/initrd.img"
     install -m 0644 "$BUILD/initrd-t2.img" "$ISO_STAGE/live/initrd-t2.img"
     install -m 0644 "$ROOTFS/boot/vmlinuz-$T2_KVER" "$ISO_STAGE/live/vmlinuz-t2"
     install -m 0644 "$REPO/scripts/live/grub.cfg" "$ISO_STAGE/boot/grub/grub.cfg"
@@ -695,11 +773,11 @@ assemble_boot() {
     sed "s|@VERSION@|VERSION ${PKG_VERSION%%[-+~]*} · LIVE|" "$REPO/packaging/boot/grub-theme/liteaura/theme.txt.in" \
         > "$ISO_STAGE/boot/grub/themes/liteaura/theme.txt"
     rm -f "$ISO_STAGE/boot/grub/themes/liteaura/theme.txt.in"
-    [ -f "$ISO_BASE/.disk/info" ] && install -m 0644 "$ISO_BASE/.disk/info" "$ISO_STAGE/.disk/info" || true
+    echo "LiteAura ${PKG_VERSION%%[-+~]*} live amd64 ($(date -u +%Y%m%d))" > "$ISO_STAGE/.disk/info"
 
-    log "building squashfs (root-owned entries)"
-    mksquashfs "$ROOTFS" "$ISO_STAGE/live/filesystem.squashfs" \
-        -comp zstd -noappend -all-root -no-progress >/dev/null
+    log "building squashfs (owners and modes as the packages set them)"
+    as_root mksquashfs "$ROOTFS" "$ISO_STAGE/live/filesystem.squashfs" \
+        -comp zstd -noappend -no-xattrs -no-progress >/dev/null
 }
 
 build_iso() {
@@ -717,14 +795,14 @@ build_iso() {
     cat > "$OUTDIR/$ISO_NAME.build-manifest.json" <<EOF
 {
   "iso": "$ISO_NAME",
-  "base_iso": "$BASE_ISO",
-  "base_url": "$LIVE_URL",
+  "base": "Debian 13 (trixie) minbase via mmdebstrap",
+  "generic_kernel": "$GENERIC_KVER",
   "t2_kernel": "$T2_KVER",
   "package": "liteaura $PKG_VERSION amd64",
   "apt_repo": "$APT_URL",
   "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "t2_repo": "$T2_REPO_TRIXIE",
-  "note": "rootless UEFI remaster; liteaura and the T2 kernel installed with apt from their repositories; no Apple firmware included; real install engine enabled"
+  "note": "rootless UEFI build from a minimal Debian; liteaura and the T2 kernel installed with apt from their repositories; no Apple firmware included; real install engine enabled"
 }
 EOF
     log "done"
@@ -733,20 +811,16 @@ EOF
 }
 
 install_tools
-download_base
-extract_base
+create_base
 stage_package
 seed_live_account
-stage_qt
+stage_voice
 stage_ollama
-stage_audio_runtime
-stage_extra_packages
 stage_t2
 stage_overlay
 verify_audio_runtime
-remove_xfce
 verify_package
 stage_boot_theme
-build_t2_initrd
+build_initrds
 assemble_boot
 build_iso

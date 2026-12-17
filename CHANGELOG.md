@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Live image
+
+- The ISO is built on a minimal Debian 13 (`mmdebstrap`) instead of the
+  Debian XFCE live image: no XFCE, LibreOffice, Firefox or other leftovers,
+  and about half the size. Files keep their owners and setuid bits (`sudo`,
+  the D-Bus helper), which the old unpack-and-repack lost.
+- The live boot menu passes `splash`, so the boot animation shows on the
+  live USB too.
+- Voice works in the live session without a network: the image carries
+  faster-whisper with its small model (better than tiny outside English) and Supertonic 3, under
+  `/opt/liteaura/voice`. The voice helpers use them when an account has no
+  engines of its own; the installer removes them for "No slop" and "Text
+  only".
+- The default apps (Files, Word, Traveler, Browser, Mail and the others in
+  the default list) are in the image, so the live session works without a
+  network and an installed system has them from the first start. The store
+  keeps updating them as before.
+
 ## [0.5.6] - 2026-12-17
 
 The `v0.5.5` tag was never published; 0.5.6 is the release that carries

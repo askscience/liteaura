@@ -120,10 +120,55 @@ nothing that runs.
 
 ## Live image
 
-`scripts/build-live-iso.sh` installs `liteaura` and `liteaura-archive-keyring`
-**from this repository** while it builds the image: apt runs inside the
-remastered rootfs (rootless, in a user namespace) with Debian trixie and the
-`liteaura` suite as sources, so the dependencies resolve and the image carries
+`scripts/build-live-iso.sh` starts from a **minimal Debian 13**, made with
+`mmdebstrap --variant=minbase` (no desktop and no apps), and adds only what
+the live session and its installer need (`BASE_PACKAGES` in the script):
+live-boot and live-config, Debian's generic kernel, X and LightDM for the
+live autologin, Mesa, PulseAudio and PipeWire, NetworkManager and BlueZ,
+udisks2/upower/accountsservice, Noto fonts for the interface languages,
+firmware for common Wi-Fi, GPU and sound chips, and the installer's tools.
+Every file in the image belongs to a package; nothing is copied from the
+build machine except the Ollama runtime, the T2 audio LV2 plugins and the
+speech models.
+
+The speech engines come ready, so voice works in the live session without a
+network: `stage_voice` pip-installs faster-whisper and Supertonic into
+virtualenvs under `/opt/liteaura/voice/` (inside the image, for its Python)
+and copies the faster-whisper **small** model (far better than tiny outside
+English) and the **Supertonic 3** model from the build machine
+(`WHISPER_SMALL_DIR`, default `data/whisper-models/faster-whisper-small`;
+`SUPERTONIC_MODEL_DIR`, default `~/.cache/supertonic3`). `voice/start_whisper.sh` and
+`voice/start_supertonic.sh` use these engines when the account has none of its
+own and link the models, read-only, into the account's data
+(`data/whisper-models/faster-whisper-small`, `~/.cache/supertonic3`); with
+only the small model there, whisper uses it and fetches no tiny. The
+installer deletes `/opt/liteaura/voice` for the tiers without speech ("No
+slop" and "Text only"); Settings › Voice installs the engines again when asked.
+The bundle needs a `liteaura` package whose voice scripts know about it
+(0.5.7 or later).
+
+The default plugins (`packaging/default-plugins`) come in the image too, so
+the live session is complete without a network. `seed_live_account` starts the
+image's server on a scratch folder with the image's keyring and default list;
+its catalogue maintenance installs every default from the signed catalogue, as
+on any machine, and the plugins then move to the image's system plugin folder
+(`/usr/lib/shiny/plugins`, next to the packaged terminal, updates and
+installer). An installed system keeps them for every account. The catalogue
+still updates them: a newer build installs into the account's own plugin
+folder and takes precedence over the system copy. They add about 240 MB
+unpacked, about 100 MB to the image.
+
+The whole build runs rootless in a user namespace that maps root to the
+build user and every other id to its subordinate range (`/etc/subuid`,
+`as_root` in the script): the base is unpacked, configured and squashed
+there, so the live system and every installed disk keep the owners
+(`polkitd`, `lp`, `messagebus`…) and setuid/setgid bits (`sudo`, D-Bus's
+launcher, `unix_chkpwd`) the packages set. Images built from the old XFCE
+remaster before 0.5.6 lost both.
+
+It then installs `liteaura` and `liteaura-archive-keyring`
+**from this repository**: apt runs inside the rootfs with Debian trixie and
+the `liteaura` suite as sources, so the dependencies resolve and the image carries
 exactly the published version — nothing is built from the working tree. The
 live account's database is seeded by that installed server. The image keeps
 the source:
@@ -161,9 +206,12 @@ provides its own (see [T2 MacBook support](t2-mac.md#wi-fi-and-bluetooth-firmwar
 ./scripts/build-live-iso.sh   # → ~/liteaura-iso/out/liteaura-live-t2-amd64.iso (+ .sha256)
 ```
 
-`LITEAURA_ISO_BUILD`, `LITEAURA_BASE_ISO`, `LITEAURA_APT_URL` and
-`LITEAURA_DEBIAN_MIRROR` override the build folder, the Debian live base, the
-repository and the Debian mirror. The build needs about 22 GB free.
+`LITEAURA_ISO_BUILD`, `LITEAURA_APT_URL` and `LITEAURA_DEBIAN_MIRROR`
+override the build folder, the repository and the Debian mirror. The build
+needs `mmdebstrap` and `uidmap`, a subordinate id range for the build user,
+and about 10 GB free. The image is about 1.9 GB without the speech bundle. Installed systems keep
+Debian's sources (`/etc/apt/sources.list.d/debian.sources`: trixie,
+trixie-updates and trixie-security), so they get Debian's security fixes.
 
 ## Printing and scanning
 

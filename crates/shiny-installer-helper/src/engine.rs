@@ -863,7 +863,15 @@ const OLLAMA_PATHS: &[&str] = &[
     "etc/systemd/system/ollama.service",
 ];
 
+/// The speech engines and their small models the image ships ready
+/// (faster-whisper tiny, Supertonic 3). Tiers without speech do not keep them;
+/// Settings › Voice downloads them again when asked.
+const VOICE_BUNDLE: &str = "opt/liteaura/voice";
+
 fn remove_ai_payload(plan: &InstallPlan, target: &Path) {
+    if plan.ai_tier == AI_TIER_OFF || plan.ai_tier == AI_TIER_NONE {
+        let _ = fs::remove_dir_all(target.join(VOICE_BUNDLE));
+    }
     if plan.ai_tier != AI_TIER_OFF {
         return;
     }
@@ -1055,10 +1063,15 @@ mod tests {
         fs::create_dir_all(dir.join("usr/local/lib/ollama/vulkan")).unwrap();
         fs::create_dir_all(dir.join("usr/local/bin")).unwrap();
         fs::write(dir.join("usr/local/bin/ollama"), "bin").unwrap();
+        fs::create_dir_all(dir.join("opt/liteaura/voice/whisper/bin")).unwrap();
         let mut plan = manual_plan(None);
+        plan.ai_tier = AI_TIER_VOICE.into();
+        remove_ai_payload(&plan, &dir);
+        assert!(dir.join("opt/liteaura/voice/whisper/bin").exists(), "voice keeps the speech engines");
         plan.ai_tier = AI_TIER_NONE.into();
         remove_ai_payload(&plan, &dir);
         assert!(dir.join("usr/local/bin/ollama").exists(), "text-only keeps Ollama");
+        assert!(!dir.join("opt/liteaura/voice").exists(), "text-only drops the speech engines");
         plan.ai_tier = AI_TIER_OFF.into();
         remove_ai_payload(&plan, &dir);
         assert!(!dir.join("usr/local/bin/ollama").exists());
