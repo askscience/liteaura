@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-17
+
+### Published plugins
+
+Files 0.2.3 (a file dragged from Files is not uploaded again), Capture
+0.2.6, Traveler 0.2.3 and Clock 0.1.6.
+
 ### Added
 
 - The chat shows what the model is doing while it writes: the status line
