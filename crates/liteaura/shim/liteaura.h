@@ -113,6 +113,12 @@ void liteaura_qt_view_visible(const char *id, int visible);
 /// Clip a view to everything but the CSS rects in `holes_json` (a JSON array of
 /// `{x,y,w,h,dpr}`, already in the view's logical space). Empty restores it.
 void liteaura_qt_view_mask(const char *id, const char *holes_json);
+/// Take a picture of a page view as it is on screen now, without its holes.
+/// Answered through the view callback as kind `snapshot`, payload
+/// `{token, ok, url}`: `url` is a `data:` JPEG in the view's native pixels.
+/// The app draws it under the view, so a hole shows the page rather than a
+/// blank, and stands in for the page while its window is dragged.
+void liteaura_qt_view_snapshot(const char *id, const char *token);
 void liteaura_qt_view_back(const char *id);
 void liteaura_qt_view_forward(const char *id);
 void liteaura_qt_view_reload(const char *id);

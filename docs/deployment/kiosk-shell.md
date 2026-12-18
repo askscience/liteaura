@@ -119,11 +119,11 @@ before the first request.
 prefixed `liteaura:view:` (JSON, parsed in `browse.rs`) and hears back through
 `window.__liteauraViewEvent(event)`. Ops: `open`, `navigate`, `setBounds`,
 `setVisible`, `setMask`, `back`, `forward`, `reload`, `close`, `focus`, `paste`,
-`action`, `runJs`, plus the page tools below. Events: `load`, `title`, `url`,
+`action`, `runJs`, `snapshot`, plus the page tools below. Events: `load`, `title`, `url`,
 `new-window`, `fullscreen`, `context-menu`, `page-js`, `find`, `printed`,
-`shortcut`. The bootstrap script advertises what the shell supports in
+`shortcut`, `snapshot`. The bootstrap script advertises what the shell supports in
 `window.__liteauraCaps` (`print`, `viewFind`, `viewZoom`, `viewPrint`,
-`viewShortcuts`); the Browser falls back to page scripts when a flag is missing.
+`viewShortcuts`, `viewSnapshot`); the Browser falls back to page scripts when a flag is missing.
 
 | Op | Fields | Answer |
 |---|---|---|

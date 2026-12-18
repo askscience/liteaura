@@ -151,6 +151,14 @@ pub enum Command {
         token: String,
         script: String,
     },
+    /// A picture of the page as it is on screen, for the app to draw under
+    /// it: a hole then shows the page instead of a blank, and the picture
+    /// stands in for the page while its window moves. Answered by a
+    /// `snapshot` view event `{token, ok, url}`.
+    Snapshot {
+        id: String,
+        token: String,
+    },
     /// Find `text` in the page with the engine's own find (every match
     /// highlighted, the active one scrolled to). The same text again steps to
     /// the next match (or the previous one, `backwards`). Empty text, or the
@@ -246,6 +254,14 @@ impl Command {
                 id,
                 token: value.get("token")?.as_str()?.to_string(),
                 script: value.get("script")?.as_str()?.to_string(),
+            },
+            "snapshot" => Self::Snapshot {
+                id,
+                token: value
+                    .get("token")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
             },
             "find" => Self::Find {
                 id,
@@ -349,7 +365,7 @@ impl ViewBus {
     /// The view events the shim reports that the plugin hears about. Every
     /// kind [`Self::view_event`] shapes must be here, or the shell drops it
     /// before it reaches `window.__liteauraViewEvent`.
-    pub const FORWARDED: [&'static str; 11] = [
+    pub const FORWARDED: [&'static str; 12] = [
         "load",
         "title",
         "icon",
@@ -361,6 +377,7 @@ impl ViewBus {
         "find",
         "printed",
         "shortcut",
+        "snapshot",
     ];
 
     #[must_use]
@@ -392,9 +409,10 @@ impl ViewBus {
             // the DOM key so the web side can replay it to its key handlers.
             "shortcut" => keys::shortcut_event(id, payload),
             // A page-script answer: `payload` is `{token, result}` as JSON; a
-            // find step's `{count, index}`; a print's `{ok, path, error?}`.
+            // find step's `{count, index}`; a print's `{ok, path, error?}`; a
+            // snapshot's `{token, ok, url}`.
             // Merged under the event envelope so the plugin sees one object.
-            "page-js" | "find" | "printed" => {
+            "page-js" | "find" | "printed" | "snapshot" => {
                 let parsed = serde_json::from_str::<Value>(payload).unwrap_or(Value::Null);
                 let mut event = match parsed {
                     Value::Object(map) => map,
@@ -430,6 +448,7 @@ pub trait ViewHost {
     fn paste(&mut self, id: &str, text: &str);
     fn action(&mut self, id: &str, verb: &str);
     fn run_js(&mut self, id: &str, token: &str, script: &str);
+    fn snapshot(&mut self, id: &str, token: &str);
     fn find(&mut self, id: &str, text: &str, backwards: bool, case_sensitive: bool);
     fn zoom(&mut self, id: &str, factor: f64);
     fn print(&mut self, id: &str, path: &str);
@@ -554,6 +573,19 @@ impl<H: ViewHost> Views<H> {
             Command::RunJs { id, token, script } => {
                 if self.live.contains(&id) {
                     self.host.run_js(&id, &token, &script);
+                }
+            }
+            Command::Snapshot { id, token } => {
+                if self.live.contains(&id) {
+                    self.host.snapshot(&id, &token);
+                } else {
+                    // The window waits for an answer; a closed tab gets one.
+                    self.bus.push_event(json!({
+                        "id": id,
+                        "type": "snapshot",
+                        "token": token,
+                        "ok": false,
+                    }));
                 }
             }
             Command::Find {
@@ -696,6 +728,9 @@ mod tests {
         }
         fn run_js(&mut self, id: &str, token: &str, script: &str) {
             self.calls.push(format!("runJs {id} {token} {script}"));
+        }
+        fn snapshot(&mut self, id: &str, token: &str) {
+            self.calls.push(format!("snapshot {id} {token}"));
         }
         fn find(&mut self, id: &str, text: &str, backwards: bool, case_sensitive: bool) {
             self.calls.push(format!("find {id} {text:?} {backwards} {case_sensitive}"));
@@ -847,7 +882,7 @@ mod tests {
         // without its page menu or its autofill.
         for kind in [
             "context-menu", "page-js", "load", "url", "title", "icon", "new-window", "fullscreen",
-            "find", "printed", "shortcut",
+            "find", "printed", "shortcut", "snapshot",
         ] {
             assert!(ViewBus::forwards(kind), "{kind} is dropped");
         }
@@ -951,6 +986,23 @@ mod tests {
         assert_eq!(evaluated.len(), 1);
         assert!(evaluated[0].contains("\"printed\""), "{}", evaluated[0]);
         assert!(evaluated[0].contains("\"t9\""));
+    }
+
+    #[test]
+    fn a_snapshot_reaches_a_live_view_and_a_dead_one_is_answered() {
+        let bus = ViewBus::new();
+        bus.handle_ipc(r#"liteaura:view:{"op":"open","id":"t1","url":"https://a/","visible":true}"#);
+        bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t1","token":"s1"}"#);
+        bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t9","token":"s2"}"#);
+        let mut views = Views::new(bus, RecordingHost::default());
+        let mut evaluated = Vec::new();
+        views.pump(|js| evaluated.push(js.to_string()));
+        assert!(views.host.calls.contains(&"snapshot t1 s1".to_string()));
+        assert!(!views.host.calls.iter().any(|call| call.contains("t9")));
+        assert_eq!(evaluated.len(), 1);
+        assert!(evaluated[0].contains(r#""token":"s2""#) && evaluated[0].contains(r#""ok":false"#));
+        let event = ViewBus::view_event("t1", "snapshot", r#"{"token":"s1","ok":true,"url":"data:x"}"#);
+        assert_eq!(event, json!({ "id": "t1", "type": "snapshot", "token": "s1", "ok": true, "url": "data:x" }));
     }
 
     #[test]

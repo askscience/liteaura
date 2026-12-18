@@ -27,6 +27,7 @@
 #include "ipc_bridge.h"
 
 #include <QApplication>
+#include <QBuffer>
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDir>
@@ -60,6 +61,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QStyle>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 #include <QVariant>
@@ -513,6 +515,7 @@ QString bootstrap_script(const QString &qwebchannel_js) {
   // a focused page would eat as `shortcut` view events.
   window.__liteauraCaps = Object.assign(window.__liteauraCaps || {}, {
     print: true, viewFind: true, viewZoom: true, viewPrint: true, viewShortcuts: true,
+    viewSnapshot: true,
     // An interface update can be prepared in a second view behind the lock
     // screen and swapped in unseen (`liteaura:stage`, see `stageBegin`).
     stage: true
@@ -2396,6 +2399,56 @@ void liteaura_qt_view_mask(const char *id, const char *holes_json) {
             "source", cut ? g_masks->add(rects, qRound(view->width()), qRound(view->height()))
                           : QString());
     }
+}
+
+// A picture of a page for the app to draw under it (see liteaura.h). The grab
+// takes the item's own content, so the holes cut by its layer effect are not
+// in it. Encoding a full-screen page takes tens of milliseconds: it runs on a
+// pool thread, and the answer is queued back to the GUI thread.
+void liteaura_qt_view_snapshot(const char *id, const char *token) {
+    if (!g_ctx || !id) return;
+    const QString key = QString::fromUtf8(id);
+    const QString tok = QString::fromUtf8(token ? token : "");
+    auto answer = [key, tok](const QString &url) {
+        const QJsonObject result{
+            {QStringLiteral("token"), tok},
+            {QStringLiteral("ok"), !url.isEmpty()},
+            {QStringLiteral("url"), url},
+        };
+        emit_view(key, "snapshot",
+                  QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact)));
+    };
+    auto *view = qobject_cast<QQuickItem *>(g_ctx->children.value(key));
+    if (!view || !view->isVisible() || view->width() < 1 || view->height() < 1) {
+        answer(QString());
+        return;
+    }
+    QSharedPointer<QQuickItemGrabResult> grab = view->grabToImage();
+    if (!grab) {
+        answer(QString());
+        return;
+    }
+    // The result must outlive this call, but the slot must not own it (the
+    // connection lives on the result: see `bar_tick`). A heap holder does,
+    // freed by a queued call once the signal has returned.
+    auto *holder = new QSharedPointer<QQuickItemGrabResult>(grab);
+    QObject::connect(grab.data(), &QQuickItemGrabResult::ready, qApp, [holder, answer]() {
+        const QImage image = (*holder)->image().convertToFormat(QImage::Format_RGB32);
+        QMetaObject::invokeMethod(qApp, [holder]() { delete holder; }, Qt::QueuedConnection);
+        if (image.isNull()) {
+            answer(QString());
+            return;
+        }
+        QThreadPool::globalInstance()->start([image, answer]() {
+            QByteArray bytes;
+            QBuffer buffer(&bytes);
+            buffer.open(QIODevice::WriteOnly);
+            QString url;
+            if (image.save(&buffer, "JPEG", 88))
+                url = QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(bytes.toBase64());
+            QMetaObject::invokeMethod(qApp, [answer, url]() { answer(url); }, Qt::QueuedConnection);
+        });
+    });
 }
 
 // Mirror the app's theme into Qt's own chrome (menus, dialogs) with a palette

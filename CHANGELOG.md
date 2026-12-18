@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Browser: the page no longer leaves a blank where a menu covers it or along
+  the edge of a window being dragged. The shell photographs the page (new
+  `snapshot` view op, `viewSnapshot` capability) and the window draws the
+  picture under it: a menu's round corners show the page, and while a window
+  moves or is resized the picture stands in for the page and moves in the same
+  frame. Needs the new shell; with an older one nothing changes.
+
 ### Changed
 
 - The log line of a song render names the solver steps, the method and the

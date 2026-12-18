@@ -111,6 +111,25 @@
   inset: 0;
 }
 
+/* The native page's picture (plugin.js, "The page's picture"): under the
+   page, at the size the page had when it was taken, never stretched. */
+.browser-frames {
+  overflow: hidden;
+}
+
+.browser-snapshot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.browser-snapshot[hidden] {
+  display: none;
+}
+
 .browser-frame {
   display: none;
   width: 100%;

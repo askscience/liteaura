@@ -446,6 +446,11 @@ extern "C" fn on_view(_userdata: *mut c_void, id: *const c_char, kind: *const c_
                 println!("liteaura: app loaded (boot token spent)");
             }
             bus.push_event(ViewBus::view_event(&id, &kind, &payload));
+            // A picture is asked for as a drag begins: a wait for the next
+            // pump tick (100 ms) would be most of the delay it is there to hide.
+            if kind == "snapshot" {
+                pump_views_now();
+            }
         }
         "crashed" => {
             eprintln!("liteaura: view {id} crashed ({payload})");
@@ -651,6 +656,14 @@ fn gesture_waker(live: bool) {
 fn pump_views() {
     if let Some(views) = VIEWS.get() {
         views.lock().pump(|script| shim::main_run_js(script, 0));
+    }
+}
+
+/// Deliver queued view events at once. A no-op when the pump is already
+/// running (an answer given from inside a command): that pump delivers it.
+fn pump_views_now() {
+    if let Some(mut views) = VIEWS.get().and_then(|views| views.try_lock()) {
+        views.pump(|script| shim::main_run_js(script, 0));
     }
 }
 

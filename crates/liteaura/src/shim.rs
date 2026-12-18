@@ -68,6 +68,7 @@ extern "C" {
     pub fn liteaura_qt_view_bounds(id: *const c_char, x: i32, y: i32, w: i32, h: i32);
     pub fn liteaura_qt_view_visible(id: *const c_char, visible: i32);
     pub fn liteaura_qt_view_mask(id: *const c_char, holes_json: *const c_char);
+    pub fn liteaura_qt_view_snapshot(id: *const c_char, token: *const c_char);
     pub fn liteaura_qt_view_back(id: *const c_char);
     pub fn liteaura_qt_view_forward(id: *const c_char);
     pub fn liteaura_qt_view_reload(id: *const c_char);
@@ -268,6 +269,12 @@ pub fn view_paste(id: &str, text: &str) {
 /// context menu over a page: Cut / Copy / Paste / SelectAll).
 pub fn view_action(id: &str, verb: &str) {
     unsafe { liteaura_qt_view_action(cs(id).as_ptr(), cs(verb).as_ptr()) }
+}
+
+/// Take a picture of a page view; the answer arrives as a `snapshot` view
+/// event `{token, ok, url}`.
+pub fn view_snapshot(id: &str, token: &str) {
+    unsafe { liteaura_qt_view_snapshot(cs(id).as_ptr(), cs(token).as_ptr()) }
 }
 
 /// Run a page script; the answer arrives as a `page-js` view event. Scripts

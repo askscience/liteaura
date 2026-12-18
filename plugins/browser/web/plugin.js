@@ -212,6 +212,123 @@ function occluderHoles() {
   return holes;
 }
 
+/* ── The page's picture ─────────────────────────────────────────
+ *
+ * The native page is laid over the app, and follows its window a frame or
+ * two late. Two things showed a blank because of that: the hole cut for a
+ * menu (its round corners, shadow and translucent body), and the edge of a
+ * window being dragged. The shell can photograph the page (`snapshot`); the
+ * picture is drawn here, in the DOM, under the page:
+ *
+ *  - a hole shows the page's picture instead of nothing;
+ *  - while the window moves or is resized the page itself is hidden and its
+ *    picture stands in. The picture is part of the window, so it moves in
+ *    the same frame; the live page comes back when the window is let go.
+ */
+let snapEl = null;
+let snapSeq = 0;
+/** The request the shell has not answered yet: `{token, tabId, w, h, at}`. */
+let snapPending = null;
+/** The tab whose picture is on show, or `null`. */
+let snapShownFor = null;
+/** The picture stands in for the page (its window is moving). */
+let snapHold = false;
+let snapAskedAt = 0;
+/** The hole list the last picture was asked for. */
+let snapHolesKey = '';
+let snapClearTimer = null;
+let snapWasMoving = false;
+/** Where the page was when its window was pressed, and whether the picture
+ *  on show was taken for this move. The page gives way to it only once the
+ *  window has actually moved: a click on the title bar hides nothing. */
+let snapMoveKey = '';
+let snapForMove = false;
+/** At most one picture this often while the holes keep changing. */
+const SNAP_REFRESH_MS = 500;
+/** An unanswered request is given up after this long. */
+const SNAP_TIMEOUT_MS = 1500;
+/** A picture under a lasting hole (a bar over the window) is retaken this often. */
+const SNAP_STALE_MS = 1500;
+/** The picture stays this long under the page that has just come back. */
+const SNAP_LINGER_MS = 300;
+
+/** This window is being dragged or resized (desktop/interactions.js, layout.js). */
+function windowMoving() {
+  if (!tileEl) return false;
+  if (tileEl.classList.contains('is-dragging') || tileEl.classList.contains('is-resizing')) return true;
+  return !!document.body?.classList?.contains('is-tiling-resize');
+}
+
+function requestSnapshot(tab, force = false) {
+  if (!nativeAvailable || !tab || !tab.native || !snapEl) return;
+  // An older shell has no camera: the page then behaves as it always did.
+  if (!window.__liteauraCaps?.viewSnapshot) return;
+  const now = Date.now();
+  if (snapPending && now - snapPending.at < SNAP_TIMEOUT_MS) return;
+  if (!force && now - snapAskedAt < SNAP_REFRESH_MS) return;
+  const rect = viewportRect();
+  if (!rect) return;
+  snapSeq += 1;
+  snapPending = { token: `s${snapSeq}`, tabId: tab.id, w: rect.w, h: rect.h, at: now };
+  snapAskedAt = now;
+  nativeSend({ op: 'snapshot', id: tab.id, token: snapPending.token });
+}
+
+/** Drop the picture now: the page it shows is gone or has changed. */
+function clearSnapshot() {
+  clearTimeout(snapClearTimer);
+  snapClearTimer = null;
+  snapPending = null;
+  snapShownFor = null;
+  snapForMove = false;
+  snapHolesKey = '';
+  if (snapEl) {
+    snapEl.hidden = true;
+    snapEl.removeAttribute('src');
+  }
+  if (snapHold) {
+    snapHold = false;
+    requestSync();
+  }
+}
+
+/** Drop the picture once the page has been back over it for a moment. */
+function clearSnapshotSoon() {
+  if (snapClearTimer || !snapShownFor) return;
+  snapClearTimer = setTimeout(() => {
+    snapClearTimer = null;
+    if (snapHold || windowMoving() || snapHolesKey) return;
+    clearSnapshot();
+  }, SNAP_LINGER_MS);
+}
+
+/** The shell's answer to `snapshot`. */
+function onSnapshot(tab, event) {
+  const asked = snapPending;
+  if (!asked || event.token !== asked.token) return;
+  snapPending = null;
+  if (!event.ok || typeof event.url !== 'string' || !event.url) return;
+  if (!snapEl || tab.id !== activeTabId || !tab.native) return;
+  // Asked for a drag that is over, or a menu that has closed: not needed.
+  if (!windowMoving() && !snapHolesKey) return;
+  const img = snapEl;
+  const show = () => {
+    if (img !== snapEl || tab.id !== activeTabId || !tab.native) return;
+    clearTimeout(snapClearTimer);
+    snapClearTimer = null;
+    img.hidden = false;
+    snapShownFor = tab.id;
+    snapForMove = windowMoving();
+    requestSync();
+  };
+  // The picture is in native pixels; it is drawn at the size the page had.
+  img.style.width = `${asked.w}px`;
+  img.style.height = `${asked.h}px`;
+  img.src = event.url;
+  if (typeof img.decode === 'function') img.decode().then(show, show);
+  else show();
+}
+
 /** Round a rect to whole logical pixels, the way the shell keys updates. */
 /** Exact, not rounded: a rect sampled mid-transition (899.5 px tall) rounds
  *  like the settled one (900) and would never be sent again, leaving the view
@@ -228,17 +345,31 @@ function holeKey(h) {
 /** Push bounds, clip and visibility for one tab, skipping no-op updates. */
 function syncNativeTab(tab) {
   if (!nativeAvailable || !tab || !tab.native) return;
-  const show = nativeShouldShow(tab);
-  if (show !== lastNativeVisible) {
-    lastNativeVisible = show;
-    nativeSend({ op: 'setVisible', id: tab.id, visible: show });
+  const moving = windowMoving();
+  const rect = viewportRect();
+  if (!moving) {
+    // The window was let go: the page takes its place back over its picture.
+    snapHold = false;
+    snapForMove = false;
+  } else {
+    if (!snapWasMoving) snapMoveKey = rect ? rectKey(rect) : '';
+    if (!snapHold && snapForMove && snapShownFor === tab.id && rect && rectKey(rect) !== snapMoveKey) {
+      snapHold = true;
+    }
   }
+  const wanted = nativeShouldShow(tab);
+  if (!wanted && snapShownFor) clearSnapshot();
+  const show = wanted && !snapHold;
   if (!show) {
+    if (lastNativeVisible !== false) {
+      lastNativeVisible = false;
+      nativeSend({ op: 'setVisible', id: tab.id, visible: false });
+    }
     lastNativeRect = '';
     lastNativeHoles = null;
+    snapWasMoving = moving;
     return;
   }
-  const rect = viewportRect();
   if (!rect) return;
   const key = rectKey(rect);
   if (key !== lastNativeRect) {
@@ -251,6 +382,30 @@ function syncNativeTab(tab) {
     lastNativeHoles = holesKey;
     nativeSend({ op: 'setMask', id: tab.id, holes });
   }
+  // Shown last, so a page coming back is already where its window is.
+  if (lastNativeVisible !== true) {
+    lastNativeVisible = true;
+    nativeSend({ op: 'setVisible', id: tab.id, visible: true });
+  }
+  // The picture under the page: asked for as the window starts to move, and
+  // whenever something other than a bar's edge strip is cut out of the page.
+  const cutKey = holes.filter((h) => !h.edge).map(holeKey).join(';');
+  if (moving) {
+    requestSnapshot(tab, !snapWasMoving);
+  } else if (cutKey) {
+    if (cutKey !== snapHolesKey || snapShownFor !== tab.id) {
+      const first = !snapHolesKey;
+      snapHolesKey = cutKey;
+      requestSnapshot(tab, first);
+    } else if (Date.now() - snapAskedAt > SNAP_STALE_MS && !document.hidden) {
+      // The hole stays (a bar over the window): keep up with the page.
+      requestSnapshot(tab);
+    }
+  } else {
+    snapHolesKey = '';
+    clearSnapshotSoon();
+  }
+  snapWasMoving = moving;
 }
 
 /** Keep the shell's native view aligned with the viewport element. */
@@ -537,6 +692,7 @@ function setActiveTab(id) {
   if (!tabs.some((t) => t.id === id)) return;
   // A video in fullscreen belongs to the tab on screen: switching away ends it.
   if (pageFullscreenTab && pageFullscreenTab !== id) leavePageFullscreen();
+  if (activeTabId !== id) clearSnapshot();
   activeTabId = id;
   const tab = activeTab();
   // An incognito page sits in a violet frame (plugin.css): the viewport's
@@ -816,6 +972,7 @@ function hideNative(tab) {
   tab.native = false;
   nativeSend({ op: 'setVisible', id: tab.id, visible: false });
   if (tab.id === activeTabId) {
+    clearSnapshot();
     lastNativeVisible = false;
     lastNativeRect = '';
     lastNativeHoles = null;
@@ -1173,6 +1330,15 @@ function buildViewport() {
   frameWrapEl = document.createElement('div');
   frameWrapEl.className = 'browser-frames';
   wrap.appendChild(frameWrapEl);
+
+  // The native page's picture, under everything else in the viewport.
+  snapEl = document.createElement('img');
+  snapEl.className = 'browser-snapshot';
+  snapEl.alt = '';
+  snapEl.hidden = true;
+  snapEl.draggable = false;
+  snapEl.setAttribute('aria-hidden', 'true');
+  frameWrapEl.appendChild(snapEl);
 
   statusEl = document.createElement('div');
   statusEl.className = 'browser-status hud-menu hidden';
@@ -3101,6 +3267,8 @@ window.__liteauraViewEvent = function (event) {
     if (!tab.pageLoading) void loginAssist?.addressChanged(tab);
   } else if (event.type === 'load') {
     if (event.phase === 'started') {
+      // Another document: the picture of the old one must not show through.
+      if (tab.id === activeTabId) clearSnapshot();
       tab.pageLoading = true;
       void loginAssist?.pageLeaving(tab);
     }
@@ -3108,6 +3276,8 @@ window.__liteauraViewEvent = function (event) {
       tab.pageLoading = false;
       void loginAssist?.pageLoaded(tab);
       tab.loaded = true;
+      // The picture taken while it loaded shows a half-drawn page.
+      if (tab.id === activeTabId && snapHolesKey) requestSnapshot(tab, true);
       clearWatchdog(tab);
       recordVisit(tab);
       applyTabZoom(tab, { reload: true });
@@ -3124,6 +3294,8 @@ window.__liteauraViewEvent = function (event) {
     openInNewTab(tab, event.url);
   } else if (event.type === 'fullscreen') {
     onPageFullscreen(tab, event.on === true);
+  } else if (event.type === 'snapshot') {
+    onSnapshot(tab, event);
   } else if (event.type === 'find') {
     if (tab.id === activeTabId) findBar?.setResult(parseFindResult(event));
   } else if (event.type === 'printed') {
@@ -3845,6 +4017,8 @@ export function unmountBrowserTile() {
   tileEl?.remove();
   tileEl = null;
   tabstripEl = null;
+  clearSnapshot();
+  snapEl = null;
   frameWrapEl = null;
   viewportEl = null;
   addressEl = null;

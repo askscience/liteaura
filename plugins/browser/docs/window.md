@@ -289,8 +289,11 @@ on a `browser_bookmark*` assistant action.
 focused element: `Cut` / `Copy` / `Paste` / `SelectAll`), and `runJs` (`token`,
 `script` — evaluate a script in the page and answer with a `page-js` view event
 carrying the same token and the result; the password manager's fill/read go
-through `runPageJs`). `setMask` (`holes`) is input only: the app view is drawn
-above the page.
+through `runPageJs`), and `snapshot` (`token`: a picture of the page as it is on
+screen, without its holes, answered by a `snapshot` view event `{token, ok,
+url}` whose `url` is a `data:` JPEG in native pixels; only when
+`__liteauraCaps.viewSnapshot` is set). `setMask` (`holes`) is input only: the
+app view is drawn above the page.
 
 ## Find, zoom and print
 
@@ -391,6 +394,27 @@ to drop it (that was the old white flash). The window therefore:
   included) and any higher tile in the "Windows" layout;
 - re-sends the mask on the way back from a hide, because a stale hole would
   otherwise clip the page once it moves.
+
+**The page's picture.** The page is laid over the app and follows its window a
+frame or two late, so two things used to show a blank: the hole cut for a menu
+(round corners, shadow, translucent body) and the edge of a window being
+dragged. The window keeps an `<img class="browser-snapshot">` under the page
+and asks the shell for a picture (`snapshot`):
+
+- when something other than a bar's edge strip is cut out of the page: the
+  hole then shows the page's picture. It is retaken when the holes change (at
+  most every 500 ms), when the page finishes loading, and every 1.5 s while a
+  hole lasts (a bar over the window);
+- when the window is pressed for a drag or a resize (`is-dragging`,
+  `is-resizing`, `is-tiling-resize`). Once the window has actually moved, the
+  page is hidden (`setVisible: false`) and its picture stands in: it is part
+  of the window, so it moves in the same frame. Letting go sends the bounds,
+  then shows the page again; the picture goes 300 ms later. A click on the
+  title bar that moves nothing hides nothing.
+
+The picture is dropped on a tab switch and when a new document starts loading.
+While it stands in, the page is not live: a video keeps its sound and shows
+the frame of the picture.
 
 Hiding a page never suspends one the engine still needs: the shell freezes a
 hidden page only where `recommendedState` (and `recentlyAudible`) say it may, so
