@@ -318,6 +318,16 @@ fn replaced_installed<'a>(entry: &'a Entry, installed: &HashMap<String, String>)
 }
 
 /// Decide what maintenance does with `entry`, given what is installed.
+/// Written into an installed plugin's folder by the plugin builder: this copy
+/// was changed on this machine. Installing from the store replaces the folder,
+/// mark included.
+pub const LOCAL_BUILD_MARK: &str = ".local-build";
+
+/// Whether the installed copy of `name` was changed with the plugin builder.
+pub fn is_local_build(plugins_dir: &Path, name: &str) -> bool {
+    crate::plugins::loader::validate_plugin_name(name).is_ok() && plugins_dir.join(name).join(LOCAL_BUILD_MARK).is_file()
+}
+
 fn decide(entry: &Entry, installed: &HashMap<String, String>) -> Decision {
     let replaced = replaced_installed(entry, installed);
     match installed.get(&entry.name) {
@@ -657,6 +667,7 @@ impl Catalog {
         if !matches!(cached, Some((_, true))) {
             self.spawn_refresh(false);
         }
+        let plugins_dir = PathBuf::from(&state.config.plugins_dir);
         let installed: HashMap<String, String> = state
             .plugins
             .list()
@@ -705,9 +716,11 @@ impl Catalog {
                     })
                     .unwrap_or_default();
                 let installed_version = installed.get(&entry.name).cloned();
-                let update_available = installed_version
+                let store_newer = installed_version
                     .as_deref()
                     .is_some_and(|v| newer(&entry.version, v));
+                let modified = installed_version.is_some() && is_local_build(&plugins_dir, &entry.name);
+                let update_available = store_newer && !modified;
                 let system = state.plugins.is_system_only(&entry.name);
                 let s = status.get(&entry.name).cloned().unwrap_or_default();
                 json!({
@@ -721,6 +734,10 @@ impl Catalog {
                     "size": entry.size,
                     "installed_version": installed_version,
                     "update_available": update_available,
+                    // Changed on this machine: the store version is offered,
+                    // never installed on its own.
+                    "modified": modified,
+                    "store_newer": modified && store_newer,
                     "system": system,
                     "replaces": entry.replaces,
                     "state": if s.state.is_empty() { "idle".to_string() } else { s.state },
@@ -895,7 +912,9 @@ impl Catalog {
             .collect();
         let mut done = Vec::new();
         for entry in index.offers() {
-            if self.busy(&entry.name) {
+            // A copy changed with the plugin builder is the user's: it is
+            // replaced only when they ask, from the store.
+            if self.busy(&entry.name) || is_local_build(&plugins_dir, &entry.name) {
                 continue;
             }
             match decide(entry, &installed) {

@@ -2088,5 +2088,7 @@
   "settings.music.steps.original": "{n} · izvirno",
   "settings.music.method": "Metoda",
   "settings.music.method.midpoint": "Midpoint (standardna)",
-  "settings.music.method.wasserstein": "Wasserstein (hitrejša)"
+  "settings.music.method.wasserstein": "Wasserstein (hitrejša)",
+  "plugins.storeVersion": "Trgovina {version}",
+  "plugins.storeVersionConfirm": "Namestim {name} {version} iz trgovine? Spremembe na tem računalniku bodo izgubljene."
 }

@@ -2065,5 +2065,7 @@
   "settings.music.steps.original": "{n} · oriģināls",
   "settings.music.method": "Metode",
   "settings.music.method.midpoint": "Midpoint (standarta)",
-  "settings.music.method.wasserstein": "Wasserstein (ātrāka)"
+  "settings.music.method.wasserstein": "Wasserstein (ātrāka)",
+  "plugins.storeVersion": "Veikals {version}",
+  "plugins.storeVersionConfirm": "Instalēt {name} {version} no veikala? Šajā datorā veiktās izmaiņas tiks zaudētas."
 }

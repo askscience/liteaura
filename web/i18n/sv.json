@@ -2042,5 +2042,7 @@
   "settings.music.steps.original": "{n} · original",
   "settings.music.method": "Metod",
   "settings.music.method.midpoint": "Midpoint (standard)",
-  "settings.music.method.wasserstein": "Wasserstein (snabbare)"
+  "settings.music.method.wasserstein": "Wasserstein (snabbare)",
+  "plugins.storeVersion": "Butik {version}",
+  "plugins.storeVersionConfirm": "Installera {name} {version} från butiken? Ändringarna på den här datorn försvinner."
 }

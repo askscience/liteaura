@@ -173,6 +173,13 @@ function updateCount() {
   return pendingUpdates().length + catalogUpdates().length + systemPendingCount();
 }
 
+/** Replace a plugin changed on this machine with the store's version. */
+async function restoreFromCatalog(app) {
+  const ok = await confirmDialog(t('plugins.storeVersionConfirm', { name: app.name, version: app.version },
+    `Install ${app.name} ${app.version} from the store? The changes made on this computer will be lost.`));
+  if (ok) await installFromCatalog(app.name);
+}
+
 async function installFromCatalog(name) {
   try {
     await apiFetch('/api/plugins/catalog/install', { method: 'POST', body: JSON.stringify({ name }) });
@@ -478,6 +485,9 @@ function primaryAction(d) {
   if (d.kind === 'app') {
     if (!d.installed) return { label: t('plugins.install', null, 'Install'), icon: 'ui/plus', primary: true, run: () => void installFromCatalog(app.name) };
     if (app.update_available) return { label: t('plugins.storeUpdate', null, 'Update'), icon: 'ui/download', primary: true, run: () => void installFromCatalog(app.name) };
+    // Changed on this machine: the store's newer version replaces it only
+    // when the user asks, and they are told the changes go.
+    if (app.store_newer) return { label: t('plugins.storeVersion', { version: app.version }, `Store ${app.version}`), icon: 'ui/history', run: () => void restoreFromCatalog(app) };
   }
   if (d.kind === 'craft') {
     const waiting = app.waiting_for_network || (storeSnapshot()?.refreshing && !app.latest_version);

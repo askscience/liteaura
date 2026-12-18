@@ -45,7 +45,7 @@ pub fn pack(workspace: &mut Workspace) -> Result<Packed, AppError> {
     }
     let executable = crate::plugins::process::find_executable(&workspace.dir, &workspace.name);
     // An adopted plugin's executable has no sources here: it is what it is.
-    let built = workspace.prebuilt() || workspace.meta.built.as_deref() == Some(sources.as_str());
+    let built = workspace.prebuilt() || workspace.meta.built.as_deref() == Some(workspace.build_digest().as_str());
     let Some(executable) = executable.filter(|_| built) else {
         return Err(refused(match workspace.language() {
             Some(super::Language::Python) => {
@@ -139,9 +139,8 @@ mod tests {
         scaffold_common(&workspace, &values).unwrap();
         std::fs::create_dir_all(workspace.dir.join("bin")).unwrap();
         std::fs::write(workspace.dir.join("bin/notes"), b"#!/bin/sh\n").unwrap();
-        let digest = workspace.sources_digest();
-        workspace.meta.checked = Some(digest.clone());
-        workspace.meta.built = Some(digest);
+        workspace.meta.checked = Some(workspace.sources_digest());
+        workspace.meta.built = Some(workspace.build_digest());
         (root, workspace)
     }
 
@@ -191,15 +190,19 @@ mod tests {
     #[test]
     fn packing_needs_checked_and_built_sources() {
         let (_root, mut workspace) = ready();
+        // The window is not in a Rust plugin's executable: no new build.
         workspace.write("web/plugin.css", "/* changed */").unwrap();
         let error = pack(&mut workspace).unwrap_err().to_string();
         assert!(error.contains("checks have not passed"), "{error}");
+        workspace.meta.checked = Some(workspace.sources_digest());
+        pack(&mut workspace).expect("a window change packs with the executable it has");
 
+        workspace.write("src/extra.rs", "pub fn x() {}\n").unwrap();
         workspace.meta.checked = Some(workspace.sources_digest());
         let error = pack(&mut workspace).unwrap_err().to_string();
         assert!(error.contains("not built from these sources"), "{error}");
 
-        workspace.meta.built = Some(workspace.sources_digest());
+        workspace.meta.built = Some(workspace.build_digest());
         std::fs::remove_file(workspace.dir.join("bin/notes")).unwrap();
         assert!(pack(&mut workspace).unwrap_err().to_string().contains("not built"));
     }

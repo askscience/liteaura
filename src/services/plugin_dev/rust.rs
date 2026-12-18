@@ -406,7 +406,7 @@ async fn cargo(
     }
     let target = workspaces.shared_target_dir();
     std::fs::create_dir_all(&target)?;
-    let sources = workspace.sources_digest();
+    let sources = workspace.build_digest();
 
     // rustc and the linker are found next to cargo.
     let mut path: Vec<PathBuf> = cargo_bin();

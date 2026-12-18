@@ -2042,5 +2042,7 @@
   "settings.music.steps.original": "{n} · alkuperäinen",
   "settings.music.method": "Menetelmä",
   "settings.music.method.midpoint": "Midpoint (vakio)",
-  "settings.music.method.wasserstein": "Wasserstein (nopeampi)"
+  "settings.music.method.wasserstein": "Wasserstein (nopeampi)",
+  "plugins.storeVersion": "Kauppa {version}",
+  "plugins.storeVersionConfirm": "Asennetaanko {name} {version} kaupasta? Tällä tietokoneella tehdyt muutokset menetetään."
 }

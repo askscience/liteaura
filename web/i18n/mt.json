@@ -2105,5 +2105,7 @@
   "settings.music.steps.original": "{n} · oriġinali",
   "settings.music.method": "Metodu",
   "settings.music.method.midpoint": "Midpoint (standard)",
-  "settings.music.method.wasserstein": "Wasserstein (aktar mgħaġġel)"
+  "settings.music.method.wasserstein": "Wasserstein (aktar mgħaġġel)",
+  "plugins.storeVersion": "Ħanut {version}",
+  "plugins.storeVersionConfirm": "Tinstalla {name} {version} mill-ħanut? It-tibdiliet li saru fuq dan il-kompjuter jintilfu."
 }

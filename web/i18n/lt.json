@@ -2088,5 +2088,7 @@
   "settings.music.steps.original": "{n} · originalu",
   "settings.music.method": "Metodas",
   "settings.music.method.midpoint": "Midpoint (standartinis)",
-  "settings.music.method.wasserstein": "Wasserstein (greitesnis)"
+  "settings.music.method.wasserstein": "Wasserstein (greitesnis)",
+  "plugins.storeVersion": "Parduotuvė {version}",
+  "plugins.storeVersionConfirm": "Įdiegti {name} {version} iš parduotuvės? Šiame kompiuteryje atlikti pakeitimai bus prarasti."
 }

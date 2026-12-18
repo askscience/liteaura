@@ -272,9 +272,29 @@ only) and the server keeps the last 40 per plugin in memory
   sources on the machine, so the workspace is *prebuilt*: any chat can work on
   it, the window, skill, translations and manifest can change, and the
   executable is packed as it was. `rust_build` and `rust_lint` refuse it.
+- **In a Rust chat, a compiled plugin gets its sources** (`plugin_dev/sources.rs`).
+  They come from the public repository at the commit the installed version
+  was built from: the `source.json` the publication writes next to the
+  manifest (`scripts/stage-plugin.sh`, CI builds only), or else the commit
+  that raised `plugin.toml` to the installed version. Only what the plugin
+  needs is downloaded: its folder without `store/` and `docs/`, and the
+  repository crates its `Cargo.toml` names (and theirs), under `crates/`. The
+  SDK and `libsqlite3-sys` come from the SDK bundle on the machine, and the
+  repository's `[patch.crates-io]` git entries are copied in. Files already in
+  the workspace are kept. The workspace becomes an ordinary Rust one, recorded
+  as built from these sources: the installed executable is reused until the
+  engine changes. When the download fails it stays prebuilt, and the note
+  says why.
+- A Rust workspace's build fingerprint (`Workspace::build_digest`) leaves out
+  `web/` and `plugin.toml`, which are not in the executable: a change to the
+  window or the manifest packs without a new build.
 - Installing the changed copy puts it in the user's plugin directory, where
   it overrides the system plugin of the same name for that account. The
   system copy is not touched: uninstalling the override brings it back.
+- The install writes `.local-build` into the installed folder. The store's
+  automatic updates skip such a plugin (`catalog::is_local_build`); the store
+  window shows the newer store version as an action of its own (`store_newer`),
+  and installing it, after a confirmation, replaces the folder, mark included.
 - Not opened, rolled back or uninstalled from here: the Craft apps and other
   framed web apps (the store's), and the plugins that run inside the server
   (terminal, updates, installer).

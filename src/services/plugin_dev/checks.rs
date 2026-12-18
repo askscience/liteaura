@@ -323,6 +323,10 @@ fn web(sources: &Sources, found: &mut Found<'_>) {
     for (path, text) in sources.under("web/", ".js") {
         for marker in [" from ", "import(", "import "] {
             for (at, specifier) in literals_after(text, marker) {
+                // "from `/api/x`" in a comment is prose, not an import.
+                if in_comment(text, at) {
+                    continue;
+                }
                 // `import x from './y.js'` is found by " from "; a bare
                 // `import './y.js'` by "import ". Anything else is not a path.
                 let relative = specifier.starts_with("./") || specifier.starts_with("../");
@@ -480,7 +484,10 @@ fn css_reach(path: &str, css: &str, scripts: &str, found: &mut Found<'_>) {
         // The class is put on elements by the script and the window listens
         // for clicks: likely the very element that should get them.
         let added = scripts.contains(&format!("'{last}'")) || scripts.contains(&format!("\"{last}\""));
-        if listens && added && !selector.contains("::") && !selector.contains(' ') {
+        // A badge, a label or an overlay drawn over something clickable wants
+        // exactly this: clicks go through to what is under it.
+        let decoration = ["badge", "overlay", "label", "hint", "shade", "icon"].iter().any(|word| last.contains(word));
+        if listens && added && !decoration && !selector.contains("::") && !selector.contains(' ') {
             found.error(
                 path,
                 line_of(css, at),
@@ -618,18 +625,36 @@ fn i18n(workspace: &Workspace, sources: &Sources, found: &mut Found<'_>) {
         }
         return;
     };
+    // `tp()` reads `<key>.one`, `.other`… (the reference has the forms its
+    // language uses, a translation the ones its language uses); a key built
+    // in a template (`plugin.x.${name}`) cannot be checked here.
+    let plural_base = |key: &str| -> bool {
+        PLURAL_FORMS.iter().any(|form| reference.contains(&format!("{key}.{form}")))
+    };
     let mut reported: BTreeSet<&str> = BTreeSet::new();
     for (path, line, key) in used {
-        if !reference.contains(key) && reported.insert(key) {
+        if key.contains("${") {
+            continue;
+        }
+        if !reference.contains(key) && !plural_base(key) && reported.insert(key) {
             found.error(path, line, format!("the key \"{key}\" is used here but is not in {REFERENCE}"));
         }
     }
     for (path, keys) in catalogues {
         for key in keys.difference(&reference) {
+            let plural = key
+                .rsplit_once('.')
+                .is_some_and(|(base, form)| PLURAL_FORMS.contains(&form) && plural_base(base));
+            if plural {
+                continue;
+            }
             found.error(path, 0, format!("\"{key}\" is not in {REFERENCE}: a translation only translates the reference's keys"));
         }
     }
 }
+
+/// The plural forms a catalogue may hold for one `tp()` key (Intl.PluralRules).
+const PLURAL_FORMS: &[&str] = &["zero", "one", "two", "few", "many", "other"];
 
 // ── migrations ───────────────────────────────────────────────────────────
 
@@ -700,7 +725,11 @@ fn declared(sources: &Sources) -> (Vec<Declared>, Vec<Declared>) {
     let mut routes = Vec::new();
     for (path, text) in sources.under("src/", ".rs") {
         for (at, _) in text.match_indices("fn name(&self)") {
-            let rest = &text[at..(at + 200).min(text.len())];
+            let mut end = (at + 200).min(text.len());
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            let rest = &text[at..end];
             if let Some(body) = rest.find('{') {
                 if let Some((_, name)) = literals_after(&rest[body..], "{").first() {
                     tools.push((path.to_string(), line_of(text, at), name.to_string()));
@@ -788,6 +817,26 @@ fn conflicts(workspace: &Workspace, sources: &Sources, around: &Surroundings, fo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `LIVE_CHECK_DIR=<plugin-dev root> LIVE_CHECK_NAME=<name> cargo test -- --ignored live_check`
+    #[test]
+    #[ignore]
+    fn live_check() {
+        let root = std::path::PathBuf::from(std::env::var("LIVE_CHECK_DIR").unwrap());
+        let name = std::env::var("LIVE_CHECK_NAME").unwrap();
+        let workspace = super::super::workspace::Workspaces::at(root).open(&name).unwrap();
+        let report = run(&workspace, None, &Surroundings::default()).unwrap();
+        eprintln!("{:#}", report.to_json());
+    }
+
+    #[test]
+    fn a_tool_name_near_a_wide_character_is_read() {
+        let mut sources = Sources { files: BTreeMap::new() };
+        let body = format!("fn name(&self) -> &str {{ \"t\" }}\n// {}…\n", "x".repeat(170));
+        sources.files.insert("src/lib.rs".into(), body);
+        let (tools, _) = declared(&sources);
+        assert_eq!(tools.len(), 1);
+    }
     use crate::services::plugin_dev::workspace::{scaffold_common, NewPlugin, TemplateValues, Workspaces};
     use crate::services::plugin_dev::Language;
 

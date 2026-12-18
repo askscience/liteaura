@@ -170,7 +170,7 @@ impl Workspaces {
             meta: Meta { language: if python { "python".into() } else { PREBUILT.into() }, ..Meta::default() },
         };
         // What was installed was built from exactly these files.
-        workspace.meta.built = Some(workspace.sources_digest());
+        workspace.meta.built = Some(workspace.build_digest());
         workspace.save_meta()?;
         Ok(workspace)
     }
@@ -435,11 +435,27 @@ impl Workspace {
     /// builds and packs record the fingerprint they ran on, so a later step
     /// can tell whether the sources changed since.
     pub fn sources_digest(&self) -> String {
+        self.digest(|_| true)
+    }
+
+    /// The fingerprint a build is recorded against. A Rust plugin's executable
+    /// does not hold its window or its manifest (the server reads those from
+    /// the installed folder), so changing only those needs no new build. Any
+    /// other plugin: every source.
+    pub fn build_digest(&self) -> String {
+        if self.language() == Some(Language::Rust) {
+            self.digest(|path| path != "plugin.toml" && !path.starts_with("web/"))
+        } else {
+            self.sources_digest()
+        }
+    }
+
+    fn digest(&self, include: impl Fn(&str) -> bool) -> String {
         let mut hasher = Sha256::new();
         for entry in self.files() {
             // Derived, not written: cargo rewrites its lock file while it
             // builds, and a build must not make its own sources look changed.
-            if DERIVED_FILES.contains(&entry.path.as_str()) {
+            if DERIVED_FILES.contains(&entry.path.as_str()) || !include(&entry.path) {
                 continue;
             }
             hasher.update(entry.path.as_bytes());

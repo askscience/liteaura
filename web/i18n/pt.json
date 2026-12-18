@@ -2062,5 +2062,7 @@
   "settings.music.steps.original": "{n} · original",
   "settings.music.method": "Método",
   "settings.music.method.midpoint": "Midpoint (padrão)",
-  "settings.music.method.wasserstein": "Wasserstein (mais rápido)"
+  "settings.music.method.wasserstein": "Wasserstein (mais rápido)",
+  "plugins.storeVersion": "Loja {version}",
+  "plugins.storeVersionConfirm": "Instalar {name} {version} da loja? As alterações feitas neste computador serão perdidas."
 }

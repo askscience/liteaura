@@ -497,14 +497,40 @@ async fn open(
     if let Some(reason) = off_limits(builder, &name) {
         return Ok(refused(ACTION, reason));
     }
-    let workspace = if workspaces.exists(&name) {
+    let installed = builder.state.plugins.plugin_dir_for(&name);
+    let mut workspace = if workspaces.exists(&name) {
         workspaces.open(&name)?
     } else {
-        let Some(installed) = builder.state.plugins.plugin_dir_for(&name) else {
+        let Some(installed) = installed.as_deref() else {
             return Ok(refused(ACTION, format!("no plugin named '{name}' is installed. list_plugins shows the installed ones.")));
         };
-        workspaces.adopt(&name, &installed)?
+        workspaces.adopt(&name, installed)?
     };
+    // A Rust chat gets the whole plugin: its sources come from the public
+    // repository, at the commit the installed version was built from.
+    let mut fetched = None;
+    let mut fetch_error = None;
+    if workspace.prebuilt() && language == Language::Rust {
+        let version = builder
+            .state
+            .plugins
+            .list()
+            .into_iter()
+            .find(|manifest| manifest.name == name)
+            .map(|manifest| manifest.version.to_string());
+        if let (Some(installed), Some(version), Some(sdk)) = (installed.as_deref(), version, super::rust::sdk_root()) {
+            match super::sources::fetch_into(&workspace.dir, &name, installed, &version, &sdk).await {
+                Ok(done) => {
+                    workspace.meta.language = Language::Rust.as_str().into();
+                    // The installed executable was built from these sources.
+                    workspace.meta.built = Some(workspace.build_digest());
+                    workspace.save_meta()?;
+                    fetched = Some(done);
+                }
+                Err(error) => fetch_error = Some(error),
+            }
+        }
+    }
     if !workspace.prebuilt() && workspace.language() != Some(language) {
         return Ok(refused(
             ACTION,
@@ -524,12 +550,27 @@ async fn open(
         .map(|entry| entry.path)
         .filter(|path| workspace.source_path(path).is_ok())
         .collect();
-    let note = if workspace.prebuilt() {
+    let note = if let Some(done) = &fetched {
+        format!(
+            "Opened the plugin '{name}' with its sources (commit {}, {} files): you can change everything, its \
+             engine in src/ included. A change to the window (web/) or the manifest only needs no rust_build; any \
+             other change does, and the first build of a store plugin can take several minutes. Raise \"version\" \
+             in plugin.toml, then check, build, pack and install. Once a changed copy is installed, the store no \
+             longer updates this plugin on its own; plugin_dev_rollback puts the previous copy back.",
+            &done.commit[..12],
+            done.files
+        )
+    } else if workspace.prebuilt() {
+        let more = match (&fetch_error, language) {
+            (Some(error), _) => format!(" Its sources could not be downloaded ({error}), so only these parts can change for now."),
+            (None, Language::Python) => " To change its tools and routes too, the user needs a new chat in Rust: there its sources are downloaded.".to_string(),
+            (None, _) => String::new(),
+        };
         format!(
             "Opened the installed plugin '{name}'. Its engine has no sources on this machine, so its tools and routes \
-             stay as they are: you can change its window (web/), its skill, its translations and its manifest. Raise \
-             \"version\" in plugin.toml, then check, pack and install: the changed copy replaces the installed one \
-             for this account, and plugin_dev_rollback puts the previous one back."
+             stay as they are: you can change its window (web/), its skill, its translations and its manifest.{more} \
+             Raise \"version\" in plugin.toml, then check, pack and install: the changed copy replaces the installed \
+             one, the store no longer updates it on its own, and plugin_dev_rollback puts the previous one back."
         )
     } else {
         format!("Opened the plugin '{name}'. Raise \"version\" in plugin.toml before you install a changed copy.")
@@ -855,7 +896,7 @@ async fn py_check(mut workspace: Workspace) -> Result<ActionOutcome, AppError> {
 /// handshake says whether it starts at all and what it declares. Nothing of
 /// it is called, and it is stopped at once.
 async fn dry_run(builder: &Builder<'_>, workspace: &Workspace, action: &str) -> Result<ActionOutcome, AppError> {
-    let fresh = workspace.prebuilt() || workspace.meta.built.as_deref() == Some(workspace.sources_digest().as_str());
+    let fresh = workspace.prebuilt() || workspace.meta.built.as_deref() == Some(workspace.build_digest().as_str());
     if !fresh || crate::plugins::process::find_executable(&workspace.dir, &workspace.name).is_none() {
         return Ok(refused(
             action,
@@ -974,6 +1015,9 @@ async fn install(builder: &Builder<'_>, workspace: Workspace) -> Result<ActionOu
         // The installer's own words say what is wrong with the archive.
         Err(error) => return Ok(outcome(ACTION, "error", json!({ "error": error.to_string() }))),
     };
+    // Changed here: the store must not replace it on its own.
+    let mark = std::path::PathBuf::from(&state.config.plugins_dir).join(&name).join(crate::plugins::catalog::LOCAL_BUILD_MARK);
+    let _ = std::fs::write(&mark, format!("{}\n", packed.version));
     state.plugins.set_enabled_for(&builder.traveler.id, &name, true).await?;
     let tools = state.plugins.tools().names_owned_by(&name);
     Ok(outcome(
@@ -1003,7 +1047,7 @@ fn status(builder: &Builder<'_>, workspace: &Workspace) -> ActionOutcome {
         "plugin": name,
         "sources": {
             "checked": fresh(&workspace.meta.checked),
-            "built": fresh(&workspace.meta.built),
+            "built": workspace.meta.built.as_deref() == Some(workspace.build_digest().as_str()),
             "packed": workspace.meta.packed.as_ref().is_some_and(|packed| packed.sources == sources),
             "packed_version": workspace.meta.packed.as_ref().map(|packed| packed.version.clone()),
         },

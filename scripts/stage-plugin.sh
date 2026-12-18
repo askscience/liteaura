@@ -20,6 +20,12 @@ die() { echo "error: $*" >&2; exit 1; }
 
 install -d "$dest"
 cp -a "$src/plugin.toml" "$dest/"
+# Where this copy was built from, so the plugin builder can fetch its sources
+# (src/services/plugin_dev/sources.rs). Only a CI build knows its commit.
+if [ -n "${GITHUB_SHA:-}" ]; then
+    printf '{"repo":"%s","commit":"%s","path":"plugins/%s"}\n' \
+        "${GITHUB_REPOSITORY:-askscience/liteaura}" "$GITHUB_SHA" "$name" > "$dest/source.json"
+fi
 for part in web migrations skills; do
     [ -e "$src/$part" ] && cp -a "$src/$part" "$dest/"
 done

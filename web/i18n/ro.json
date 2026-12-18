@@ -2065,5 +2065,7 @@
   "settings.music.steps.original": "{n} · original",
   "settings.music.method": "Metodă",
   "settings.music.method.midpoint": "Midpoint (standard)",
-  "settings.music.method.wasserstein": "Wasserstein (mai rapid)"
+  "settings.music.method.wasserstein": "Wasserstein (mai rapid)",
+  "plugins.storeVersion": "Magazin {version}",
+  "plugins.storeVersionConfirm": "Instalezi {name} {version} din magazin? Modificările făcute pe acest computer se vor pierde."
 }

@@ -2088,5 +2088,7 @@
   "settings.music.steps.original": "{n} · pôvodné",
   "settings.music.method": "Metóda",
   "settings.music.method.midpoint": "Midpoint (štandardná)",
-  "settings.music.method.wasserstein": "Wasserstein (rýchlejšia)"
+  "settings.music.method.wasserstein": "Wasserstein (rýchlejšia)",
+  "plugins.storeVersion": "Obchod {version}",
+  "plugins.storeVersionConfirm": "Nainštalovať {name} {version} z obchodu? Zmeny urobené v tomto počítači sa stratia."
 }

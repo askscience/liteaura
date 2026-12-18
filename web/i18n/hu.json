@@ -2042,5 +2042,7 @@
   "settings.music.steps.original": "{n} · eredeti",
   "settings.music.method": "Módszer",
   "settings.music.method.midpoint": "Midpoint (alapértelmezett)",
-  "settings.music.method.wasserstein": "Wasserstein (gyorsabb)"
+  "settings.music.method.wasserstein": "Wasserstein (gyorsabb)",
+  "plugins.storeVersion": "Áruház {version}",
+  "plugins.storeVersionConfirm": "Telepíted a(z) {name} {version} verziót az áruházból? Az ezen a gépen végzett módosítások elvesznek."
 }

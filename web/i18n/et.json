@@ -2042,5 +2042,7 @@
   "settings.music.steps.original": "{n} · algne",
   "settings.music.method": "Meetod",
   "settings.music.method.midpoint": "Midpoint (tavaline)",
-  "settings.music.method.wasserstein": "Wasserstein (kiirem)"
+  "settings.music.method.wasserstein": "Wasserstein (kiirem)",
+  "plugins.storeVersion": "Pood {version}",
+  "plugins.storeVersionConfirm": "Kas paigaldada {name} {version} poest? Selles arvutis tehtud muudatused lähevad kaotsi."
 }

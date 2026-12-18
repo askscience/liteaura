@@ -2042,5 +2042,7 @@
   "settings.music.steps.original": "{n} · αρχικό",
   "settings.music.method": "Μέθοδος",
   "settings.music.method.midpoint": "Midpoint (τυπική)",
-  "settings.music.method.wasserstein": "Wasserstein (ταχύτερη)"
+  "settings.music.method.wasserstein": "Wasserstein (ταχύτερη)",
+  "plugins.storeVersion": "Κατάστημα {version}",
+  "plugins.storeVersionConfirm": "Εγκατάσταση του {name} {version} από το κατάστημα; Οι αλλαγές σε αυτόν τον υπολογιστή θα χαθούν."
 }

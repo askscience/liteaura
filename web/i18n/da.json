@@ -2042,5 +2042,7 @@
   "settings.music.steps.original": "{n} · original",
   "settings.music.method": "Metode",
   "settings.music.method.midpoint": "Midpoint (standard)",
-  "settings.music.method.wasserstein": "Wasserstein (hurtigere)"
+  "settings.music.method.wasserstein": "Wasserstein (hurtigere)",
+  "plugins.storeVersion": "Butik {version}",
+  "plugins.storeVersionConfirm": "Installér {name} {version} fra butikken? Ændringerne på denne computer går tabt."
 }

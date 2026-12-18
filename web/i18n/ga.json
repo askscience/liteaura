@@ -2105,5 +2105,7 @@
   "settings.music.steps.original": "{n} · bunaidh",
   "settings.music.method": "Modh",
   "settings.music.method.midpoint": "Midpoint (caighdeánach)",
-  "settings.music.method.wasserstein": "Wasserstein (níos tapúla)"
+  "settings.music.method.wasserstein": "Wasserstein (níos tapúla)",
+  "plugins.storeVersion": "Siopa {version}",
+  "plugins.storeVersionConfirm": "{name} {version} a shuiteáil ón siopa? Caillfear na hathruithe a rinneadh ar an ríomhaire seo."
 }

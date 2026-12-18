@@ -2,8 +2,27 @@
 
 ## [Unreleased]
 
+### Added
+
+- Plugin builder: in a Rust chat, a plugin from the store opens with its
+  sources, downloaded from the public repository at the commit its installed
+  version was built from (only its folder and the repository crates it uses),
+  so the assistant can change its engine too. Published plugins now carry that
+  commit in `source.json`.
+- A plugin changed with the assistant is no longer updated by the store on its
+  own: the store offers its newer version as a separate action that asks first.
+
+### Changed
+
+- Plugin builder: a change to a Rust plugin's window or manifest only no
+  longer needs a new build.
+
 ### Fixed
 
+- Plugin builder: the checks no longer fail on the store's own plugins: an
+  import named in a comment, plural forms (`.one`, `.few`…) and keys built in a
+  template are understood, a badge or overlay may let clicks through, and the
+  conflicts check no longer crashes on a "…" near a tool name.
 - Browser: a page the assistant opens goes to a new tab, always, instead of replacing the tab you are on.
 
 ### Published plugins

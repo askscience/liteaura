@@ -24,6 +24,7 @@ pub mod package;
 pub mod python;
 pub mod rust;
 pub mod rust_setup;
+pub mod sources;
 pub mod state;
 pub mod workspace;
 

@@ -2088,5 +2088,7 @@
   "settings.music.steps.original": "{n} · исходно",
   "settings.music.method": "Метод",
   "settings.music.method.midpoint": "Midpoint (стандартный)",
-  "settings.music.method.wasserstein": "Wasserstein (быстрее)"
+  "settings.music.method.wasserstein": "Wasserstein (быстрее)",
+  "plugins.storeVersion": "Магазин {version}",
+  "plugins.storeVersionConfirm": "Установить {name} {version} из магазина? Изменения, сделанные на этом компьютере, будут потеряны."
 }
