@@ -2093,5 +2093,17 @@
   "settings.system.countme": "Għodd dan il-kompjuter",
   "settings.system.countmeHint": "Darba fil-ġimgħa jgħid lil liteaura.eu li hemm LiteAura oħra qed tintuża: il-verżjoni biss, kemm ilha installata u jekk hijiex l-ISO live. L-ebda isem, l-ebda identifikatur.",
   "settings.system.countmeFailed": "L-issettjar ma setax jiġi ssejvjat",
-  "tiles.windowFailed": "{name} ma setax jiftaħ it-tieqa tiegħu"
+  "tiles.windowFailed": "{name} ma setax jiftaħ it-tieqa tiegħu",
+  "settings.models.delete": "Ħassar dan il-mudell",
+  "settings.models.deleteAsk": "Tħassar {model}? Tista' tniżżlu mill-ġdid aktar tard.",
+  "settings.models.deleted": "Il-mudell tħassar",
+  "settings.models.deleteFailed": "Ma setax jitħassar il-mudell",
+  "settings.music.steps": "Passi",
+  "settings.music.stepsHint": "B'inqas passi l-kanzunetta tkun lesta aktar malajr, b'differenzi żgħar fid-dettalji.",
+  "settings.music.steps.fastest": "{n} · l-aktar mgħaġġel",
+  "settings.music.steps.recommended": "{n} · rakkomandat",
+  "settings.music.steps.original": "{n} · oriġinali",
+  "settings.music.method": "Metodu",
+  "settings.music.method.midpoint": "Midpoint (standard)",
+  "settings.music.method.wasserstein": "Wasserstein (aktar mgħaġġel)"
 }

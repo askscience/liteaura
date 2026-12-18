@@ -2076,5 +2076,17 @@
   "settings.system.countme": "Враховувати цей комп’ютер",
   "settings.system.countmeHint": "Раз на тиждень повідомляє liteaura.eu, що використовується ще одна LiteAura: лише версію, як давно її встановлено і чи це live ISO. Ні імені, ні ідентифікатора.",
   "settings.system.countmeFailed": "Не вдалося зберегти налаштування",
-  "tiles.windowFailed": "{name} не вдалося відкрити вікно"
+  "tiles.windowFailed": "{name} не вдалося відкрити вікно",
+  "settings.models.delete": "Видалити цю модель",
+  "settings.models.deleteAsk": "Видалити {model}? Пізніше її можна завантажити знову.",
+  "settings.models.deleted": "Модель видалено",
+  "settings.models.deleteFailed": "Не вдалося видалити модель",
+  "settings.music.steps": "Кроки",
+  "settings.music.stepsHint": "З меншою кількістю кроків пісня готова швидше, з невеликими відмінностями в деталях.",
+  "settings.music.steps.fastest": "{n} · найшвидше",
+  "settings.music.steps.recommended": "{n} · рекомендовано",
+  "settings.music.steps.original": "{n} · початково",
+  "settings.music.method": "Метод",
+  "settings.music.method.midpoint": "Midpoint (стандартний)",
+  "settings.music.method.wasserstein": "Wasserstein (швидший)"
 }

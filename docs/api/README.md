@@ -86,11 +86,11 @@ into a header by core so a plugin's own axum can read them.
 | Chat | `POST /api/chat`, `GET /api/chat/history`, `/api/chat/conversations…` |
 | Plugin builder | `POST /api/plugins/dev/console` (local only: the page reports a plugin window's errors) |
 | Agent | `POST /api/agent`, `POST /api/agent/stop`, `POST /api/agent/approve`, `POST /api/agent/answer` |
-| AI models | `GET /api/ai/models`, `GET /api/ai/thinking`, `GET /api/ollama/models`, `/api/ai/profiles` (saved setups), `/api/ai/local` (local model) |
+| AI models | `GET /api/ai/models`, `DELETE /api/ai/ollama/models/:name` (delete from Ollama), `GET /api/ai/thinking`, `GET /api/ollama/models`, `/api/ai/profiles` (saved setups), `/api/ai/local` (local model) |
 | Search | `POST /api/search` |
 | Artifacts | `GET`/`POST /api/artifacts`, `GET`/`PUT /api/artifacts/:id` |
 | Insights | `GET /api/insights/context` |
-| Voice | `POST /api/tts`, `GET /api/voice/status`, `POST /api/voice/download`, `POST /api/voice/whisper/download`, `POST /api/voice/qwen/download`, `POST /api/voice/stt/chunk`, `POST /api/voice/stt/close`, `GET /api/voice/languages` |
+| Voice | `POST /api/tts`, `GET /api/voice/status`, `POST /api/voice/download`, `POST /api/voice/whisper/download`, `POST /api/voice/qwen/download`, `DELETE /api/voice/{whisper,qwen}/models/:model`, `POST /api/voice/stt/chunk`, `POST /api/voice/stt/close`, `GET /api/voice/languages` |
 | Plugins | `GET /api/plugins`, `GET /api/plugins/active`, `POST /api/plugins/install`, `POST /api/plugins/uninstall`, `POST /api/plugins/activate`, `POST /api/plugins/deactivate`, `POST /api/plugins/window/closed`, `POST /api/plugins/session/reset`, `GET /api/plugins/install.log`, `GET /api/plugins/store`, `POST /api/plugins/store/{refresh,install,mcp}` |
 | Remote | `GET /api/remote/status`, `POST /api/remote/{enable,rotate,pair,unpair}`, `GET /api/remote/qr`, `POST /api/remote/tailscale/{enable,disable}`, `GET /api/remote/tailscale/qr` |
 | Travel | `/api/trips…`, `/api/locations`, `/api/map…`, `/api/navigate/start`, `/api/diary…` |

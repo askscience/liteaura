@@ -74,6 +74,15 @@ Authenticated. Starts a background **Qwen3-TTS** model download (e.g.
 
 ---
 
+## `DELETE /api/voice/whisper/models/:model`, `DELETE /api/voice/qwen/models/:model`
+
+Authenticated. Delete a downloaded model to free disk space (Settings → Voice,
+the trash beside the model). A symlinked Whisper model (the live image) loses
+only its link; the Qwen3-TTS codec goes with the last Qwen model. Refused
+while a download runs. Response: `{ success: true, data: { freed_bytes } }`.
+
+---
+
 ## `POST /api/voice/stt/chunk`
 
 Authenticated. Streams one microphone chunk (or the final flush) to the

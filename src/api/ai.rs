@@ -70,6 +70,39 @@ pub async fn list_models(
     }))
 }
 
+/// DELETE /api/ai/ollama/models/:name — remove a model from the local
+/// Ollama server to free disk space (unloaded first).
+pub async fn delete_ollama_model(
+    State(state): State<AppState>,
+    axum::extract::Path(name): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let name = name.trim().to_string();
+    if name.is_empty() || name.len() > 200 || name.chars().any(|c| c.is_control()) {
+        return Err(AppError::BadRequest("invalid model name".into()));
+    }
+    let base = state.config.ollama_url.trim_end_matches('/').to_string();
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    let _ = client
+        .post(format!("{base}/api/generate"))
+        .json(&serde_json::json!({ "model": name, "keep_alive": 0 }))
+        .send()
+        .await;
+    let res = client
+        .delete(format!("{base}/api/delete"))
+        .json(&serde_json::json!({ "model": name }))
+        .send()
+        .await
+        .map_err(|e| AppError::Internal(format!("Ollama did not answer: {e}")))?;
+    match res.status() {
+        s if s.is_success() => Ok(Json(serde_json::json!({ "success": true, "data": { "deleted": name } }))),
+        reqwest::StatusCode::NOT_FOUND => Err(AppError::NotFound("model not found".into())),
+        s => Err(AppError::Internal(format!("Ollama refused the delete ({s})"))),
+    }
+}
+
 /// Whether the resolved provider + model can emit a reasoning trace. Gates the
 /// brain toggle in the chat and the voice-bar menu; the agent re-checks the
 /// same capability before every turn, so the UI is never the only guard.

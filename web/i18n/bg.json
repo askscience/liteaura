@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Брой този компютър",
   "settings.system.countmeHint": "Веднъж седмично казва на liteaura.eu, че се използва още една LiteAura: само версията, откога е инсталирана и дали е live ISO. Без име, без идентификатор.",
   "settings.system.countmeFailed": "Настройката не можа да бъде запазена",
-  "tiles.windowFailed": "{name} не успя да отвори прозореца си"
+  "tiles.windowFailed": "{name} не успя да отвори прозореца си",
+  "settings.models.delete": "Изтрий този модел",
+  "settings.models.deleteAsk": "Да се изтрие ли {model}? Можеш да го изтеглиш отново по-късно.",
+  "settings.models.deleted": "Моделът е изтрит",
+  "settings.models.deleteFailed": "Моделът не можа да бъде изтрит",
+  "settings.music.steps": "Стъпки",
+  "settings.music.stepsHint": "С по-малко стъпки песента е готова по-бързо, с малки разлики в детайлите.",
+  "settings.music.steps.fastest": "{n} · най-бързо",
+  "settings.music.steps.recommended": "{n} · препоръчително",
+  "settings.music.steps.original": "{n} · оригинал",
+  "settings.music.method": "Метод",
+  "settings.music.method.midpoint": "Midpoint (стандартен)",
+  "settings.music.method.wasserstein": "Wasserstein (по-бърз)"
 }

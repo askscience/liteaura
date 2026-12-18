@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Räkna den här datorn",
   "settings.system.countmeHint": "En gång i veckan berättar den för liteaura.eu att ytterligare en LiteAura används: bara versionen, hur länge den har varit installerad och om det är live-ISO:n. Inget namn, ingen identifierare.",
   "settings.system.countmeFailed": "Inställningen kunde inte sparas",
-  "tiles.windowFailed": "{name} kunde inte öppna sitt fönster"
+  "tiles.windowFailed": "{name} kunde inte öppna sitt fönster",
+  "settings.models.delete": "Radera den här modellen",
+  "settings.models.deleteAsk": "Radera {model}? Du kan ladda ner den igen senare.",
+  "settings.models.deleted": "Modellen raderad",
+  "settings.models.deleteFailed": "Det gick inte att radera modellen",
+  "settings.music.steps": "Steg",
+  "settings.music.stepsHint": "Med färre steg blir låten klar snabbare, med små skillnader i detaljerna.",
+  "settings.music.steps.fastest": "{n} · snabbast",
+  "settings.music.steps.recommended": "{n} · rekommenderas",
+  "settings.music.steps.original": "{n} · original",
+  "settings.music.method": "Metod",
+  "settings.music.method.midpoint": "Midpoint (standard)",
+  "settings.music.method.wasserstein": "Wasserstein (snabbare)"
 }

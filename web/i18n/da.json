@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Tæl denne computer",
   "settings.system.countmeHint": "En gang om ugen fortæller den liteaura.eu, at endnu en LiteAura er i brug: kun versionen, hvor længe den har været installeret, og om det er live-ISO'en. Intet navn, ingen identifikator.",
   "settings.system.countmeFailed": "Indstillingen kunne ikke gemmes",
-  "tiles.windowFailed": "{name} kunne ikke åbne sit vindue"
+  "tiles.windowFailed": "{name} kunne ikke åbne sit vindue",
+  "settings.models.delete": "Slet denne model",
+  "settings.models.deleteAsk": "Slet {model}? Du kan downloade den igen senere.",
+  "settings.models.deleted": "Model slettet",
+  "settings.models.deleteFailed": "Modellen kunne ikke slettes",
+  "settings.music.steps": "Trin",
+  "settings.music.stepsHint": "Med færre trin er sangen færdig hurtigere, med små forskelle i detaljerne.",
+  "settings.music.steps.fastest": "{n} · hurtigst",
+  "settings.music.steps.recommended": "{n} · anbefalet",
+  "settings.music.steps.original": "{n} · original",
+  "settings.music.method": "Metode",
+  "settings.music.method.midpoint": "Midpoint (standard)",
+  "settings.music.method.wasserstein": "Wasserstein (hurtigere)"
 }

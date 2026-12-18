@@ -100,6 +100,7 @@ pub async fn generate(
     let title = body.title.map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| style.clone());
     let os_home = state.os_identity_for(&traveler).map(|u| u.home);
     let home = crate::services::media::files_home(&traveler.id, os_home.as_deref());
+    let (steps, method) = crate::services::agent_tools::music_render_prefs(&state, &traveler.id).await;
     let req = crate::services::song_gen::SongRequest {
         style,
         lyrics: body.lyrics,
@@ -107,6 +108,8 @@ pub async fn generate(
         duration_secs: body.duration.unwrap_or(90).clamp(30, 300),
         seed: body.seed,
         quality: tier.key.to_string(),
+        steps,
+        method,
         home,
     };
     let id = uuid::Uuid::new_v4().to_string();
@@ -215,6 +218,16 @@ pub async fn download(
         "success": true,
         "data": { "status": "downloading", "quality": quality }
     })))
+}
+
+/// DELETE /api/songgen/models/:quality — delete a tier to free disk space
+/// (the shared files go with the last tier).
+pub async fn remove_model(
+    State(state): State<AppState>,
+    axum::extract::Path(quality): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let freed = state.song_gen.remove_tier(&quality).map_err(AppError::BadRequest)?;
+    Ok(Json(json!({ "success": true, "data": { "freed_bytes": freed } })))
 }
 
 /// GET /api/songgen/tracks/:name — the WAV the chat's track player embeds.

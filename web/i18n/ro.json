@@ -2053,5 +2053,17 @@
   "settings.system.countme": "Numără acest computer",
   "settings.system.countmeHint": "O dată pe săptămână îi spune liteaura.eu că mai e o LiteAura în folosință: doar versiunea, de cât timp e instalată și dacă e ISO-ul live. Fără nume, fără identificator.",
   "settings.system.countmeFailed": "Setarea nu a putut fi salvată",
-  "tiles.windowFailed": "{name} nu și-a putut deschide fereastra"
+  "tiles.windowFailed": "{name} nu și-a putut deschide fereastra",
+  "settings.models.delete": "Șterge acest model",
+  "settings.models.deleteAsk": "Ștergi {model}? Îl poți descărca din nou mai târziu.",
+  "settings.models.deleted": "Model șters",
+  "settings.models.deleteFailed": "Modelul nu a putut fi șters",
+  "settings.music.steps": "Pași",
+  "settings.music.stepsHint": "Cu mai puțini pași piesa e gata mai repede, cu mici diferențe în detalii.",
+  "settings.music.steps.fastest": "{n} · cel mai rapid",
+  "settings.music.steps.recommended": "{n} · recomandat",
+  "settings.music.steps.original": "{n} · original",
+  "settings.music.method": "Metodă",
+  "settings.music.method.midpoint": "Midpoint (standard)",
+  "settings.music.method.wasserstein": "Wasserstein (mai rapid)"
 }

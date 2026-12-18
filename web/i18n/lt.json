@@ -2076,5 +2076,17 @@
   "settings.system.countme": "Skaičiuoti šį kompiuterį",
   "settings.system.countmeHint": "Kartą per savaitę praneša liteaura.eu, kad naudojama dar viena LiteAura: tik versiją, kiek laiko ji įdiegta ir ar tai live ISO. Jokio vardo, jokio identifikatoriaus.",
   "settings.system.countmeFailed": "Nustatymo išsaugoti nepavyko",
-  "tiles.windowFailed": "{name} nepavyko atidaryti lango"
+  "tiles.windowFailed": "{name} nepavyko atidaryti lango",
+  "settings.models.delete": "Ištrinti šį modelį",
+  "settings.models.deleteAsk": "Ištrinti {model}? Vėliau galėsi jį atsisiųsti iš naujo.",
+  "settings.models.deleted": "Modelis ištrintas",
+  "settings.models.deleteFailed": "Nepavyko ištrinti modelio",
+  "settings.music.steps": "Žingsniai",
+  "settings.music.stepsHint": "Su mažiau žingsnių daina paruošiama greičiau, su nedideliais detalių skirtumais.",
+  "settings.music.steps.fastest": "{n} · greičiausia",
+  "settings.music.steps.recommended": "{n} · rekomenduojama",
+  "settings.music.steps.original": "{n} · originalu",
+  "settings.music.method": "Metodas",
+  "settings.music.method.midpoint": "Midpoint (standartinis)",
+  "settings.music.method.wasserstein": "Wasserstein (greitesnis)"
 }

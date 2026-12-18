@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Deze computer meetellen",
   "settings.system.countmeHint": "Eén keer per week meldt hij aan liteaura.eu dat er nog een LiteAura in gebruik is: alleen de versie, hoe lang ze geïnstalleerd is en of het de live-ISO is. Geen naam, geen kenmerk.",
   "settings.system.countmeFailed": "De instelling kon niet worden opgeslagen",
-  "tiles.windowFailed": "{name} kon zijn venster niet openen"
+  "tiles.windowFailed": "{name} kon zijn venster niet openen",
+  "settings.models.delete": "Dit model verwijderen",
+  "settings.models.deleteAsk": "{model} verwijderen? Je kunt het later opnieuw downloaden.",
+  "settings.models.deleted": "Model verwijderd",
+  "settings.models.deleteFailed": "Het model kon niet worden verwijderd",
+  "settings.music.steps": "Stappen",
+  "settings.music.stepsHint": "Met minder stappen is het nummer sneller klaar, met kleine verschillen in de details.",
+  "settings.music.steps.fastest": "{n} · snelst",
+  "settings.music.steps.recommended": "{n} · aanbevolen",
+  "settings.music.steps.original": "{n} · origineel",
+  "settings.music.method": "Methode",
+  "settings.music.method.midpoint": "Midpoint (standaard)",
+  "settings.music.method.wasserstein": "Wasserstein (sneller)"
 }

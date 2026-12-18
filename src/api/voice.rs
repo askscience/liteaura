@@ -286,6 +286,24 @@ pub async fn voice_qwen_download(
     }))
 }
 
+/// DELETE /api/voice/whisper/models/:model — delete a Whisper model.
+pub async fn voice_whisper_remove(
+    State(state): State<AppState>,
+    axum::extract::Path(model): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let freed = state.whisper.remove_model(&model.trim().to_lowercase()).map_err(AppError::BadRequest)?;
+    Ok(Json(json!({ "success": true, "data": { "freed_bytes": freed } })))
+}
+
+/// DELETE /api/voice/qwen/models/:model — delete a Qwen3-TTS model.
+pub async fn voice_qwen_remove(
+    State(state): State<AppState>,
+    axum::extract::Path(model): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let freed = state.qwen_tts.remove_model(&model.trim().to_lowercase()).map_err(AppError::BadRequest)?;
+    Ok(Json(json!({ "success": true, "data": { "freed_bytes": freed } })))
+}
+
 /// Reload the Qwen3-TTS sidecar (terminate + re-run the launcher). The voice
 /// always comes back — this is the guaranteed restart for any flow that
 /// paused TTS.

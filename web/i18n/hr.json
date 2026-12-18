@@ -2053,5 +2053,17 @@
   "settings.system.countme": "Ubroji ovo računalo",
   "settings.system.countmeHint": "Jednom tjedno javlja liteaura.eu da se koristi još jedna LiteAura: samo verziju, koliko je dugo instalirana i je li to live ISO. Bez imena, bez identifikatora.",
   "settings.system.countmeFailed": "Postavka se nije mogla spremiti",
-  "tiles.windowFailed": "{name} nije mogao otvoriti svoj prozor"
+  "tiles.windowFailed": "{name} nije mogao otvoriti svoj prozor",
+  "settings.models.delete": "Izbriši ovaj model",
+  "settings.models.deleteAsk": "Izbrisati {model}? Kasnije ga možeš ponovno preuzeti.",
+  "settings.models.deleted": "Model izbrisan",
+  "settings.models.deleteFailed": "Model nije moguće izbrisati",
+  "settings.music.steps": "Koraci",
+  "settings.music.stepsHint": "S manje koraka pjesma je prije gotova, uz male razlike u detaljima.",
+  "settings.music.steps.fastest": "{n} · najbrže",
+  "settings.music.steps.recommended": "{n} · preporučeno",
+  "settings.music.steps.original": "{n} · izvorno",
+  "settings.music.method": "Metoda",
+  "settings.music.method.midpoint": "Midpoint (standardna)",
+  "settings.music.method.wasserstein": "Wasserstein (brža)"
 }

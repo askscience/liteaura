@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Μέτρηση αυτού του υπολογιστή",
   "settings.system.countmeHint": "Μία φορά την εβδομάδα λέει στο liteaura.eu ότι χρησιμοποιείται ένα ακόμη LiteAura: μόνο την έκδοση, πόσο καιρό είναι εγκατεστημένο και αν είναι το live ISO. Χωρίς όνομα, χωρίς αναγνωριστικό.",
   "settings.system.countmeFailed": "Η ρύθμιση δεν αποθηκεύτηκε",
-  "tiles.windowFailed": "Το {name} δεν μπόρεσε να ανοίξει το παράθυρό του"
+  "tiles.windowFailed": "Το {name} δεν μπόρεσε να ανοίξει το παράθυρό του",
+  "settings.models.delete": "Διαγραφή αυτού του μοντέλου",
+  "settings.models.deleteAsk": "Διαγραφή του {model}; Μπορείς να το κατεβάσεις ξανά αργότερα.",
+  "settings.models.deleted": "Το μοντέλο διαγράφηκε",
+  "settings.models.deleteFailed": "Δεν ήταν δυνατή η διαγραφή του μοντέλου",
+  "settings.music.steps": "Βήματα",
+  "settings.music.stepsHint": "Με λιγότερα βήματα το τραγούδι είναι έτοιμο νωρίτερα, με μικρές διαφορές στις λεπτομέρειες.",
+  "settings.music.steps.fastest": "{n} · ταχύτερο",
+  "settings.music.steps.recommended": "{n} · προτεινόμενο",
+  "settings.music.steps.original": "{n} · αρχικό",
+  "settings.music.method": "Μέθοδος",
+  "settings.music.method.midpoint": "Midpoint (τυπική)",
+  "settings.music.method.wasserstein": "Wasserstein (ταχύτερη)"
 }

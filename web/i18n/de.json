@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Diesen Computer zählen",
   "settings.system.countmeHint": "Einmal pro Woche meldet er liteaura.eu, dass eine weitere LiteAura in Gebrauch ist: nur die Version, wie lange sie installiert ist und ob es die Live-ISO ist. Kein Name, keine Kennung.",
   "settings.system.countmeFailed": "Die Einstellung konnte nicht gespeichert werden",
-  "tiles.windowFailed": "{name} konnte sein Fenster nicht öffnen"
+  "tiles.windowFailed": "{name} konnte sein Fenster nicht öffnen",
+  "settings.models.delete": "Dieses Modell löschen",
+  "settings.models.deleteAsk": "{model} löschen? Du kannst es später erneut herunterladen.",
+  "settings.models.deleted": "Modell gelöscht",
+  "settings.models.deleteFailed": "Das Modell konnte nicht gelöscht werden",
+  "settings.music.steps": "Schritte",
+  "settings.music.stepsHint": "Weniger Schritte sind schneller fertig, mit kleinen Unterschieden in feinen Details.",
+  "settings.music.steps.fastest": "{n} · am schnellsten",
+  "settings.music.steps.recommended": "{n} · empfohlen",
+  "settings.music.steps.original": "{n} · original",
+  "settings.music.method": "Methode",
+  "settings.music.method.midpoint": "Midpoint (Standard)",
+  "settings.music.method.wasserstein": "Wasserstein (schneller)"
 }

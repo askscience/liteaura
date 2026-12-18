@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Loe see arvuti",
   "settings.system.countmeHint": "Kord nädalas teatab liteaura.eu-le, et kasutusel on veel üks LiteAura: ainult versioon, kui kaua see on paigaldatud ja kas see on live-ISO. Ei nime ega tunnust.",
   "settings.system.countmeFailed": "Seadet ei õnnestunud salvestada",
-  "tiles.windowFailed": "{name} ei saanud oma akent avada"
+  "tiles.windowFailed": "{name} ei saanud oma akent avada",
+  "settings.models.delete": "Kustuta see mudel",
+  "settings.models.deleteAsk": "Kas kustutada {model}? Saad selle hiljem uuesti alla laadida.",
+  "settings.models.deleted": "Mudel kustutatud",
+  "settings.models.deleteFailed": "Mudelit ei õnnestunud kustutada",
+  "settings.music.steps": "Sammud",
+  "settings.music.stepsHint": "Vähemate sammudega valmib lugu kiiremini, väikeste erinevustega detailides.",
+  "settings.music.steps.fastest": "{n} · kiireim",
+  "settings.music.steps.recommended": "{n} · soovitatud",
+  "settings.music.steps.original": "{n} · algne",
+  "settings.music.method": "Meetod",
+  "settings.music.method.midpoint": "Midpoint (tavaline)",
+  "settings.music.method.wasserstein": "Wasserstein (kiirem)"
 }

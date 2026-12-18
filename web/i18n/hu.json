@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Számold ezt a számítógépet",
   "settings.system.countmeHint": "Hetente egyszer jelzi a liteaura.eu-nak, hogy eggyel több LiteAura van használatban: csak a verziót, hogy mióta van telepítve, és hogy a live ISO-e. Se név, se azonosító.",
   "settings.system.countmeFailed": "A beállítást nem sikerült menteni",
-  "tiles.windowFailed": "A(z) {name} nem tudta megnyitni az ablakát"
+  "tiles.windowFailed": "A(z) {name} nem tudta megnyitni az ablakát",
+  "settings.models.delete": "Modell törlése",
+  "settings.models.deleteAsk": "Törlöd ezt: {model}? Később újra letöltheted.",
+  "settings.models.deleted": "Modell törölve",
+  "settings.models.deleteFailed": "A modellt nem sikerült törölni",
+  "settings.music.steps": "Lépések",
+  "settings.music.stepsHint": "Kevesebb lépéssel hamarabb kész a dal, a részletekben apró eltérésekkel.",
+  "settings.music.steps.fastest": "{n} · leggyorsabb",
+  "settings.music.steps.recommended": "{n} · ajánlott",
+  "settings.music.steps.original": "{n} · eredeti",
+  "settings.music.method": "Módszer",
+  "settings.music.method.midpoint": "Midpoint (alapértelmezett)",
+  "settings.music.method.wasserstein": "Wasserstein (gyorsabb)"
 }

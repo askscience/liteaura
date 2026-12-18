@@ -43,6 +43,8 @@ const VOICE_QWEN_MODEL_KEY = 'voice.qwen_model';
 const IMAGE_MODEL_KEY = 'image.model';
 const IMAGE_QUALITY_KEY = 'image.quality';
 const MUSIC_QUALITY_KEY = 'music.quality';
+const MUSIC_STEPS_KEY = 'music.steps';
+const MUSIC_METHOD_KEY = 'music.method';
 const TOUCHBAR_KEY = 'touchbar.enabled';
 const TOUCHBAR_DOCK_KEY = 'touchbar.dock';
 const AI_ENABLED_KEY = 'ai.enabled';
@@ -1129,6 +1131,31 @@ export function setSongQuality(quality) {
   if (value === 'q4') localStorage.removeItem(key); // default is implicit
   else localStorage.setItem(key, value);
   persist(MUSIC_QUALITY_KEY, value);
+}
+
+/** Solver steps for local songs (fewer = faster); read server-side too. */
+export const SONG_STEPS = [8, 12, 16, 24, 32];
+export function getSongSteps() {
+  const n = Number(localStorage.getItem(scopedKey(MUSIC_STEPS_KEY)));
+  return SONG_STEPS.includes(n) ? n : 16;
+}
+
+export function setSongSteps(steps) {
+  const n = SONG_STEPS.includes(Number(steps)) ? Number(steps) : 16;
+  localStorage.setItem(scopedKey(MUSIC_STEPS_KEY), String(n));
+  persist(MUSIC_STEPS_KEY, String(n));
+}
+
+/** Solver for local songs: 'midpoint' (default) | 'wasserstein' (faster). */
+export function getSongMethod() {
+  const v = localStorage.getItem(scopedKey(MUSIC_METHOD_KEY));
+  return v === 'wasserstein' ? v : 'midpoint';
+}
+
+export function setSongMethod(method) {
+  const v = method === 'wasserstein' ? 'wasserstein' : 'midpoint';
+  localStorage.setItem(scopedKey(MUSIC_METHOD_KEY), v);
+  persist(MUSIC_METHOD_KEY, v);
 }
 
 export function getSilenceTimeout() {

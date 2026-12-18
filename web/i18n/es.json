@@ -2050,5 +2050,17 @@
   "settings.system.countme": "Contar este ordenador",
   "settings.system.countmeHint": "Una vez a la semana le dice a liteaura.eu que hay una LiteAura más en uso: solo la versión, cuánto tiempo lleva instalada y si es la ISO live. Sin nombre, sin identificador.",
   "settings.system.countmeFailed": "No se pudo guardar el ajuste",
-  "tiles.windowFailed": "{name} no pudo abrir su ventana"
+  "tiles.windowFailed": "{name} no pudo abrir su ventana",
+  "settings.models.delete": "Eliminar este modelo",
+  "settings.models.deleteAsk": "¿Eliminar {model}? Podrás descargarlo de nuevo más tarde.",
+  "settings.models.deleted": "Modelo eliminado",
+  "settings.models.deleteFailed": "No se pudo eliminar el modelo",
+  "settings.music.steps": "Pasos",
+  "settings.music.stepsHint": "Con menos pasos la canción está lista antes, con pequeños cambios en los detalles.",
+  "settings.music.steps.fastest": "{n} · más rápido",
+  "settings.music.steps.recommended": "{n} · recomendado",
+  "settings.music.steps.original": "{n} · original",
+  "settings.music.method": "Método",
+  "settings.music.method.midpoint": "Midpoint (estándar)",
+  "settings.music.method.wasserstein": "Wasserstein (más rápido)"
 }

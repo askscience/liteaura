@@ -2053,5 +2053,17 @@
   "settings.system.countme": "Skaitīt šo datoru",
   "settings.system.countmeHint": "Reizi nedēļā paziņo liteaura.eu, ka tiek lietota vēl viena LiteAura: tikai versiju, cik ilgi tā ir instalēta un vai tā ir live ISO. Bez vārda, bez identifikatora.",
   "settings.system.countmeFailed": "Iestatījumu neizdevās saglabāt",
-  "tiles.windowFailed": "{name} nevarēja atvērt savu logu"
+  "tiles.windowFailed": "{name} nevarēja atvērt savu logu",
+  "settings.models.delete": "Dzēst šo modeli",
+  "settings.models.deleteAsk": "Dzēst {model}? Vēlāk to varēsi lejupielādēt vēlreiz.",
+  "settings.models.deleted": "Modelis izdzēsts",
+  "settings.models.deleteFailed": "Modeli neizdevās izdzēst",
+  "settings.music.steps": "Soļi",
+  "settings.music.stepsHint": "Ar mazāk soļiem dziesma ir gatava ātrāk, ar nelielām atšķirībām detaļās.",
+  "settings.music.steps.fastest": "{n} · ātrākais",
+  "settings.music.steps.recommended": "{n} · ieteicams",
+  "settings.music.steps.original": "{n} · oriģināls",
+  "settings.music.method": "Metode",
+  "settings.music.method.midpoint": "Midpoint (standarta)",
+  "settings.music.method.wasserstein": "Wasserstein (ātrāka)"
 }

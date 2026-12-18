@@ -2093,5 +2093,17 @@
   "settings.system.countme": "Comhair an ríomhaire seo",
   "settings.system.countmeHint": "Uair sa tseachtain, insíonn sé do liteaura.eu go bhfuil LiteAura eile in úsáid: an leagan amháin, cé chomh fada atá sé suiteáilte agus an é an ISO beo é. Gan ainm, gan aitheantóir.",
   "settings.system.countmeFailed": "Níorbh fhéidir an socrú a shábháil",
-  "tiles.windowFailed": "Níorbh fhéidir le {name} a fhuinneog a oscailt"
+  "tiles.windowFailed": "Níorbh fhéidir le {name} a fhuinneog a oscailt",
+  "settings.models.delete": "Scrios an múnla seo",
+  "settings.models.deleteAsk": "Scrios {model}? Is féidir leat é a íoslódáil arís níos déanaí.",
+  "settings.models.deleted": "Scriosadh an múnla",
+  "settings.models.deleteFailed": "Níorbh fhéidir an múnla a scriosadh",
+  "settings.music.steps": "Céimeanna",
+  "settings.music.stepsHint": "Le níos lú céimeanna bíonn an t-amhrán réidh níos tapúla, le difríochtaí beaga sna mionsonraí.",
+  "settings.music.steps.fastest": "{n} · is tapúla",
+  "settings.music.steps.recommended": "{n} · molta",
+  "settings.music.steps.original": "{n} · bunaidh",
+  "settings.music.method": "Modh",
+  "settings.music.method.midpoint": "Midpoint (caighdeánach)",
+  "settings.music.method.wasserstein": "Wasserstein (níos tapúla)"
 }

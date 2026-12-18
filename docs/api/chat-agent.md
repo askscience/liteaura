@@ -346,11 +346,17 @@ Music and the audio endpoint the chat's track player embeds.
 |---|---|---|---|
 | `GET` | `/api/songgen/status` | — | `{ success, data: { inventory, downloads } }` — engine path, per-tier presence, live download bytes. |
 | `POST` | `/api/songgen/download` | `{ "quality": "q4" \| "q8" \| "all" }` | `{ success, data: { status: "downloading" } }` — background; poll status. |
+| `DELETE` | `/api/songgen/models/:quality` | — | `{ success, data: { freed_bytes } }` — deletes the tier's language model; the shared decoder and tokenizer go with the last tier. Refused while a song renders or a download runs. |
 | `GET` | `/api/songgen/tracks/:name` | — | The WAV itself (`audio/wav`; cookie or Bearer auth; range requests served as `206` windows). Files live in the user's Files home under `Music/Generated/`. |
 | `POST` | `/api/songgen/generate` | `{ "style", "lyrics"?, "title"?, "duration"? (30–300), "quality"?, "seed"? }` | `{ success, data: { job_id, status: "running", title } }` — renders in the background (used by the Studio window). Missing weights → `success:false`, `data: { needs_download, quality, missing, download_bytes, download_size }` (nothing is fetched implicitly); no engine → `success:false`, `data.engine_missing`. |
 | `GET` | `/api/songgen/jobs/:id` | — | `{ success, data: { job_id, status: "running"\|"done"\|"failed", title, elapsed_secs, result: { path, file, url, title, duration_secs, seconds, quality }, error } }` — only the job's owner can read it; finished jobs are forgotten after a day. |
 
-The default tier is `q4` (Q4_K_M-imat). One `ace-server` process runs per song
+The default tier is `q4` (Q4_K_M-imat). Each user picks the NAR solver in
+Settings → Music: `music.steps` (8, 12, 16, 24 or 32; default 16, half the
+time of the checkpoint's 32 with little audible change) and `music.method`
+(`midpoint`, the default, or `wasserstein`, HOT-Step's one-call
+`md_wasserstein_yue2`). Both apply to every tier and are read server-side by
+the tool and `/api/songgen/generate`. One `ace-server` process runs per song
 (nothing stays resident), a render takes minutes, and without downloaded models
 the tool returns a `needs_download` result — the assistant asks in chat before
 fetching. The engine binary itself is a one-time install

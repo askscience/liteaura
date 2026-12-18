@@ -245,6 +245,25 @@ impl QwenClient {
         self.models_dir.join(file).is_file() && self.models_dir.join(QWEN_CODEC_FILE).is_file()
     }
 
+    /// Delete a downloaded model to free disk space; the shared codec goes
+    /// with the last model. Refused while it downloads. Returns the bytes freed.
+    pub fn remove_model(&self, key: &str) -> Result<u64, String> {
+        let file = model_file(key).ok_or_else(|| format!("unknown Qwen3-TTS model '{key}'"))?;
+        let busy = self.downloads.lock().map(|d| d.values().any(|s| s.status == "downloading")).unwrap_or(true);
+        if busy {
+            return Err("a Qwen3-TTS model is downloading".into());
+        }
+        let mut freed = crate::services::song_gen::remove_path(&self.models_dir.join(file));
+        let any_left = QWEN_MODELS.iter().any(|(_, f, ..)| self.models_dir.join(f).is_file());
+        if !any_left {
+            freed += crate::services::song_gen::remove_path(&self.models_dir.join(QWEN_CODEC_FILE));
+        }
+        if let Ok(mut d) = self.downloads.lock() {
+            d.remove(key);
+        }
+        Ok(freed)
+    }
+
     /// On-disk model state, annotated with whether the sidecar is up and which
     /// speaker list it reports.
     pub fn inventory(&self, health: Option<&Value>) -> Value {

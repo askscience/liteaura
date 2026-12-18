@@ -2,7 +2,7 @@ import { apiFetch } from '../api.js';
 import { input, select, toggleRow, revealRegion, disposeMotion, iconButton, row, promptDialog, confirmDialog, toast } from '../../ui/index.js';
 import { t, tp } from '../i18n.js';
 import { getAiName, setAiName, getAiProvider, setAiProvider, getOllamaModel, setOllamaModel, getOpenAiBaseUrl, setOpenAiBaseUrl, getOpenAiApiKey, setOpenAiApiKey, getOpenAiModel, setOpenAiModel, flushPreferencesNow, getSummaryModel, setSummaryModel, isAiEnabled, setAiEnabled, loadUserPreferences, getThinkLevel, setThinkLevel, THINK_LEVELS } from '../preferences.js';
-import { el, field } from './controls.js';
+import { el, field, modelPicker as pickerWithTrash } from './controls.js';
 import { createLocalModelField, IDLE } from './localModel.js';
 
 /**
@@ -60,7 +60,26 @@ export function createAssistantSection({ on, cleanups, resources }) {
       },
     });
 
-    const model = select({ onChange: async (value) => { setOllamaModel(value); await flushPreferencesNow(); void loadSaved(); } });
+    let modelProvider = 'ollama';
+    const model = select({ onChange: async (value) => { setOllamaModel(value); syncModelTrash(); await flushPreferencesNow(); void loadSaved(); } });
+    model.select.id ||= 'settings-ai-model';
+    const modelPicker = pickerWithTrash(model, () => deleteOllamaModel());
+    const syncModelTrash = () => modelPicker.show(modelProvider === 'ollama' && !!model.select.value);
+    async function deleteOllamaModel() {
+      const name = model.select.value;
+      if (!name) return;
+      const ok = await confirmDialog(t('settings.models.deleteAsk', { model: name }, `Delete ${name}? You can download it again later.`));
+      if (!ok) return;
+      try {
+        await apiFetch(`/api/ai/ollama/models/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        setOllamaModel('');
+        await flushPreferencesNow();
+        toast(t('settings.models.deleted', null, 'Model deleted'), { type: 'info' });
+      } catch (e) {
+        toast(e.message || t('settings.models.deleteFailed', null, 'Could not delete the model'), { type: 'error' });
+      }
+      await loadAiModels();
+    }
     const modelHint = el('p', 'settings-hint', t('settings.assistant.modelsHint', null, 'Models from your local Ollama server.'));
 
     const baseUrl = input({ value: getOpenAiBaseUrl(), placeholder: 'https://api.openai.com/v1', autocomplete: 'off' });
@@ -72,7 +91,7 @@ export function createAssistantSection({ on, cleanups, resources }) {
     on(openaiModel, 'input', () => setOpenAiModel(openaiModel.value));
 
     const ollamaFields = el('div');
-    ollamaFields.append(field(t('settings.assistant.aiModel', null, 'AI model'), model, { id: model.select.id }), modelHint);
+    ollamaFields.append(field(t('settings.assistant.aiModel', null, 'AI model'), modelPicker.wrap, { id: model.select.id }), modelHint);
 
     const openaiFields = el('div', 'hidden');
     cleanups.push(() => { disposeMotion(ollamaFields); disposeMotion(openaiFields); });
@@ -104,6 +123,8 @@ export function createAssistantSection({ on, cleanups, resources }) {
 
         model.setOptions(choices.options);
         model.select.value = choices.value;
+        modelProvider = who;
+        syncModelTrash();
 
         if (who === 'openai') {
           modelHint.textContent = '';
@@ -123,6 +144,7 @@ export function createAssistantSection({ on, cleanups, resources }) {
       } catch (e) {
         if (seq !== modelRequest) return;
         model.setOptions([{ value: '', label: t('common.defaultServer', null, 'Default (server)') }]);
+        syncModelTrash();
         modelHint.textContent = e.status === 404
           ? t('settings.assistant.modelsUnavailable', null, 'Model list unavailable. Restart the server, then reopen Settings.')
           : t('settings.assistant.modelsLoadFailed', null, 'Could not load models, using the server default.');

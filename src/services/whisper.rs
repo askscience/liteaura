@@ -129,6 +129,22 @@ impl WhisperClient {
         Value::Object(out)
     }
 
+    /// Delete a downloaded model to free disk space (a symlinked one, as in
+    /// the live image, loses only its link). Refused while it downloads.
+    /// Returns the bytes freed.
+    pub fn remove_model(&self, key: &str) -> Result<u64, String> {
+        let dir = model_dir_name(key).ok_or_else(|| format!("unknown whisper model '{key}'"))?;
+        let busy = self.downloads.lock().map(|d| d.get(key).is_some_and(|s| s.status == "downloading")).unwrap_or(true);
+        if busy {
+            return Err("this model is downloading".into());
+        }
+        let freed = crate::services::song_gen::remove_path(&self.models_dir.join(dir));
+        if let Ok(mut d) = self.downloads.lock() {
+            d.remove(key);
+        }
+        Ok(freed)
+    }
+
     // ── Downloads (background) ───────────────────────────────────────────────
 
     /// Kick off `voice/download_whisper.py <model>` in the background. Returns

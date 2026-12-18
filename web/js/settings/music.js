@@ -1,8 +1,8 @@
 import { apiFetch } from '../api.js';
-import { toast, button, select } from '../../ui/index.js';
+import { toast, button, select, confirmDialog } from '../../ui/index.js';
 import { t } from '../i18n.js';
-import { getSongQuality, setSongQuality } from '../preferences.js';
-import { el, field } from './controls.js';
+import { getSongQuality, setSongQuality, getSongSteps, setSongSteps, getSongMethod, setSongMethod, SONG_STEPS } from '../preferences.js';
+import { el, field, modelPicker } from './controls.js';
 
 /** Build the music section with resources owned by its current mount. */
 export function createMusicSection({ on, cleanups, resources }) {
@@ -26,6 +26,29 @@ export function createMusicSection({ on, cleanups, resources }) {
       },
     });
 
+    quality.select.id = 'settings-music-quality';
+    const picker = modelPicker(quality, () => deleteModel());
+
+    const STEP_NOTE = { 8: 'fastest', 16: 'recommended', 32: 'original' };
+    const steps = select({
+      options: SONG_STEPS.map((n) => ({
+        value: String(n),
+        label: STEP_NOTE[n]
+          ? t(`settings.music.steps.${STEP_NOTE[n]}`, { n }, `${n} · ${STEP_NOTE[n]}`)
+          : String(n),
+      })),
+      onChange: (value) => setSongSteps(Number(value)),
+    });
+    steps.select.value = String(getSongSteps());
+    const method = select({
+      options: [
+        { value: 'midpoint', label: t('settings.music.method.midpoint', null, 'Midpoint (standard)') },
+        { value: 'wasserstein', label: t('settings.music.method.wasserstein', null, 'Wasserstein (faster)') },
+      ],
+      onChange: (value) => setSongMethod(value),
+    });
+    method.select.value = getSongMethod();
+
     const hint = el('p', 'settings-hint');
     const download = button({ label: t('common.download', null, 'Download'), icon: 'ui/download', variant: 'quiet', size: 'sm' });
     download.classList.add('hidden');
@@ -45,10 +68,28 @@ export function createMusicSection({ on, cleanups, resources }) {
       return info ? `${info.quant} · ${info.size} · ${blurb ? t(blurb) : ''}` : '';
     };
 
+    async function deleteModel() {
+      const current = getSongQuality();
+      const info = infoFor(current);
+      const name = info ? `${info.quant} (${info.size})` : current;
+      const ok = await confirmDialog(t('settings.models.deleteAsk', { model: name }, `Delete ${name}? You can download it again later.`));
+      if (!ok) return;
+      picker.trash.disabled = true;
+      try {
+        await apiFetch(`/api/songgen/models/${encodeURIComponent(current)}`, { method: 'DELETE' });
+        toast(t('settings.models.deleted', null, 'Model deleted'), { type: 'info' });
+      } catch (e) {
+        toast(e.message || t('settings.models.deleteFailed', null, 'Could not delete the model'), { type: 'error' });
+      }
+      picker.trash.disabled = false;
+      await refreshMusicStatus();
+    }
+
     function updateMusicUI() {
       const current = getSongQuality();
       quality.select.value = current;
       const info = infoFor(current);
+      picker.show(!!info?.present && downloadFor(current)?.status !== 'downloading' && baseFor()?.status !== 'downloading');
       const base = baseFor();
 
       if (!status) {
@@ -142,9 +183,13 @@ export function createMusicSection({ on, cleanups, resources }) {
     refreshMusicStatus();
     cleanups.push(() => { clearInterval(poll); poll = null; });
 
-    const qualityField = field(t('common.qualityModel', null, 'Quality model'), quality);
+    const qualityField = field(t('common.qualityModel', null, 'Quality model'), picker.wrap, { id: quality.select.id });
     qualityField.appendChild(el('p', 'settings-hint', t('settings.music.hint', null, 'YuE2 turns style + lyrics into a 48 kHz stereo song on this machine.')));
-    return [qualityField, row];
+    const stepsField = field(t('settings.music.steps', null, 'Steps'), steps, {
+      hint: t('settings.music.stepsHint', null, 'Fewer steps render faster with small changes in the fine detail.'),
+    });
+    const methodField = field(t('settings.music.method', null, 'Method'), method);
+    return [qualityField, row, stepsField, methodField];
   }
 
 

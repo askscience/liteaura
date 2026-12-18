@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Songs: 16 solver steps by default instead of 32, about half the render
+  time with little audible change (measured on a Radeon 5500M). Settings →
+  Music now lets each user pick the steps (8 to 32) and the method
+  (midpoint, or the faster Wasserstein solver), for every quality.
+
+### Added
+
+- Settings: a trash button beside the model selectors in Music, Voice
+  (Whisper and Qwen3-TTS) and Assistant (Ollama) deletes the chosen model to
+  free disk space; it can be downloaded again later.
+
 ### Fixed
 
 - From another device (Tailscale, the LAN), music, video and other media

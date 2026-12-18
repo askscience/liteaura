@@ -2030,5 +2030,17 @@
   "settings.system.countme": "Laske tämä tietokone",
   "settings.system.countmeHint": "Kerran viikossa kertoo liteaura.eu:lle, että käytössä on yksi LiteAura lisää: vain version, kuinka kauan se on ollut asennettuna ja onko se live-ISO. Ei nimeä, ei tunnistetta.",
   "settings.system.countmeFailed": "Asetusta ei voitu tallentaa",
-  "tiles.windowFailed": "{name} ei voinut avata ikkunaansa"
+  "tiles.windowFailed": "{name} ei voinut avata ikkunaansa",
+  "settings.models.delete": "Poista tämä malli",
+  "settings.models.deleteAsk": "Poistetaanko {model}? Voit ladata sen myöhemmin uudelleen.",
+  "settings.models.deleted": "Malli poistettu",
+  "settings.models.deleteFailed": "Mallin poistaminen epäonnistui",
+  "settings.music.steps": "Vaiheet",
+  "settings.music.stepsHint": "Vähemmillä vaiheilla kappale valmistuu nopeammin, pienin eroin yksityiskohdissa.",
+  "settings.music.steps.fastest": "{n} · nopein",
+  "settings.music.steps.recommended": "{n} · suositeltu",
+  "settings.music.steps.original": "{n} · alkuperäinen",
+  "settings.music.method": "Menetelmä",
+  "settings.music.method.midpoint": "Midpoint (vakio)",
+  "settings.music.method.wasserstein": "Wasserstein (nopeampi)"
 }

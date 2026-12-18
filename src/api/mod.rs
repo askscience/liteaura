@@ -640,6 +640,10 @@ const CHILD_BLOCKED_PREFIXES: &[&str] = &[
     "/api/voice/qwen/download",
     "/api/imagegen/download",
     "/api/songgen/download",
+    "/api/songgen/models/",
+    "/api/voice/whisper/models/",
+    "/api/voice/qwen/models/",
+    "/api/ai/ollama/models/",
 ];
 
 fn child_blocked(method: &axum::http::Method, path: &str) -> bool {
@@ -917,6 +921,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/agent/turn/:id", get(agent::handle_agent_turn))
         .route("/api/agent/steer", post(agent::handle_agent_steer))
         .route("/api/ai/models", get(ai::list_models))
+        .route("/api/ai/ollama/models/:name", delete(ai::delete_ollama_model))
         .route("/api/ai/thinking", get(ai::thinking))
         .route("/api/ai/profiles", get(ai::list_profiles).post(ai::save_profile))
         .route("/api/ai/profiles/:id", axum::routing::delete(ai::delete_profile).put(ai::update_profile))
@@ -939,8 +944,10 @@ pub fn build_router(state: AppState) -> Router {
         // faster-whisper: model downloads + streaming STT proxy. Audio chunks
         // are raw PCM up to ~64 KB each; the default 2 MB body cap is plenty.
         .route("/api/voice/whisper/download", post(voice::voice_whisper_download))
+        .route("/api/voice/whisper/models/:model", delete(voice::voice_whisper_remove))
         // Qwen3-TTS (optional TTS engine): GGUF model downloads.
         .route("/api/voice/qwen/download", post(voice::voice_qwen_download))
+        .route("/api/voice/qwen/models/:model", delete(voice::voice_qwen_remove))
         .route("/api/voice/qwen/restart", post(voice::voice_qwen_restart))
         // Z-Image Turbo (local image generation): model status/downloads and
         // the chat's `<img>` endpoint. `/api/imagegen/*` deliberately avoids
@@ -953,6 +960,7 @@ pub fn build_router(state: AppState) -> Router {
         // deliberately avoids a future music plugin's `/api/music/*` namespace.
         .route("/api/songgen/status", get(songgen::status))
         .route("/api/songgen/download", post(songgen::download))
+        .route("/api/songgen/models/:quality", delete(songgen::remove_model))
         .route("/api/songgen/tracks/:name", get(songgen::serve))
         // Background song jobs for the Studio window (the chat uses the
         // `generate_song` tool instead).

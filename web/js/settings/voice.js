@@ -1,9 +1,9 @@
 import { apiFetch, getVoiceLang, getVoiceLangExplicit, setVoiceLang, clearVoiceLang } from '../api.js';
-import { toast, button, select, slider, toggleRow, revealRegion, disposeMotion } from '../../ui/index.js';
+import { toast, button, select, slider, toggleRow, revealRegion, disposeMotion, confirmDialog } from '../../ui/index.js';
 import { t } from '../i18n.js';
 import { getTtsVoice, setTtsVoice, getTtsSpeed, setTtsSpeed, getSilenceTimeout, setSilenceTimeout, getWakeWord, setWakeWord, getConversation, setConversation, getConversationTimeout, setConversationTimeout, getSttEngine, setSttEngine, getWhisperModel, setWhisperModel, getTtsEngine, setTtsEngine, getQwenModel, setQwenModel } from '../preferences.js';
 import { voicesForEngine } from '../voiceShared.js';
-import { el, field, sliderField, heading } from './controls.js';
+import { el, field, sliderField, heading, modelPicker } from './controls.js';
 
 /** Build the voice section with resources owned by its current mount. */
 export function createVoiceSection({ on, cleanups, resources }) {
@@ -56,7 +56,22 @@ export function createVoiceSection({ on, cleanups, resources }) {
     whisperRow.append(whisperHint, whisperDownload);
     const whisperFields = el('div');
     cleanups.push(() => disposeMotion(whisperFields));
-    whisperFields.append(field(t('settings.voice.whisperModel', null, 'Whisper model'), whisperModel), whisperRow);
+    whisperModel.select.id = 'settings-voice-whisper-model';
+    const whisperPicker = modelPicker(whisperModel, () => deleteVoiceModel('whisper', getWhisperModel(), t(WHISPER_MODEL_LABEL[getWhisperModel()], null, getWhisperModel())));
+    whisperFields.append(field(t('settings.voice.whisperModel', null, 'Whisper model'), whisperPicker.wrap, { id: whisperModel.select.id }), whisperRow);
+
+    /** Delete a speech model after asking, then refresh the status. */
+    async function deleteVoiceModel(kind, key, label) {
+      const ok = await confirmDialog(t('settings.models.deleteAsk', { model: label }, `Delete ${label}? You can download it again later.`));
+      if (!ok) return;
+      try {
+        await apiFetch(`/api/voice/${kind}/models/${encodeURIComponent(key)}`, { method: 'DELETE' });
+        toast(t('settings.models.deleted', null, 'Model deleted'), { type: 'info' });
+      } catch (e) {
+        toast(e.message || t('settings.models.deleteFailed', null, 'Could not delete the model'), { type: 'error' });
+      }
+      await refreshVoiceStatus();
+    }
 
     let whisperStatus = null;
     let whisperStatusLoaded = false;
@@ -70,6 +85,7 @@ export function createVoiceSection({ on, cleanups, resources }) {
       const info = whisperStatus?.whisper_models?.[current];
       const download = whisperStatus?.whisper_downloads?.[current];
       const label = t(WHISPER_MODEL_LABEL[current], null, current);
+      whisperPicker.show(!!info?.present && download?.status !== 'downloading');
 
       if (whisperStatus && whisperStatus.whisper !== 'ready') {
         whisperHint.textContent = t('settings.voice.whisperMissing', null, 'Faster Whisper is not running on this machine. Voice falls back to Vosk until it is started (./voice/start_whisper.sh).');
@@ -200,7 +216,9 @@ export function createVoiceSection({ on, cleanups, resources }) {
     qwenRow.append(qwenHint, qwenDownload, qwenReload);
     const qwenFields = el('div');
     cleanups.push(() => disposeMotion(qwenFields));
-    qwenFields.append(field(t('settings.voice.qwenModel', null, 'Qwen model'), qwenModel), qwenRow);
+    qwenModel.select.id = 'settings-voice-qwen-model';
+    const qwenPicker = modelPicker(qwenModel, () => deleteVoiceModel('qwen', getQwenModel(), t(QWEN_MODEL_LABEL[getQwenModel()], null, getQwenModel())));
+    qwenFields.append(field(t('settings.voice.qwenModel', null, 'Qwen model'), qwenPicker.wrap, { id: qwenModel.select.id }), qwenRow);
 
     let qwenStatus = null;
     let qwenPoll = null;
@@ -234,6 +252,7 @@ export function createVoiceSection({ on, cleanups, resources }) {
       const info = qwenStatus?.qwen_models?.[current];
       const download = qwenStatus?.qwen_downloads?.[current];
       const label = t(QWEN_MODEL_LABEL[current], null, current);
+      qwenPicker.show(!!info?.present && download?.status !== 'downloading');
 
       if (!qwenStatus) {
         qwenHint.textContent = t('settings.voice.speechChecking', null, 'Checking the speech service…');

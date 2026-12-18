@@ -19,7 +19,10 @@
 //!   downloader — the stock 512-frame tile builds a ~3.2 GB compute graph
 //!   whose execution kills the device on 8 GB cards. Smaller tiles decode
 //!   faster here (~9 s) and are harmless elsewhere.
-//! - `ode_steps: 32` is the model's own schedule; `preview_max_frames` caps
+//! - `ode_steps` defaults to 16 (the checkpoint's own schedule is 32): the
+//!   NAR half takes half the time and stays close to the 32-step render
+//!   (36.5 dB SNR on the same inputs, `benchmarks/yue-v2`). Each user picks
+//!   the steps and the solver in Settings → Music. `preview_max_frames` caps
 //!   the song at the requested duration (~25 frames per second of audio).
 //! - On AMD the child gets `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` — the same
 //!   RADV workaround the TTS sidecar and sd-cli use.
@@ -104,8 +107,27 @@ const FRAMES_PER_SEC: u32 = 25;
 /// A whole-song NAR chunk hangs RADV on 8 GB cards; 512-frame chunks are the
 /// validated operating point (see `benchmarks/yue-v2/README.md`).
 const NAR_CHUNK_FRAMES: u32 = 512;
-/// The checkpoint's own midpoint-solver schedule.
-const ODE_STEPS: u32 = 32;
+/// Steps of the NAR flow solver unless the user picked others. Measured on
+/// a Navi14 for 30 s of audio: 32 steps 135 s, 16 steps 68 s.
+pub const DEFAULT_STEPS: u32 = 16;
+/// The step counts Settings → Music offers.
+pub const STEP_CHOICES: &[u32] = &[8, 12, 16, 24, 32];
+/// Solvers: the checkpoint's midpoint (2 model calls a step) or HOT-Step's
+/// one-call Wasserstein flow tuned for YuE2 (about half the time a step,
+/// further from the midpoint render).
+pub const METHODS: &[(&str, Option<&str>)] = &[("midpoint", None), ("wasserstein", Some("md_wasserstein_yue2"))];
+pub const DEFAULT_METHOD: &str = "midpoint";
+
+/// The steps to use: an offered count, else the default.
+pub fn resolve_steps(steps: Option<u32>) -> u32 {
+    steps.filter(|s| STEP_CHOICES.contains(s)).unwrap_or(DEFAULT_STEPS)
+}
+
+/// The solver key to use: a known one, else the default.
+pub fn resolve_method(method: Option<&str>) -> &'static str {
+    let m = method.map(|m| m.trim().to_ascii_lowercase()).unwrap_or_default();
+    METHODS.iter().find(|(k, _)| *k == m).map(|(k, _)| *k).unwrap_or(DEFAULT_METHOD)
+}
 /// How long a first-use `allow_download` call waits for the fetch to finish.
 pub const DOWNLOAD_WAIT: Duration = Duration::from_secs(2400);
 
@@ -139,6 +161,10 @@ pub struct SongRequest {
     pub seed: Option<u64>,
     /// Tier key (`"q4"` / `"q8"`).
     pub quality: String,
+    /// NAR solver steps ([`resolve_steps`]).
+    pub steps: u32,
+    /// Solver key ([`resolve_method`]).
+    pub method: String,
     /// The Files-sandbox home the track is written into.
     pub home: PathBuf,
 }
@@ -154,6 +180,24 @@ pub struct SongResult {
     pub seed: Option<u64>,
     pub seconds: f64,
     pub bytes: u64,
+}
+
+/// Delete one model file or directory (a symlink is removed, never followed)
+/// and return the bytes it held on disk.
+pub fn remove_path(path: &Path) -> u64 {
+    fn size(p: &Path) -> u64 {
+        match std::fs::symlink_metadata(p) {
+            Ok(m) if m.is_dir() => std::fs::read_dir(p)
+                .map(|it| it.flatten().map(|e| size(&e.path())).sum())
+                .unwrap_or(0),
+            Ok(m) if m.is_file() => m.len(),
+            _ => 0,
+        }
+    }
+    let Ok(meta) = std::fs::symlink_metadata(path) else { return 0 };
+    let bytes = size(path);
+    let ok = if meta.is_dir() { std::fs::remove_dir_all(path).is_ok() } else { std::fs::remove_file(path).is_ok() };
+    if ok { bytes } else { 0 }
 }
 
 /// Resolve a tier: the key (`q4`), the quant (`Q4_K_M-imat`, `q4km`), or a
@@ -283,9 +327,39 @@ impl SongGenClient {
             "engine": self.engine.as_ref().map(|p| p.to_string_lossy().to_string()),
             "dir": self.store().to_string_lossy().to_string(),
             "default_quality": DEFAULT_TIER,
+            "default_steps": DEFAULT_STEPS,
+            "steps": STEP_CHOICES,
+            "default_method": DEFAULT_METHOD,
+            "methods": METHODS.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
             "shared": shared,
             "qualities": Value::Object(qualities),
         })
+    }
+
+    /// Delete a tier's language model to free disk space. When no tier is
+    /// left, the shared decoder and tokenizer go too. Refused while a song
+    /// renders or a download runs. Returns the bytes freed.
+    pub fn remove_tier(&self, quality: &str) -> Result<u64, String> {
+        let tier = resolve_tier(quality).ok_or_else(|| format!("unknown song quality '{quality}'"))?;
+        let busy = self
+            .downloads
+            .lock()
+            .map(|d| d.values().any(|s| s.status == "downloading"))
+            .unwrap_or(true);
+        if busy {
+            return Err("a song model is downloading".into());
+        }
+        let _job = self.job_lock.try_lock().map_err(|_| "a song is being rendered".to_string())?;
+        let mut freed = remove_path(&self.store().join(tier.lm_file));
+        if !TIERS.iter().any(|t| self.tier_present(t)) {
+            for (file, ..) in SHARED.iter().chain(TOKENIZER_FILES.iter()) {
+                freed += remove_path(&self.store().join(file));
+            }
+        }
+        if let Ok(mut d) = self.downloads.lock() {
+            d.retain(|_, s| s.status == "downloading");
+        }
+        Ok(freed)
     }
 
     // ── Downloads (background) ───────────────────────────────────────────────
@@ -575,13 +649,17 @@ impl SongGenClient {
             "lyrics": &req.lyrics,
             "cot": "full",
             "nar_chunk_frames": NAR_CHUNK_FRAMES,
-            "ode_steps": ODE_STEPS,
+            "ode_steps": resolve_steps(Some(req.steps)),
             "preview_max_frames": frames,
             "lm_type": tier.lm_type,
             "vae_variant": "standard",
         });
         if let Some(seed) = req.seed {
             body["seed"] = json!(seed);
+        }
+        let method = resolve_method(Some(&req.method));
+        if let Some(solver) = METHODS.iter().find(|(k, _)| *k == method).and_then(|(_, s)| *s) {
+            body["infer_method"] = json!(solver);
         }
         let resp = client
             .post(format!("{base}/yue2/synth"))
@@ -705,6 +783,34 @@ fn resolve_engine(hint: Option<String>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn steps_and_method_fall_back_to_the_defaults() {
+        assert_eq!(resolve_steps(None), 16);
+        assert_eq!(resolve_steps(Some(8)), 8);
+        assert_eq!(resolve_steps(Some(7)), 16);
+        assert_eq!(resolve_method(Some("Wasserstein")), "wasserstein");
+        assert_eq!(resolve_method(Some("rk4")), "midpoint");
+        assert_eq!(resolve_method(None), "midpoint");
+    }
+
+    #[test]
+    fn removing_a_tier_takes_the_shared_files_with_the_last_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let client = SongGenClient::new(dir.path().to_path_buf(), None);
+        let store = dir.path().join("yue2");
+        std::fs::create_dir_all(store.join("tokenizer")).unwrap();
+        for (f, ..) in SHARED.iter().chain(TOKENIZER_FILES.iter()) {
+            std::fs::write(store.join(f), b"x").unwrap();
+        }
+        std::fs::write(store.join(TIERS[0].lm_file), b"lm4").unwrap();
+        std::fs::write(store.join(TIERS[1].lm_file), b"lm8").unwrap();
+        assert_eq!(client.remove_tier("q8").unwrap(), 3);
+        assert!(store.join(SHARED[0].0).is_file(), "q4 still needs the shared files");
+        assert!(client.remove_tier("q4").unwrap() > 3);
+        assert!(!store.join(SHARED[0].0).exists());
+        assert!(client.remove_tier("q9").is_err());
+    }
 
     #[test]
     fn tiers_resolve_by_key_and_quant() {

@@ -1,5 +1,5 @@
 import { element as el } from '../../ui/index.js';
-import { controlCard, controlGroup, segmented } from '../../ui/index.js';
+import { controlCard, controlGroup, segmented, iconButton as iconButtonFor, row as rowFor } from '../../ui/index.js';
 import { t } from '../i18n.js';
 
 let nextControlId = 0;
@@ -141,3 +141,15 @@ export function pageTabs({ id, label, pages }) {
 
 /* ── Appearance ─────────────────────────────────────────────── */
 
+
+/**
+ * A model selector with a trash button beside it, shown only while the
+ * chosen model is on disk. `onDelete` asks and deletes; the caller refreshes.
+ */
+export function modelPicker(sel, onDelete) {
+  const trash = iconButtonFor({ icon: 'ui/trash', label: t('settings.models.delete', null, 'Delete this model'), size: 'sm', onClick: () => void onDelete() });
+  trash.classList.add('hidden');
+  const wrap = rowFor([sel, trash], { gap: 6, className: 'settings-model-picker' });
+  sel.style.flex = '1';
+  return { wrap, trash, show: (on) => trash.classList.toggle('hidden', !on) };
+}

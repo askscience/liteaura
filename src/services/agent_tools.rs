@@ -752,6 +752,7 @@ pub async fn execute_action(
             } else {
                 let os_home = state.os_identity_for(traveler).map(|u| u.home);
                 let home = crate::services::media::files_home(&traveler.id, os_home.as_deref());
+                let (steps, method) = music_render_prefs(state, &traveler.id).await;
                 let req = crate::services::song_gen::SongRequest {
                     style,
                     lyrics,
@@ -759,6 +760,8 @@ pub async fn execute_action(
                     duration_secs,
                     seed,
                     quality: tier.key.to_string(),
+                    steps,
+                    method,
                     home,
                 };
                 crate::services::memory_arbiter::make_room(
@@ -874,6 +877,26 @@ pub(crate) async fn music_quality_pref(state: &AppState, user_id: &str) -> Optio
     .flatten()
     .filter(|q| !q.trim().is_empty())?;
     crate::services::song_gen::resolve_tier(&value).map(|t| t.key.to_string())
+}
+
+/// The user's solver steps and method from Settings → Music
+/// (`music.steps`, `music.method`), resolved against what the engine offers.
+pub(crate) async fn music_render_prefs(state: &AppState, user_id: &str) -> (u32, String) {
+    let pref = |key: &'static str| async move {
+        sqlx::query_scalar::<_, String>("SELECT value FROM user_preferences WHERE user_id = ?1 AND key = ?2")
+            .bind(user_id)
+            .bind(key)
+            .fetch_optional(&state.pool)
+            .await
+            .ok()
+            .flatten()
+    };
+    let steps = pref("music.steps").await.and_then(|v| v.trim().trim_matches('"').parse::<u32>().ok());
+    let method = pref("music.method").await;
+    (
+        crate::services::song_gen::resolve_steps(steps),
+        crate::services::song_gen::resolve_method(method.as_deref().map(|m| m.trim_matches('"'))).to_string(),
+    )
 }
 
 /// The refusal every workspace action gets on a vertical, phone-like screen.

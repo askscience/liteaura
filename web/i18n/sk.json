@@ -2076,5 +2076,17 @@
   "settings.system.countme": "Započítať tento počítač",
   "settings.system.countmeHint": "Raz týždenne oznámi liteaura.eu, že sa používa ďalšia LiteAura: len verziu, ako dlho je nainštalovaná a či ide o live ISO. Žiadne meno, žiadny identifikátor.",
   "settings.system.countmeFailed": "Nastavenie sa nepodarilo uložiť",
-  "tiles.windowFailed": "{name} nemohol otvoriť svoje okno"
+  "tiles.windowFailed": "{name} nemohol otvoriť svoje okno",
+  "settings.models.delete": "Odstrániť tento model",
+  "settings.models.deleteAsk": "Odstrániť {model}? Neskôr si ho môžeš znova stiahnuť.",
+  "settings.models.deleted": "Model odstránený",
+  "settings.models.deleteFailed": "Model sa nepodarilo odstrániť",
+  "settings.music.steps": "Kroky",
+  "settings.music.stepsHint": "S menším počtom krokov je skladba hotová skôr, s drobnými rozdielmi v detailoch.",
+  "settings.music.steps.fastest": "{n} · najrýchlejšie",
+  "settings.music.steps.recommended": "{n} · odporúčané",
+  "settings.music.steps.original": "{n} · pôvodné",
+  "settings.music.method": "Metóda",
+  "settings.music.method.midpoint": "Midpoint (štandardná)",
+  "settings.music.method.wasserstein": "Wasserstein (rýchlejšia)"
 }
