@@ -72,7 +72,13 @@ EXTRA_PACKAGES="plymouth matchbox-window-manager gcc libc6-dev
     libqt6positioning6-plugins fonts-roboto-unhinted
     python3-pip-whl python3-setuptools-whl python3.13-venv python3-venv
     cups cups-client cups-filters ipp-usb avahi-daemon libnss-mdns
-    libsane1 sane-utils sane-airscan"
+    libsane1 sane-utils sane-airscan
+    printer-driver-hpcups libsane-hpaio printer-driver-gutenprint
+    printer-driver-brlaser foomatic-db-compressed-ppds
+    fwupd modemmanager usb-modeswitch btrfs-progs"
+# No thermald or power-profiles-daemon: on a T2 Mac the firmware and t2fanrd
+# already manage heat, and a second regulator would slow local models that
+# run hot on purpose.
 
 TOOLS="$BUILD/tools"
 DEBS="$BUILD/debs"
@@ -287,8 +293,10 @@ seed_live_account() {
         -d '{"username":"user","password":"live-installer"}' \
         | python3 -c 'import json, sys; r = json.load(sys.stdin); print(r.get("data", r)["token"])') \
         || { kill -- "-$pid" 2>/dev/null || true; die "could not sign in to the seeding server"; }
-    # Ask for each missing default until all are installed (a request made
-    # before the catalogue loads, or while one installs, is asked again).
+    # Ask once for each missing default; one still missing a minute later
+    # (a request made before the catalogue loaded) is asked again. Asking
+    # while it installs would install it twice.
+    local asked=""
     for i in $(seq 1 120); do
         missing=$(curl -fsS -H "Authorization: Bearer $token" \
             http://127.0.0.1:18183/api/plugins/catalog 2>/dev/null \
@@ -306,7 +314,10 @@ else:
 ' "$defaults" 2>/dev/null || echo "?")
         [ -z "$missing" ] && break
         if [ "$missing" != "?" ] && [ "$missing" != "catalogue-not-loaded" ]; then
+            [ $((i % 12)) -eq 0 ] && asked=""
             for name in $missing; do
+                case " $asked " in *" $name "*) continue ;; esac
+                asked="$asked $name"
                 curl -fsS -X POST http://127.0.0.1:18183/api/plugins/catalog/install \
                     -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
                     -d "{\"name\":\"$name\"}" >/dev/null 2>&1 || true
@@ -323,6 +334,8 @@ else:
     local dir count=0
     for dir in "$seed/plugins"/*/; do
         name=$(basename "$dir")
+        # Plugin names have no dots: a "name.bak" is an install's backup.
+        case "$name" in *.*) continue ;; esac
         [ -f "$dir/plugin.toml" ] || continue
         rm -rf "${system:?}/$name"
         mv "$dir" "$system/$name"

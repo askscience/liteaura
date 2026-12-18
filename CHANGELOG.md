@@ -20,6 +20,9 @@
 - The ISO carries the faster-whisper tiny model (the app's default) instead
   of small: about 400 MB less, and dictation works offline with the 0.5.7
   package.
+- More hardware works out of the box: printer drivers for older HP, Brother
+  and Gutenprint-supported printers (and HP scanners), firmware updates
+  (`fwupd`), 4G sticks and built-in modems, and Btrfs disks.
 - Oorbit is no longer a default plugin: it is not in the image and a new
   account does not get it automatically; it stays in the store to be found.
 

@@ -127,6 +127,11 @@ live-boot and live-config, Debian's generic kernel, X and LightDM for the
 live autologin, Mesa, PulseAudio and PipeWire, NetworkManager and BlueZ,
 udisks2/upower/accountsservice, Noto fonts for the interface languages,
 firmware for common Wi-Fi, GPU and sound chips, and the installer's tools.
+`EXTRA_PACKAGES` adds printing and scanning (CUPS, SANE, drivers for older HP,
+Brother and Gutenprint printers), `fwupd`, ModemManager for 4G sticks and
+Btrfs tools. It leaves out thermald and power-profiles-daemon on purpose: on a
+T2 Mac the firmware and t2fanrd manage heat, and another regulator would slow
+local models that run hot by design.
 Every file in the image belongs to a package; nothing is copied from the
 build machine except the Ollama runtime, the T2 audio LV2 plugins and the
 speech models.
