@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The log line of a song render names the solver steps, the method and the
+  length it was sent with, so a render can be checked against Settings → Music.
+
 ## [0.6.0] - 2026-12-18
 
 ### Added

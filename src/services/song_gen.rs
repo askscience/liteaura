@@ -676,7 +676,13 @@ impl SongGenClient {
             .ok()
             .and_then(|v| v.get("id").and_then(|i| i.as_str()).map(str::to_string))
             .ok_or_else(|| format!("the engine returned no job id: {text}"))?;
-        tracing::info!(job = %job_id, "song render started");
+        tracing::info!(
+            job = %job_id,
+            steps = %body["ode_steps"],
+            method = %body.get("infer_method").and_then(|m| m.as_str()).unwrap_or("midpoint"),
+            secs = req.duration_secs,
+            "song render started"
+        );
 
         // 3. Poll until done.
         loop {
