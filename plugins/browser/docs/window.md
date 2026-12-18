@@ -383,9 +383,12 @@ to drop it (that was the old white flash). The window therefore:
 - hides it (`setVisible: false`) only for the states the app draws over
   everything: a `.hidden` tile (a workspace switch), `overview-active`,
   `launcher-active`;
-- computes `occluderHoles()` and sends `setMask`: the shell cuts the page there
-  and lets the presses through to the app, so an overlay stays usable while the
-  page keeps rendering everywhere else. Core chrome comes from
+- computes `occluderHoles()` and sends `setMask`: the shell draws the app's own
+  pixels for each hole over the page (a patch of the app view, in a layer above
+  the pages) and lets the presses through to the app, so an overlay stays
+  usable while the page keeps rendering everywhere else. The page itself never
+  renders through an effect: a playing video costs one plain draw a frame, and
+  a patch is redrawn only when the app changes, never for the page's frames. Core chrome comes from
   `nativeOccluderHoles()` in `web/js/nativeOccluders.js` — the chat panel,
   top/workspace bar, virtual keyboard, navigation HUD, travel panel, tile
   overlay, and the shared menus/modals/sheets/floating

@@ -34,6 +34,13 @@
   resolution (a quarter of the GPU read-back) except while the window is
   dragged; the cursor no longer stays a hand over the page after its window
   is dragged.
+- Browser: a page playing a video no longer slows down the desktop over time.
+  Where the app draws over a page (a menu, the resize grip, a bar's edge), the
+  shell now copies the app's pixels for just that rect over the page, instead
+  of rendering the whole page through a mask effect every frame. The grip made
+  that happen to every page in the "Windows" layout, and the bars' edge strips
+  to every fullscreen video. In a test with an animated page the page went from
+  15-20 to 23-33 frames a second, with about a quarter less CPU for the shell.
 
 ### Changed
 

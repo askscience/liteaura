@@ -291,8 +291,10 @@ keeps controls, inputs and ARIA roles from starting a drag.
 ### Native pages and masks
 
 The Browser renders its pages as native items above the app webview
-(`crates/liteaura`), so core HTML can only appear over a page when its rect is cut
-out of the page's mask. `web/js/nativeOccluders.js` owns that list: the chat
+(`crates/liteaura`), so core HTML can only appear over a page when its rect is a
+hole in the page's mask: the shell then draws the app view's own pixels for that
+rect over the page (a patch, redrawn only when the app changes) and lets the
+presses through. `web/js/nativeOccluders.js` owns that list: the chat
 panel, top and workspace bars, virtual keyboard, navigation HUD, travel panel,
 tile overlay, and the shared menus/modals/sheets/floating
 windows/toasts/notifications. It also watches those roots so a delayed

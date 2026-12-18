@@ -11,16 +11,17 @@
 // window, never blanks, and needs no X Shape masking.
 //
 //   geometry   -- item x/y/w/h (there is no separate window to move)
-//   holes      -- where an HTML popup or a higher window overlaps the page, the
-//                 page item is cut: a MultiEffect alpha mask for the visuals,
-//                 `enabled` for input (a disabled item passes the press to the
-//                 app view below, like an X Shape input region)
+//   holes      -- where an HTML popup or a higher window overlaps the page, a
+//                 patch of the app view's own pixels is drawn over the page
+//                 (holesLayer), and `enabled` decides input (a disabled item
+//                 passes the press to the app view below, like an X Shape
+//                 input region)
 //   visibility -- item visible (hidden tile, overview, launcher); hiding is
 //                 the shell's decision, freezing is the engine's (see the
 //                 lifecycleState binding in kPageQml: a hidden page playing
 //                 audio keeps running, an idle one is suspended)
 //
-// Scene: root -> [ appView (WebEngineView), pagesLayer -> page items, maskImage ]
+// Scene: root -> [ appView (WebEngineView), pagesLayer -> page items, holesLayer ]
 
 #include "liteaura.h"
 
@@ -37,7 +38,6 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHash>
-#include <cmath>
 #include <QCursor>
 #include <QImage>
 #include <QJsonArray>
@@ -49,13 +49,11 @@
 #include <QSet>
 #include <QMainWindow>
 #include <QMoveEvent>
-#include <QPainter>
 #include <QPalette>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
-#include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QQuickItemGrabResult>
 #include <QQuickWidget>
@@ -119,7 +117,6 @@ struct Context {
     QQuickWidget *scene = nullptr;
     QQuickItem *scene_root = nullptr;
     QObject *app_view = nullptr;
-    QObject *mask_image = nullptr;
     QQuickWebEngineProfile *profile = nullptr;
     QQuickWebEngineProfile *otr_profile = nullptr;
     liteaura_ipc_cb ipc_cb = nullptr;
@@ -237,64 +234,6 @@ public:
         if (block) info.block(true);
     }
 };
-
-/// image://liteauramask/<key>: opaque white with the hole rects cleared -- what
-/// MultiEffect.maskSource expects (it masks by alpha).
-///
-/// The mask is made at a quarter of the page's size: it is drawn and uploaded
-/// each time the holes change, which is every frame while a window moves over
-/// a page, and a full-size one is megabytes. Stretched back over the page its
-/// edges soften over a few pixels, so each hole is widened by `kMaskPad` first:
-/// the soft edge then falls on the page's own picture, which the app draws
-/// under it, and never on the menu or window that the hole is for.
-static constexpr int kMaskScale = 4;
-static constexpr double kMaskPad = 6.0;
-
-class MaskProvider : public QQuickImageProvider {
-public:
-    MaskProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
-
-    QString add(const QList<QRectF> &holes, int w, int h) {
-        const int mw = qMax(1, (w + kMaskScale - 1) / kMaskScale);
-        const int mh = qMax(1, (h + kMaskScale - 1) / kMaskScale);
-        QImage image(mw, mh, QImage::Format_ARGB32_Premultiplied);
-        image.fill(Qt::white);
-        QPainter painter(&image);
-        painter.setCompositionMode(QPainter::CompositionMode_Clear);
-        for (const QRectF &rect : holes) {
-            const QRectF wide = rect.adjusted(-kMaskPad, -kMaskPad, kMaskPad, kMaskPad);
-            const int left = int(std::floor(wide.left() / kMaskScale));
-            const int top = int(std::floor(wide.top() / kMaskScale));
-            const int right = int(std::ceil(wide.right() / kMaskScale));
-            const int bottom = int(std::ceil(wide.bottom() / kMaskScale));
-            painter.fillRect(QRect(left, top, right - left, bottom - top), Qt::transparent);
-        }
-        painter.end();
-        const QString key = QString::number(++seq_);
-        images_.insert(key, image);
-        order_.append(key);
-        // One page is in view at a time; a small cache is plenty. Always drop
-        // the *oldest* mask: QHash has no order, and evicting `constBegin()`
-        // used to throw away the mask just made for the menu being opened
-        // (from the 25th mask on), so the Image found nothing ("Failed to get
-        // image from provider") and the whole page went blank under any menu.
-        while (order_.size() > 24) images_.remove(order_.takeFirst());
-        return QStringLiteral("image://liteauramask/") + key;
-    }
-
-    QImage requestImage(const QString &id, QSize *size, const QSize &) override {
-        const QImage image = images_.value(id);
-        if (size) *size = image.size();
-        return image;
-    }
-
-private:
-    QHash<QString, QImage> images_;
-    QList<QString> order_; // keys, oldest first
-    int seq_ = 0;
-};
-
-MaskProvider *g_masks = nullptr;
 
 /// A filesystem-safe download name.
 QString sanitize_download_name(const QString &raw) {
@@ -722,6 +661,13 @@ Item {
     }
 
     Item { id: pagesLayer; objectName: "pagesLayer"; anchors.fill: parent }
+    // Over the pages: where the app draws over a page (a menu, a higher
+    // window, the resize grip), the app view's own pixels for that rect,
+    // copied on top (see the patches in kPageQml). Pages never render
+    // through an effect, so a playing video costs one plain draw a frame.
+    Item { id: holesLayer; objectName: "holesLayer"; anchors.fill: parent }
+    readonly property Item appItem: appView
+    readonly property Item holesItem: holesLayer
 
     // An interface update behind the lock screen, never seen. The app asks
     // (liteaura:stage); a second view loads the new version, in stage mode
@@ -895,18 +841,6 @@ Item {
         }
     }
 
-    Image {
-        id: maskImage
-        objectName: "maskImage"
-        visible: false
-        asynchronous: false
-        cache: false
-        // Drawn at a quarter of the page's size and stretched over it.
-        fillMode: Image.Stretch
-        smooth: true
-        source: ""
-    }
-
     /// Open `request` as an in-kiosk popup over `opener`, preserving the
     /// browsing context so the page can post back to its opener and close.
     function openPopup(request, opener) {
@@ -1010,7 +944,7 @@ Item {
     }
 
     Component.onCompleted: {
-        shell.setProfiles(appProfile, otrProfile, maskImage, appView);
+        shell.setProfiles(appProfile, otrProfile, appView);
         applyScripts(appView);
         // The app plays TTS/radio/YouTube without a click on some paths, and
         // full-screen video is allowed; the app's window never parses the UA.
@@ -1025,7 +959,6 @@ Item {
 /// same callbacks as the app view but with no privileged IPC bridge.
 const char *kPageQml = R"QML(
 import QtQuick
-import QtQuick.Effects
 import QtWebEngine
 import QtWebChannel
 
@@ -1120,8 +1053,37 @@ WebEngineView {
     onFindTextFinished: (result) => shell.viewFind(pageId, result.numberOfMatches, result.activeMatch)
     onPdfPrintingFinished: (filePath, success) => shell.viewPrinted(pageId, filePath, success)
     Connections { target: shell; function onPageZoomChanged() { view.applyZoom() } }
-    layer.enabled: false
-    layer.effect: MultiEffect { maskEnabled: true; maskSource: shell.maskItem }
+    // Where the app draws over this page, in this item's coordinates
+    // (liteaura_qt_view_mask). Each hole gets a patch: the app view's pixels
+    // for that rect, drawn over the page in the scene's holesLayer. A patch
+    // is redrawn only when the app view changes, never for the page's own
+    // frames, and the snapshot grab of this item does not include it.
+    property var holes: []
+    Item {
+        parent: view.sceneRoot ? view.sceneRoot.holesItem : view
+        x: view.sceneRoot ? view.x : 0
+        y: view.sceneRoot ? view.y : 0
+        width: view.width
+        height: view.height
+        visible: view.visible && view.holes.length > 0
+        Repeater {
+            // A count, not the list: holes that move (a window dragged over
+            // the page) update the patches instead of making new ones.
+            model: view.holes.length
+            ShaderEffectSource {
+                required property int index
+                readonly property rect hole: view.holes[index] || Qt.rect(0, 0, 0, 0)
+                x: hole.x
+                y: hole.y
+                width: hole.width
+                height: hole.height
+                sourceItem: view.sceneRoot ? view.sceneRoot.appItem : null
+                sourceRect: Qt.rect(view.x + hole.x, view.y + hole.y, hole.width, hole.height)
+                hideSource: false
+                smooth: false
+            }
+        }
+    }
 }
 )QML";
 
@@ -1176,7 +1138,6 @@ class Shell : public QObject {
     Q_PROPERTY(QString userAgent READ userAgent CONSTANT)
     Q_PROPERTY(QObject *appBridge READ appBridge CONSTANT)
     Q_PROPERTY(QObject *childBridge READ childBridge CONSTANT)
-    Q_PROPERTY(QObject *maskItem READ maskItem CONSTANT)
     Q_PROPERTY(QObject *appChannel READ appChannel CONSTANT)
     Q_PROPERTY(QObject *stageChannel READ stageChannel CONSTANT)
     /// The interface scale (`liteaura_qt_main_zoom`): every page view takes it as
@@ -1197,7 +1158,6 @@ public:
     QString userAgent() const { return user_agent_; }
     QObject *appBridge() const { return app_bridge_; }
     QObject *childBridge() const { return child_bridge_; }
-    QObject *maskItem() const { return mask_item_; }
     QObject *appChannel() const { return app_channel_; }
     QObject *stageChannel() const { return stage_channel_; }
     /// The app in stage mode: it shows only the lock screen.
@@ -1252,15 +1212,12 @@ public:
         return g_ctx ? g_ctx->children.value(id, nullptr) : nullptr;
     }
 
-    /// The profiles, the mask image and the app view, handed over by the scene.
-    Q_INVOKABLE void setProfiles(QObject *profile, QObject *otr, QObject *mask_image,
-                                 QObject *app_view) {
+    /// The profiles and the app view, handed over by the scene.
+    Q_INVOKABLE void setProfiles(QObject *profile, QObject *otr, QObject *app_view) {
         if (!g_ctx) return;
         g_ctx->profile = qobject_cast<QQuickWebEngineProfile *>(profile);
         g_ctx->otr_profile = qobject_cast<QQuickWebEngineProfile *>(otr);
-        g_ctx->mask_image = mask_image;
         g_ctx->app_view = app_view;
-        mask_item_ = mask_image;
         install_profile_services(g_ctx->profile, /*incognito=*/false);
         if (g_ctx->otr_profile) install_profile_services(g_ctx->otr_profile, /*incognito=*/true);
         // Order matters here, and it is deterministic because this is C++ and not
@@ -1537,7 +1494,6 @@ private:
     QString user_agent_;
     QObject *app_bridge_ = nullptr;
     QObject *child_bridge_ = nullptr;
-    QObject *mask_item_ = nullptr;
     QObject *app_channel_ = nullptr;
     QObject *stage_channel_ = nullptr;
     double page_zoom_ = 1.0;
@@ -2135,7 +2091,6 @@ int liteaura_qt_run(const char *url, const char *data_dir, int probe, liteaura_i
     auto *stage_channel = new QQmlWebChannel(&app);
     stage_channel->registerObject(QStringLiteral("ipc"), stage_bridge);
     g_shell.set_stage_channel(stage_channel);
-    g_masks = new MaskProvider;
 
     LiteAuraWindow window;
     window.setWindowTitle(g_window_title);
@@ -2144,7 +2099,6 @@ int liteaura_qt_run(const char *url, const char *data_dir, int probe, liteaura_i
     // Frames before the QML scene (and the WebEngineView) are up must be the
     // app's base canvas, never the default white.
     scene->setClearColor(QColor(0x07, 0x08, 0x0a));
-    scene->engine()->addImageProvider(QStringLiteral("liteauramask"), g_masks);
     install_tooltip_delegate(scene->engine());
     scene->rootContext()->setContextProperty(QStringLiteral("shell"), &g_shell);
     scene->engine()->setObjectOwnership(&g_shell, QQmlEngine::CppOwnership);
@@ -2420,23 +2374,20 @@ void liteaura_qt_view_mask(const char *id, const char *holes_json) {
         view->setContainmentMask(mask);
     }
 
-    const bool cut = !rects.isEmpty();
-    if (QObject *layer = view->property("layer").value<QObject *>())
-        layer->setProperty("enabled", cut);
-    if (g_ctx->mask_image) {
-        // The mask is made smaller than the page (see MaskProvider): the
-        // item is sized to the page so the effect stretches it over the page.
-        g_ctx->mask_image->setProperty("width", view->width());
-        g_ctx->mask_image->setProperty("height", view->height());
-        g_ctx->mask_image->setProperty(
-            "source", cut ? g_masks->add(rects, qRound(view->width()), qRound(view->height()))
-                          : QString());
+    // The patches over the page (kPageQml): only the part of each hole that
+    // is on the page, since they are not clipped by it.
+    const QRectF page(0, 0, view->width(), view->height());
+    QVariantList patches;
+    for (const QRectF &rect : rects) {
+        const QRectF on_page = rect.intersected(page);
+        if (!on_page.isEmpty()) patches.append(on_page);
     }
+    view->setProperty("holes", patches);
 }
 
 // A picture of a page for the app to draw under it (see liteaura.h). The grab
-// takes the item's own content, so the holes cut by its layer effect are not
-// in it. Encoding a full-screen page takes tens of milliseconds: it runs on a
+// takes the item's own content: the patches over its holes live in another
+// layer, so they are not in it. Encoding a full-screen page takes tens of milliseconds: it runs on a
 // pool thread, and the answer is queued back to the GUI thread.
 // The last picture of each page the app holds, so the next one can send only
 // what changed. Main thread only.
