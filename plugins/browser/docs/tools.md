@@ -9,9 +9,8 @@ plugin-owned runtime. All three return an
 how the window learns where to navigate and how core chooses to focus the
 plugin's window after an AI-driven turn.
 
-A page the AI opens goes to a **new tab**, so the tab the user is on (a
-half-written form, a page being read) is never replaced. Only an untouched
-start page (`tab.home`, not incognito) is reused for it.
+A page the AI opens always goes to a **new tab**, so the tab the user is on
+(a half-written form, a page being read) is never replaced.
 
 All tools resolve their target with `resolve_target` → `normalize_input` →
 `Target::into_url(SEARXNG_URL, DEFAULT_SEARCH_ENGINE)`. Tools run without a user
