@@ -11,6 +11,10 @@
 
 ### Added
 
+- Browser: each tab shows the site's icon (the one the page declares, from
+  the shell's new `icon` view event, else its `/favicon.ico`). Incognito tabs
+  stand out: a violet outline on the tab and a violet frame around the page,
+  and they never load an icon.
 - Settings: a trash button beside the model selectors in Music, Voice
   (Whisper and Qwen3-TTS) and Assistant (Ollama) deletes the chosen model to
   free disk space; it can be downloaded again later.

@@ -95,7 +95,7 @@ window.navigateTo(input)
 window.loadNative(tab, url)
   -> IPC "liteaura:view:" { op: "open", id, url, rect, visible, incognito }
 shell positions the page item in its scene and pushes back
-window.__liteauraViewEvent({ id, type: "url"|"title"|"load"|"new-window"|"page-js" })
+window.__liteauraViewEvent({ id, type: "url"|"title"|"icon"|"load"|"new-window"|"page-js" })
   recordLocation / recordVisit / tab title / new tab / page-script answer
 ```
 
@@ -106,6 +106,12 @@ Key rules:
 - `settings.get` knows the user, so the address bar uses their chosen engine;
   the tools do not have a user and use `DEFAULT_SEARCH_ENGINE`.
 - Incognito navigations skip the history insert but still create a session.
+- Tab icons: the shell sends `icon` (`url`: the page's declared icon, http(s),
+  or empty) whenever WebEngineView's icon changes; the tab shows it, else the
+  site's `/favicon.ico`, else a globe. A new origin clears the old icon. An
+  incognito tab never loads an icon: it shows the mask, a violet outline, and
+  its page sits in a 3 px violet frame (the viewport's `.browser-frames` inset,
+  which the native view follows).
 - `format == "text"` is the legacy text path; the tool uses `browser_read`.
 - Links clicked **outside** a page (chat, mail, documents) are routed by core
   (`web/js/linkRouter.js`) to the user's link-handler plugin — `browser` by

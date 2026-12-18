@@ -1041,6 +1041,7 @@ WebEngineView {
         : WebEngineView.LifecycleState.Active
     onTitleChanged: shell.viewTitle(pageId, title)
     onUrlChanged: shell.viewUrl(pageId, url)
+    onIconChanged: shell.viewIcon(pageId, icon)
     onLoadingChanged: (info) => { applyZoom(); shell.viewLoad(pageId, info.status) }
     onRenderProcessTerminated: (status, code) => shell.viewCrashed(pageId, status, code)
     onNewWindowRequested: (request) => {
@@ -1268,6 +1269,17 @@ public:
     }
     Q_INVOKABLE void viewUrl(const QString &id, const QUrl &url) {
         emit_view(id, "url", url.toString());
+    }
+    /// The page's icon changed. WebEngineView hands it as
+    /// `image://favicon/<address>`: the plugin gets the address itself (http
+    /// or https only), or an empty string when the page has none.
+    Q_INVOKABLE void viewIcon(const QString &id, const QUrl &icon) {
+        QString address = icon.toString();
+        const QString prefix = QStringLiteral("image://favicon/");
+        if (address.startsWith(prefix)) address = address.mid(prefix.size());
+        if (!address.startsWith(QLatin1String("https://")) && !address.startsWith(QLatin1String("http://")))
+            address.clear();
+        emit_view(id, "icon", address);
     }
     Q_INVOKABLE void viewLoad(const QString &id, int status) {
         // WebEngineView: 0 started, 1 stopped, 2 succeeded, 3 failed.

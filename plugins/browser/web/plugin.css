@@ -180,6 +180,52 @@
   margin-right: 4px;
 }
 
+/* The site's icon on a tab and in the tab list. */
+.browser-tab-favicon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+.browser-popover-row > .browser-tab-favicon,
+.browser-popover-row > .browser-tab-mask {
+  width: 16px;
+  height: 16px;
+  margin-right: 10px;
+}
+
+/* Incognito: a violet outline on its tab and a violet frame around its page. */
+.browser-tile {
+  --browser-incognito: #8b5cf6;
+}
+
+.browser-tab.is-incognito {
+  box-shadow: inset 0 0 0 1.5px var(--browser-incognito);
+}
+
+.browser-tab.is-incognito.is-active {
+  background: color-mix(in srgb, var(--browser-incognito) 22%, var(--ed-pill, var(--glass-strong)));
+}
+
+.browser-tab.is-incognito .browser-tab-mask {
+  color: var(--browser-incognito);
+}
+
+.browser-tabs-row.is-incognito {
+  box-shadow: inset 3px 0 0 var(--browser-incognito);
+}
+
+.browser-viewport.is-incognito {
+  background: var(--browser-incognito);
+}
+
+.browser-viewport.is-incognito > .browser-frames {
+  inset: 3px;
+}
+
 /* ── Downloads panel ────────────────────────────────────────── */
 
 .browser-downloads-panel {
@@ -830,4 +876,8 @@ html[data-phone='1'] .browser-findbar {
   left: 8px;
   right: 8px;
   width: auto;
+}
+
+.browser-tile.browser--page-fullscreen > .browser-viewport.is-incognito > .browser-frames {
+  inset: 0;
 }

@@ -539,6 +539,9 @@ function setActiveTab(id) {
   if (pageFullscreenTab && pageFullscreenTab !== id) leavePageFullscreen();
   activeTabId = id;
   const tab = activeTab();
+  // An incognito page sits in a violet frame (plugin.css): the viewport's
+  // inset shrinks the native view, so the border is never covered.
+  viewportEl?.classList.toggle('is-incognito', !!tab?.incognito);
   for (const t of tabs) {
     t.frameEl.classList.toggle('is-active', t.id === id);
     // Only the active tab's native view is shown; the rest stay alive (their
@@ -566,17 +569,47 @@ function setActiveTab(id) {
   updateZoomLabel();
 }
 
+function originOf(url) {
+  try { return new URL(url).origin; } catch (_) { return ''; }
+}
+
+/**
+ * What a tab shows before its title: the incognito mask, or the site's icon
+ * (the one the page declares, from the shell, else its `/favicon.ico`), or a
+ * globe when it has none. An incognito tab never loads an icon.
+ */
+function tabLeading(tab, size) {
+  if (tab.incognito) {
+    const mask = icon('ui/incognito', { size });
+    mask.classList.add('browser-tab-mask');
+    return mask;
+  }
+  const globe = () => {
+    const g = icon('ui/globe', { size });
+    g.classList.add('browser-tab-favicon');
+    return g;
+  };
+  const src = tab.icon || faviconFor(tab.url);
+  if (!src) return tab.url ? globe() : null;
+  const img = document.createElement('img');
+  img.className = 'browser-tab-favicon';
+  img.width = size;
+  img.height = size;
+  img.alt = '';
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
+  img.addEventListener('error', () => img.replaceWith(globe()), { once: true });
+  img.src = src;
+  return img;
+}
+
 /** The tab strip: one button per tab, plus a new-tab action. */
 function renderTabs() {
   if (!tabstripEl) return;
   const nodes = [];
   for (const tab of tabs) {
     const tabName = tab.url || t('plugin.browser.tabs.newTab', null, 'New tab');
-    let leading = null;
-    if (tab.incognito) {
-      leading = icon('ui/incognito', { size: 12 });
-      leading.classList.add('browser-tab-mask');
-    }
+    const leading = tabLeading(tab, 14);
     nodes.push(tabItem({
       label: tabTitle(tab),
       title: tab.incognito
@@ -672,11 +705,8 @@ function renderTabsPanel() {
     const pick = controlButton();
     pick.type = 'button';
     pick.className = 'browser-popover-row';
-    if (tab.incognito) {
-      const mask = icon('ui/incognito', { size: 14 });
-      mask.classList.add('browser-tab-mask');
-      pick.appendChild(mask);
-    }
+    const lead = tabLeading(tab, 16);
+    if (lead) pick.appendChild(lead);
     const main = document.createElement('div');
     main.className = 'browser-popover-main';
     const title = document.createElement('div');
@@ -1163,6 +1193,8 @@ function buildViewport() {
  */
 function recordLocation(tab, url) {
   if (!url || !tab) return;
+  // Another site: its icon is not the old one (the shell sends the new one).
+  if (originOf(url) !== originOf(tab.url)) tab.icon = '';
   tab.url = url;
   if (tab.id === activeTabId && addressEl && document.activeElement !== addressEl.input) {
     addressEl.input.value = url;
@@ -3057,6 +3089,10 @@ window.__liteauraViewEvent = function (event) {
   if (!tab) return;
   if (event.type === 'title' && typeof event.title === 'string' && event.title) {
     tab.title = event.title;
+    renderTabs();
+  } else if (event.type === 'icon' && typeof event.url === 'string') {
+    if (tab.incognito || tab.icon === event.url) return;
+    tab.icon = /^https?:\/\//.test(event.url) ? event.url : '';
     renderTabs();
   } else if (event.type === 'url' && typeof event.url === 'string' && event.url) {
     recordLocation(tab, event.url);

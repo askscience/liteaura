@@ -349,9 +349,10 @@ impl ViewBus {
     /// The view events the shim reports that the plugin hears about. Every
     /// kind [`Self::view_event`] shapes must be here, or the shell drops it
     /// before it reaches `window.__liteauraViewEvent`.
-    pub const FORWARDED: [&'static str; 10] = [
+    pub const FORWARDED: [&'static str; 11] = [
         "load",
         "title",
+        "icon",
         "url",
         "new-window",
         "page-js",
@@ -371,6 +372,8 @@ impl ViewBus {
     pub fn view_event(id: &str, kind: &str, payload: &str) -> Value {
         match kind {
             "title" => json!({ "id": id, "type": "title", "title": payload }),
+            // The page's icon address (empty: none); see `viewIcon` in the shim.
+            "icon" => json!({ "id": id, "type": "icon", "url": payload }),
             "url" => json!({ "id": id, "type": "url", "url": payload }),
             "new-window" => json!({ "id": id, "type": "new-window", "url": payload }),
             "load" => json!({ "id": id, "type": "load", "phase": payload }),
@@ -843,8 +846,8 @@ mod tests {
         // fill) are both view events: dropping either leaves the Browser
         // without its page menu or its autofill.
         for kind in [
-            "context-menu", "page-js", "load", "url", "title", "new-window", "fullscreen", "find",
-            "printed", "shortcut",
+            "context-menu", "page-js", "load", "url", "title", "icon", "new-window", "fullscreen",
+            "find", "printed", "shortcut",
         ] {
             assert!(ViewBus::forwards(kind), "{kind} is dropped");
         }
