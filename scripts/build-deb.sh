@@ -40,13 +40,12 @@ rm -rf "$PKG/usr/share/shiny/voice/__pycache__"
 
 # Only the library plugins ship in the package: they are built for this exact
 # server. Every other plugin is a process plugin published as its own archive
-# (scripts/build-plugin-archives.sh); the server installs the defaults listed
-# in /usr/share/shiny/default-plugins from the signed catalogue on first run
-# and keeps them updated (src/plugins/catalog.rs).
+# (scripts/build-plugin-archives.sh). The live image ships the default apps
+# (packaging/default-plugins); everything else is the user's choice in the
+# store, and the server keeps installed plugins updated (src/plugins/catalog.rs).
 for name in terminal updates installer; do
     "$REPO/scripts/stage-plugin.sh" "$name" "$PKG/usr/lib/shiny/plugins/$name"
 done
-install -m 0644 "$REPO/packaging/default-plugins" "$PKG/usr/share/shiny/default-plugins"
 # Social media age laws by country, for child accounts (family settings).
 install -m 0644 "$REPO/packaging/family-rules.json" "$PKG/usr/share/shiny/family-rules.json"
 

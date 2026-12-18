@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Plugins: the server no longer installs the default plugins on its own. It
+  only updates plugins already installed (and finishes a takeover by a
+  plugin that replaces another). The live image ships the default apps, and
+  the Debian package no longer carries `/usr/share/shiny/default-plugins`;
+  everything else comes from the store when the user picks it.
+
 ### Fixed
 
 - Voice: when the chosen whisper model is missing but the small one is there,

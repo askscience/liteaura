@@ -265,8 +265,9 @@ On such a push `.github/workflows/publish-plugins.yml`:
    `https://github.com/askscience/liteaura/releases/download/plugins/index.json`.
 
 A server release (`publish.yml`, on a `v*` tag) no longer builds plugins.
-The Debian package ships only terminal, updates and installer, plus
-`/usr/share/shiny/default-plugins`, the list every account gets.
+The Debian package ships only terminal, updates and installer. The live image
+adds the default apps (`packaging/default-plugins`) to its system plugin
+folder; nothing else is installed unless the user picks it in the store.
 
 ### `min_host`: a plugin that needs a newer server
 
@@ -399,17 +400,15 @@ The index is trusted only after `gpgv` checks its signature against
 Archives come only from the release hosts over HTTPS.
 
 In the background (20 s after start, then every six hours; two minutes after
-a failure) the server installs the default plugins this account never had and
-updates installed ones the catalogue has a newer version of. A default the
-user removed is not installed again (`.catalog-seeded.json` in the plugins
-directory).
+a failure) the server updates installed plugins the catalogue has a newer version of,
+and finishes takeovers (a plugin that `replaces` an installed one). It never
+installs a plugin the user does not have.
 
 | Variable | Default | Use |
 |---|---|---|
 | `SHINY_PLUGIN_INDEX_URL` | the `plugins` release URL | another catalogue; a `file://` one needs no signature (a local build) |
 | `SHINY_PLUGIN_KEYRING` | `/usr/share/keyrings/liteaura-archive.gpg` | the key the index is checked against |
-| `SHINY_DEFAULT_PLUGINS_FILE` | `/usr/share/shiny/default-plugins` | the default list |
-| `SHINY_PLUGIN_AUTO_UPDATE` | on | `0` stops the background installs (a machine running its own builds) |
+| `SHINY_PLUGIN_AUTO_UPDATE` | on | `0` stops the background updates (a machine running its own builds) |
 
 ## Development
 

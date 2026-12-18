@@ -69,40 +69,39 @@ fn write_index(dir: &Path, archive: &Path, sha: &str) -> PathBuf {
     path
 }
 
-fn local_catalog(index: &Path, defaults: &Path) -> Catalog {
+fn local_catalog(index: &Path) -> Catalog {
     Catalog::new(Settings {
         index_url: format!("file://{}", index.display()),
         keyring: "/nonexistent".into(),
         allow_unsigned: true,
         allow_any_host: true,
-        defaults_file: defaults.to_path_buf(),
         auto_maintain: false,
     })
 }
 
 #[tokio::test]
-async fn catalogue_installs_defaults_once_and_checks_archives() {
+async fn catalogue_installs_on_request_and_checks_archives() {
     let app = support::TestApp::new().await;
     let work = tempfile::tempdir().unwrap();
     let (archive, sha) = hello_archive(work.path());
-    let defaults = work.path().join("default-plugins");
-    std::fs::write(&defaults, "# defaults\nhello\n").unwrap();
 
     // A wrong checksum is refused and installs nothing.
     let bad = write_index(work.path(), &archive, &"0".repeat(64));
-    let catalog = local_catalog(&bad, &defaults);
+    let catalog = local_catalog(&bad);
     let entry = catalog.index(true).await.unwrap().plugins.remove(0);
     let error = catalog.install(&app.state, &entry).await.unwrap_err();
     assert!(error.to_string().contains("checksum mismatch"), "{error}");
     assert!(!app.state.plugins.is_installed("hello"));
 
-    // The default is installed by maintenance, and runs as a process.
+    // Maintenance installs nothing the user did not ask for.
     let index = write_index(work.path(), &archive, &sha);
-    let catalog = local_catalog(&index, &defaults);
-    assert_eq!(
-        catalog.maintain(&app.state).await.unwrap(),
-        vec!["hello".to_string()]
-    );
+    let catalog = local_catalog(&index);
+    assert!(catalog.maintain(&app.state).await.unwrap().is_empty());
+    assert!(!app.state.plugins.is_installed("hello"));
+
+    // Installed on request, and runs as a process.
+    let entry = catalog.index(true).await.unwrap().plugins.remove(0);
+    catalog.install(&app.state, &entry).await.unwrap();
     assert!(app.state.plugins.is_installed("hello"));
     assert!(app
         .state
@@ -136,7 +135,6 @@ async fn a_published_catalogue_must_be_signed() {
         keyring: "/nonexistent".into(),
         allow_unsigned: false,
         allow_any_host: true,
-        defaults_file: "/nonexistent".into(),
         auto_maintain: false,
     });
     let error = catalog.index(true).await.unwrap_err();
@@ -219,7 +217,6 @@ async fn a_signed_catalogue_verifies_and_a_tampered_one_does_not() {
         keyring: keyring.clone(),
         allow_unsigned: false,
         allow_any_host: true,
-        defaults_file: "/nonexistent".into(),
         auto_maintain: false,
     });
     assert_eq!(catalog.index(true).await.unwrap().release, "signed");

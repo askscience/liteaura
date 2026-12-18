@@ -19,10 +19,9 @@
 //! offered, so a server is never handed a plugin it cannot talk to.
 //!
 //! In the background the catalogue also keeps the user's plugins in step:
-//! plugins the system lists as defaults (`/usr/share/shiny/default-plugins`)
-//! are installed once, and installed catalogue plugins are updated when the
-//! catalogue has a newer version. A default the user removed is not brought
-//! back.
+//! installed catalogue plugins are updated when the catalogue has a newer
+//! version. Nothing the user did not install arrives on its own: the live
+//! image ships the default apps, and everything else comes from the store.
 //!
 //! A plugin can take over from another one (`replaces = ["radio"]` in its
 //! `plugin.toml`, listed in the index entry): where the replacement is
@@ -57,8 +56,6 @@ pub const DEFAULT_INDEX_URL: &str =
     "https://github.com/askscience/liteaura/releases/download/plugins/index.json";
 /// The archive key, as installed by `liteaura-archive-keyring`.
 pub const DEFAULT_KEYRING: &str = "/usr/share/keyrings/liteaura-archive.gpg";
-/// Plugins a new account gets, one name per line.
-pub const DEFAULT_PLUGINS_FILE: &str = "/usr/share/shiny/default-plugins";
 
 const ALLOWED_HOSTS: [&str; 4] = [
     "askscience.github.io",
@@ -74,8 +71,6 @@ const MAX_STORE_BYTES: u64 = 1024 * 1024;
 const MAX_SCREENSHOT_BYTES: u64 = 4 * 1024 * 1024;
 /// Store bundles and screenshots, by SHA-256 (in the plugins directory).
 const STORE_CACHE_DIR: &str = ".catalog-store";
-/// Remembers which defaults were installed once (in the plugins directory).
-const SEEDED_FILE: &str = ".catalog-seeded.json";
 
 /// Where the catalogue comes from and how it is checked.
 #[derive(Debug, Clone)]
@@ -87,8 +82,7 @@ pub struct Settings {
     pub allow_unsigned: bool,
     /// Development and tests only: accept `file://` URLs and any host.
     pub allow_any_host: bool,
-    pub defaults_file: PathBuf,
-    /// Install defaults and updates in the background
+    /// Update installed plugins in the background
     /// (`SHINY_PLUGIN_AUTO_UPDATE=0` turns it off, e.g. on a developer's
     /// machine running its own builds).
     pub auto_maintain: bool,
@@ -96,7 +90,7 @@ pub struct Settings {
 
 impl Settings {
     /// Production defaults, with `SHINY_PLUGIN_INDEX_URL`,
-    /// `SHINY_PLUGIN_KEYRING` and `SHINY_DEFAULT_PLUGINS_FILE` overrides. A
+    /// `SHINY_PLUGIN_KEYRING` overrides. A
     /// local index (`file://`) is a developer's own build and needs no key.
     pub fn from_env() -> Self {
         let var = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
@@ -108,9 +102,6 @@ impl Settings {
                 .unwrap_or_else(|| DEFAULT_KEYRING.into()),
             allow_unsigned: local,
             allow_any_host: local,
-            defaults_file: var("SHINY_DEFAULT_PLUGINS_FILE")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| DEFAULT_PLUGINS_FILE.into()),
             auto_maintain: !matches!(
                 var("SHINY_PLUGIN_AUTO_UPDATE").as_deref(),
                 Some("0" | "false" | "off")
@@ -326,14 +317,8 @@ fn replaced_installed<'a>(entry: &'a Entry, installed: &HashMap<String, String>)
         .collect()
 }
 
-/// Decide what maintenance does with `entry`, given what is installed, the
-/// system's default list and the defaults this account already had once.
-fn decide(
-    entry: &Entry,
-    installed: &HashMap<String, String>,
-    defaults: &BTreeSet<String>,
-    seeded: &BTreeSet<String>,
-) -> Decision {
+/// Decide what maintenance does with `entry`, given what is installed.
+fn decide(entry: &Entry, installed: &HashMap<String, String>) -> Decision {
     let replaced = replaced_installed(entry, installed);
     match installed.get(&entry.name) {
         // Installed: keep it current (a system copy is the package's
@@ -343,25 +328,8 @@ fn decide(
         Some(_) => Decision::Skip,
         // Takes over from a plugin this server has.
         None if !replaced.is_empty() => Decision::Install,
-        None => {
-            // A predecessor the user removed: its successor stays away too.
-            let removed_predecessor = entry
-                .replaces
-                .iter()
-                .any(|r| seeded.contains(r) && !installed.contains_key(r));
-            if removed_predecessor || seeded.contains(&entry.name) {
-                return Decision::Skip;
-            }
-            // A default this account never had, or the successor of one (an
-            // older default list may still name the plugin it replaces).
-            let default = defaults.contains(&entry.name)
-                || entry.replaces.iter().any(|r| defaults.contains(r));
-            if default {
-                Decision::Install
-            } else {
-                Decision::Skip
-            }
-        }
+        // Not installed: the user's choice, from the store.
+        None => Decision::Skip,
     }
 }
 
@@ -876,7 +844,6 @@ impl Catalog {
         if !state.plugins.is_installed(&entry.name) {
             return;
         }
-        let mut seeded = read_seeded(&plugins_dir);
         // The index entry's list, and the installed manifest's own.
         let mut olds: Vec<String> = entry.replaces.clone();
         for r in state.plugins.replaces_for(&entry.name) {
@@ -906,29 +873,20 @@ impl Catalog {
                 continue;
             }
             match crate::plugins::admin_api::uninstall_plugin(state, old).await {
-                Ok(_) => {
-                    // Counted as had: an older default list naming it must
-                    // not bring it back.
-                    seeded.insert(old.clone());
-                    log_event(&plugins_dir, &format!("catalog-replace-ok old={old} new={}", entry.name));
-                }
+                Ok(_) => log_event(&plugins_dir, &format!("catalog-replace-ok old={old} new={}", entry.name)),
                 Err(error) => log_event(
                     &plugins_dir,
                     &format!("catalog-replace-failed old={old} new={} {error}", entry.name),
                 ),
             }
         }
-        seeded.insert(entry.name.clone());
-        write_seeded(&plugins_dir, &seeded);
     }
 
-    /// Install missing defaults once and update what is behind. Returns what
-    /// it installed or updated.
+    /// Update what is behind and finish takeovers. Returns what it installed
+    /// or updated.
     pub async fn maintain(&self, state: &AppState) -> Result<Vec<String>, String> {
         let index = self.index(false).await?;
         let plugins_dir = PathBuf::from(&state.config.plugins_dir);
-        let mut seeded = read_seeded(&plugins_dir);
-        let defaults = read_defaults(&self.inner.settings.defaults_file);
         let installed: HashMap<String, String> = state
             .plugins
             .list()
@@ -940,25 +898,17 @@ impl Catalog {
             if self.busy(&entry.name) {
                 continue;
             }
-            match decide(entry, &installed, &defaults, &seeded) {
+            match decide(entry, &installed) {
                 Decision::Skip => continue,
                 Decision::Retire => {
                     self.retire_replaced(state, entry).await;
-                    seeded = read_seeded(&plugins_dir);
                     done.push(entry.name.clone());
                     continue;
                 }
                 Decision::Install => {}
             }
             match self.install(state, entry).await {
-                Ok(name) => {
-                    // `install` may have retired replaced plugins and
-                    // recorded them; keep its record.
-                    seeded.extend(read_seeded(&plugins_dir));
-                    seeded.insert(name.clone());
-                    seeded.extend(entry.replaces.iter().cloned());
-                    done.push(name);
-                }
+                Ok(name) => done.push(name),
                 Err(error) => {
                     log_event(
                         &plugins_dir,
@@ -968,13 +918,6 @@ impl Catalog {
                 }
             }
         }
-        // Defaults already present (a live system, an upgrade) count as had.
-        for name in &defaults {
-            if installed.contains_key(name) {
-                seeded.insert(name.clone());
-            }
-        }
-        write_seeded(&plugins_dir, &seeded);
         Ok(done)
     }
 
@@ -1062,31 +1005,6 @@ async fn verify_signature(keyring: &Path, data: &[u8], signature: &[u8]) -> Resu
     }
 }
 
-fn read_defaults(path: &Path) -> BTreeSet<String> {
-    std::fs::read_to_string(path)
-        .unwrap_or_default()
-        .lines()
-        .map(|l| l.split('#').next().unwrap_or("").trim().to_string())
-        .filter(|l| !l.is_empty())
-        .collect()
-}
-
-fn read_seeded(plugins_dir: &Path) -> BTreeSet<String> {
-    std::fs::read(plugins_dir.join(SEEDED_FILE))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
-}
-
-fn write_seeded(plugins_dir: &Path, seeded: &BTreeSet<String>) {
-    if let Ok(json) = serde_json::to_vec_pretty(seeded) {
-        let tmp = plugins_dir.join(format!("{SEEDED_FILE}.new"));
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(tmp, plugins_dir.join(SEEDED_FILE));
-        }
-    }
-}
-
 // ── HTTP ────────────────────────────────────────────────────────────────────
 
 /// GET /api/plugins/catalog — the catalogue with each plugin's state here.
@@ -1168,7 +1086,6 @@ mod tests {
             keyring: DEFAULT_KEYRING.into(),
             allow_unsigned: false,
             allow_any_host: false,
-            defaults_file: DEFAULT_PLUGINS_FILE.into(),
             auto_maintain: false,
         })
     }
@@ -1301,10 +1218,6 @@ mod tests {
         e
     }
 
-    fn names(list: &[&str]) -> BTreeSet<String> {
-        list.iter().map(|s| s.to_string()).collect()
-    }
-
     fn installed(list: &[(&str, &str)]) -> HashMap<String, String> {
         list.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect()
     }
@@ -1348,34 +1261,27 @@ mod tests {
     #[test]
     fn maintenance_takes_over_from_a_replaced_plugin() {
         let music = replacing("music", "0.2.0", None, &["radio"]);
-        let none = BTreeSet::new();
         // Radio installed: install music (which retires radio).
-        assert_eq!(decide(&music, &installed(&[("radio", "0.1.3")]), &none, &none), Decision::Install);
+        assert_eq!(decide(&music, &installed(&[("radio", "0.1.3")])), Decision::Install);
         // Both installed (a takeover cut short): finish it.
-        assert_eq!(
-            decide(&music, &installed(&[("radio", "0.1.3"), ("music", "0.2.0")]), &none, &none),
-            Decision::Retire
-        );
+        assert_eq!(decide(&music, &installed(&[("radio", "0.1.3"), ("music", "0.2.0")])), Decision::Retire);
         // Both installed and music behind: update it (the update retires radio).
-        assert_eq!(
-            decide(&music, &installed(&[("radio", "0.1.3"), ("music", "0.1.0")]), &none, &none),
-            Decision::Install
-        );
+        assert_eq!(decide(&music, &installed(&[("radio", "0.1.3"), ("music", "0.1.0")])), Decision::Install);
         // Takeover done: nothing to do.
-        assert_eq!(decide(&music, &installed(&[("music", "0.2.0")]), &none, &none), Decision::Skip);
-        // A new account whose default list still names radio gets music.
-        assert_eq!(decide(&music, &installed(&[]), &names(&["radio"]), &none), Decision::Install);
-        assert_eq!(decide(&music, &installed(&[]), &names(&["music"]), &none), Decision::Install);
-        // The user removed radio once: music does not arrive on its own.
-        assert_eq!(decide(&music, &installed(&[]), &names(&["radio"]), &names(&["radio"])), Decision::Skip);
-        assert_eq!(decide(&music, &installed(&[]), &names(&["music"]), &names(&["radio"])), Decision::Skip);
-        // Not a default and nothing to replace: left to the user.
-        assert_eq!(decide(&music, &installed(&[("word", "1.0.0")]), &none, &none), Decision::Skip);
-        // A plain plugin behaves as before.
+        assert_eq!(decide(&music, &installed(&[("music", "0.2.0")])), Decision::Skip);
+        // Nothing to replace: left to the user.
+        assert_eq!(decide(&music, &installed(&[])), Decision::Skip);
+        assert_eq!(decide(&music, &installed(&[("word", "1.0.0")])), Decision::Skip);
+    }
+
+    #[test]
+    fn maintenance_only_updates_what_is_installed() {
         let word = offer("word", "0.2.0", None);
-        assert_eq!(decide(&word, &installed(&[("word", "0.1.0")]), &none, &none), Decision::Install);
-        assert_eq!(decide(&word, &installed(&[]), &names(&["word"]), &none), Decision::Install);
-        assert_eq!(decide(&word, &installed(&[]), &names(&["word"]), &names(&["word"])), Decision::Skip);
+        assert_eq!(decide(&word, &installed(&[("word", "0.1.0")])), Decision::Install);
+        assert_eq!(decide(&word, &installed(&[("word", "0.2.0")])), Decision::Skip);
+        assert_eq!(decide(&word, &installed(&[("word", "0.3.0")])), Decision::Skip);
+        // Never installs a plugin the user does not have.
+        assert_eq!(decide(&word, &installed(&[])), Decision::Skip);
     }
 
     #[tokio::test]

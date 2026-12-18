@@ -1,6 +1,6 @@
-# Plugins every LiteAura account gets from the plugin catalogue the first
-# time its server runs (src/plugins/catalog.rs). One name per line. A plugin
-# the user removes later is not installed again.
+# Plugins the live image ships (scripts/build-live-iso.sh installs them from
+# the signed catalogue into the image's system plugin folder). One name per
+# line. No server installs these on its own: the rest is the user's choice.
 browser
 calc
 calculator

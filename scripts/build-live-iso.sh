@@ -242,20 +242,23 @@ stage_app() {
 # The default plugins (packaging/default-plugins) ship in the image, so the
 # live session is complete without a network and an installed system has them
 # for every account. The seeding server installs them from the signed
-# catalogue the way any server does (its background maintenance), then they
-# move to the image's system plugin folder. The catalogue still updates them:
+# catalogue, one request each (no server installs plugins on its own), then
+# they move to the image's system plugin folder. The catalogue still updates them:
 # a newer build installs into the account's own folder and takes precedence.
 seed_live_account() {
     log "seeding the live LiteAura account database and the default plugins"
     # The server that seeds is the one just installed from the repository, so
     # the database carries exactly the migrations of the shipped version.
-    local seed="$BUILD/seed" db="$BUILD/seed/db/shiny.db" pid i missing=""
-    local defaults="$ROOTFS/usr/share/shiny/default-plugins"
+    local seed="$BUILD/seed" db="$BUILD/seed/db/shiny.db" pid i name missing=""
+    local defaults="$REPO/packaging/default-plugins"
     local system="$ROOTFS/usr/lib/shiny/plugins"
     [ -x "$ROOTFS/usr/bin/shiny" ] || die "liteaura is not installed in the image"
-    # The repository's list wins over the packaged one: the image may ship a
-    # list newer than the package it installed.
-    install -m 0644 "$REPO/packaging/default-plugins" "$defaults"
+    # Servers up to 0.5.7 install what this file lists on their own. The
+    # image's list is the one that matches what it ships, so such a server
+    # finds nothing missing (newer servers no longer read it).
+    if [ -e "$ROOTFS/usr/share/shiny/default-plugins" ]; then
+        install -m 0644 "$defaults" "$ROOTFS/usr/share/shiny/default-plugins"
+    fi
     rm -rf "$seed"
     mkdir -p "$seed/home" "$seed/run" "$seed/plugins" "$seed/db"
     # Its own session, so the plugin processes it starts stop with it.
@@ -264,7 +267,7 @@ seed_live_account() {
         LOG_FILE="$seed/shiny.log" WEB_DIR="$ROOTFS/usr/share/shiny/web" \
         PLUGINS_DIR="$seed/plugins" SYSTEM_PLUGINS_DIR="$system" \
         SHINY_PLUGIN_KEYRING="$ROOTFS/usr/share/keyrings/liteaura-archive.gpg" \
-        SHINY_DEFAULT_PLUGINS_FILE="$defaults" \
+        SHINY_PLUGIN_AUTO_UPDATE=0 \
         SHINY_AUTH_ENABLED=false SHINY_LINUX_USERS=false SHINY_HOME_MODE=virtual \
         SUPERTONIC_AUTO_INSTALL=0 WHISPER_AUTO_INSTALL=0 \
         AUTO_START_SUPERTONIC=false AUTO_START_WHISPER=false AUTO_START_QWEN_TTS=false \
@@ -284,7 +287,8 @@ seed_live_account() {
         -d '{"username":"user","password":"live-installer"}' \
         | python3 -c 'import json, sys; r = json.load(sys.stdin); print(r.get("data", r)["token"])') \
         || { kill -- "-$pid" 2>/dev/null || true; die "could not sign in to the seeding server"; }
-    # Maintenance starts 20 s after the server and installs every default.
+    # Ask for each missing default until all are installed (a request made
+    # before the catalogue loads, or while one installs, is asked again).
     for i in $(seq 1 120); do
         missing=$(curl -fsS -H "Authorization: Bearer $token" \
             http://127.0.0.1:18183/api/plugins/catalog 2>/dev/null \
@@ -301,12 +305,22 @@ else:
     print(" ".join(n for n in wanted if n in offered and n not in have))
 ' "$defaults" 2>/dev/null || echo "?")
         [ -z "$missing" ] && break
+        if [ "$missing" != "?" ] && [ "$missing" != "catalogue-not-loaded" ]; then
+            for name in $missing; do
+                curl -fsS -X POST http://127.0.0.1:18183/api/plugins/catalog/install \
+                    -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+                    -d "{\"name\":\"$name\"}" >/dev/null 2>&1 || true
+            done
+        elif [ "$missing" = "catalogue-not-loaded" ]; then
+            curl -fsS -X POST http://127.0.0.1:18183/api/plugins/catalog/refresh \
+                -H "Authorization: Bearer $token" >/dev/null 2>&1 || true
+        fi
         sleep 5
     done
     kill -- "-$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
     [ -z "$missing" ] || { tail -20 "$seed/plugins/install.log" >&2 2>/dev/null; die "default plugins not installed: $missing"; }
-    local dir name count=0
+    local dir count=0
     for dir in "$seed/plugins"/*/; do
         name=$(basename "$dir")
         [ -f "$dir/plugin.toml" ] || continue

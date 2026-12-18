@@ -150,10 +150,9 @@ The bundle needs a `liteaura` package whose voice scripts know about it
 
 The default plugins (`packaging/default-plugins`) come in the image too, so
 the live session is complete without a network. `seed_live_account` starts the
-image's server on a scratch folder with the image's keyring and default list;
-its catalogue maintenance installs every default from the signed catalogue, as
-on any machine (the build installs the repository's list over the packaged
-one, so the image may carry a newer list), and the plugins then move to the image's system plugin folder
+image's server on a scratch folder with the image's keyring and background
+updates off, asks its catalogue to install each default from the signed
+catalogue, and the plugins then move to the image's system plugin folder
 (`/usr/lib/shiny/plugins`, next to the packaged terminal, updates and
 installer). An installed system keeps them for every account. The catalogue
 still updates them: a newer build installs into the account's own plugin
