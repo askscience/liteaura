@@ -195,10 +195,16 @@ pub async fn logout(
     }
 
     let mut response = Json(serde_json::json!({ "success": true })).into_response();
-    let clear = session_cookie_cleared(request_is_https(&headers));
+    let secure = request_is_https(&headers);
+    let clear = session_cookie_cleared(secure);
     response.headers_mut().insert(
         SET_COOKIE,
         HeaderValue::from_str(&clear)
+            .map_err(|_| AppError::Internal("failed to build session cookie".into()))?,
+    );
+    response.headers_mut().append(
+        SET_COOKIE,
+        HeaderValue::from_str(&remote_media_cookie_cleared(secure))
             .map_err(|_| AppError::Internal("failed to build session cookie".into()))?,
     );
     Ok(response)
@@ -206,6 +212,22 @@ pub async fn logout(
 
 /// The `Set-Cookie` that drops the session cookie, mirroring `session_cookie`'s
 /// attributes so the browser matches and removes it.
+fn remote_media_cookie(token: &str, secure: bool) -> String {
+    let mut cookie = format!("{}={token}; Path=/api/; SameSite=Strict; HttpOnly", crate::auth::REMOTE_MEDIA_COOKIE);
+    if secure {
+        cookie.push_str("; Secure");
+    }
+    cookie
+}
+
+fn remote_media_cookie_cleared(secure: bool) -> String {
+    let mut cookie = format!("{}=; Path=/api/; SameSite=Strict; Max-Age=0; HttpOnly", crate::auth::REMOTE_MEDIA_COOKIE);
+    if secure {
+        cookie.push_str("; Secure");
+    }
+    cookie
+}
+
 fn session_cookie_cleared(secure: bool) -> String {
     let mut cookie = "shiny_token=; Path=/; SameSite=Lax; Max-Age=0; HttpOnly".to_string();
     if secure {
@@ -845,10 +867,19 @@ pub async fn login(
             "remote": true,
         }))
         .into_response();
-        let clear = session_cookie_cleared(request_is_https(&headers));
+        let secure = request_is_https(&headers);
+        let clear = session_cookie_cleared(secure);
         response.headers_mut().insert(
             SET_COOKIE,
             HeaderValue::from_str(&clear)
+                .map_err(|_| AppError::Internal("failed to build session cookie".into()))?,
+        );
+        // Media elements (music, video, photos) cannot send the tab's token:
+        // they get this cookie, which counts only for their loads and ends
+        // with the browser session. See `auth::remote_token`.
+        response.headers_mut().append(
+            SET_COOKIE,
+            HeaderValue::from_str(&remote_media_cookie(&token, secure))
                 .map_err(|_| AppError::Internal("failed to build session cookie".into()))?,
         );
         return Ok(response);

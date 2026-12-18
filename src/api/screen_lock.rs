@@ -37,13 +37,8 @@ fn screen_of(req: &Request) -> Screen {
     if local {
         return Screen::local();
     }
-    let token = req
-        .headers()
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .unwrap_or("");
-    Screen::remote(token)
+    let token = crate::auth::remote_token(req.headers()).unwrap_or_default();
+    Screen::remote(&token)
 }
 
 /// Runs after the sign-in check: a locked screen may only reach the lock.

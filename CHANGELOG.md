@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- From another device (Tailscale, the LAN), music, video and other media
+  elements could not load: they cannot send the tab's token, so every
+  stream answered 401 and Music said the track could not be played. A remote
+  login now also sets a media-only cookie that counts just for audio, video
+  and image loads.
+
 ## [0.5.8] - 2026-12-18
 
 ### Changed

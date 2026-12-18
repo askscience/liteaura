@@ -189,7 +189,7 @@ pub async fn resolve_traveler(
     // own, opened with the password (`remote_sessions`): never with the
     // machine's durable token, nor a cookie left from an older sign-in.
     if !local {
-        let Some(id) = auth_header.as_deref().and_then(|t| remote_sessions::global().check(t)) else {
+        let Some(id) = remote_token(headers).and_then(|t| remote_sessions::global().check(&t)) else {
             return Ok(None);
         };
         return sqlx::query_as::<_, Traveler>("SELECT * FROM travelers WHERE id = ?1")
@@ -312,15 +312,65 @@ where
 
 /// Extract the `shiny_token` value from a raw `Cookie` header, if present.
 fn extract_session_cookie(cookie_header: &str) -> Option<String> {
+    cookie_value(cookie_header, "shiny_token")
+}
+
+fn cookie_value(cookie_header: &str, wanted: &str) -> Option<String> {
     cookie_header.split(';').find_map(|part| {
         let (name, value) = part.trim().split_once('=')?;
-        (name == "shiny_token" && !value.is_empty()).then(|| value.to_string())
+        (name == wanted && !value.is_empty()).then(|| value.to_string())
     })
+}
+
+/// The cookie that carries a remote screen's session for media elements.
+pub const REMOTE_MEDIA_COOKIE: &str = "shiny_media";
+
+/// The remote session a request names: its Bearer token, or, for a load by
+/// an `<audio>`, `<video>` or `<img>` element (which cannot send headers),
+/// the remote media cookie. `Sec-Fetch-Dest` is set by the browser and
+/// cannot be forged by a page, so the cookie never authorises a `fetch` or
+/// a form: those still need the tab's own token.
+pub fn remote_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    let bearer = headers
+        .get(AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .filter(|t| !t.is_empty());
+    if let Some(t) = bearer {
+        return Some(t.to_string());
+    }
+    let media = headers
+        .get("sec-fetch-dest")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|d| matches!(d, "audio" | "video" | "image" | "track"));
+    if !media {
+        return None;
+    }
+    headers
+        .get(axum::http::header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|c| cookie_value(c, REMOTE_MEDIA_COOKIE))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_remote_media_cookie_only_counts_for_media_elements() {
+        use axum::http::{HeaderMap, HeaderValue};
+        let mut h = HeaderMap::new();
+        h.insert(axum::http::header::COOKIE, HeaderValue::from_static("a=1; shiny_media=tok; shiny_token=old"));
+        assert_eq!(remote_token(&h), None, "a fetch carries no media destination");
+        h.insert("sec-fetch-dest", HeaderValue::from_static("empty"));
+        assert_eq!(remote_token(&h), None);
+        for dest in ["audio", "video", "image"] {
+            h.insert("sec-fetch-dest", HeaderValue::from_str(dest).unwrap());
+            assert_eq!(remote_token(&h).as_deref(), Some("tok"));
+        }
+        h.insert(AUTHORIZATION, HeaderValue::from_static("Bearer tab"));
+        assert_eq!(remote_token(&h).as_deref(), Some("tab"), "the tab's own token wins");
+    }
 
     fn session_with(token: &str) -> SessionAuth {
         SessionAuth {

@@ -150,6 +150,11 @@ hash.
   loopback, or came through a tunnel, opens an in-memory remote session
   (`r-…` token, kept in the tab's `sessionStorage`, 8 hours idle) and clears
   the cookie; the middleware accepts only those tokens from another device.
+  The same login also sets `shiny_media` (the remote token, `Path=/api/;
+  SameSite=Strict; HttpOnly`, no `Max-Age`) for media elements, which cannot
+  send a header: it counts only when the browser marks the load
+  `Sec-Fetch-Dest: audio|video|image|track` (`auth::remote_token`), never for
+  a `fetch` or a form. Logout clears it.
   Each such session, and the kiosk, has its own server-side screen lock
   (`423 locked` until the password). See [auth API](../api/auth.md).
 - `GET /api/auth/session?token=…` is the **loopback-only** kiosk bootstrap: it
