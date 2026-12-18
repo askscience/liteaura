@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-12-18
+
 ### Changed
 
 - Plugins: the server no longer installs the default plugins on its own. It
