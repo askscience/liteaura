@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
 ### Added
 
 - Plugin builder: in a Rust chat, a plugin from the store opens with its
