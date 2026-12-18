@@ -399,18 +399,26 @@ to drop it (that was the old white flash). The window therefore:
 frame or two late, so two things used to show a blank: the hole cut for a menu
 (round corners, shadow, translucent body) and the edge of a window being
 dragged. The window keeps an `<img class="browser-snapshot">` under the page
-and asks the shell for a picture (`snapshot`):
+all the time and asks the shell for a picture (`snapshot`):
 
-- when something other than a bar's edge strip is cut out of the page: the
-  hole then shows the page's picture. It is retaken when the holes change (at
-  most every 500 ms), when the page finishes loading, and every 1.5 s while a
-  hole lasts (a bar over the window);
+- every 2.5 s while the page is on show, every 1.5 s while a hole lasts (a bar
+  over the window), and 300 ms after the page finishes loading. So a picture
+  is already there when a menu opens;
+- when something other than a bar's edge strip is cut out of the page. A new
+  hole is cut at once over a picture less than 3 s old; over an older one it
+  waits (at most 250 ms) for a new picture, so a menu never opens onto a
+  blank;
 - when the window is pressed for a drag or a resize (`is-dragging`,
   `is-resizing`, `is-tiling-resize`). Once the window has actually moved, the
   page is hidden (`setVisible: false`) and its picture stands in: it is part
   of the window, so it moves in the same frame. Letting go sends the bounds,
-  then shows the page again; the picture goes 300 ms later. A click on the
-  title bar that moves nothing hides nothing.
+  then shows the page again. A click on the title bar that moves nothing
+  hides nothing.
+
+A hidden page keeps its picture, so during a workspace slide the window moves
+with the page's picture in it instead of an empty frame. The window's resize
+grip (`.tile-resize`, Windows layout) is a hole like a bar's edge strip, so it
+stays visible and usable over the page.
 
 The picture is dropped on a tab switch and when a new document starts loading.
 While it stands in, the page is not live: a video keeps its sound and shows

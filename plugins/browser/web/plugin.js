@@ -194,6 +194,16 @@ function occluderHoles() {
   for (const el of browserPopovers()) {
     if (panelOpen(el)) add(el.getBoundingClientRect());
   }
+  // The window's resize grip, in its bottom-right corner over the page. It
+  // never changes, so it is a strip like a bar's edge: the picture under it
+  // is the one kept for the whole page.
+  const grip = tileEl?.querySelector(':scope > .tile-resize');
+  if (grip && grip.offsetParent !== null) {
+    const r = grip.getBoundingClientRect();
+    const before = holes.length;
+    add(r);
+    if (holes.length > before) holes[holes.length - 1].edge = true;
+  }
   // A higher floating window overlapping this one, in the "Windows" layout.
   // Compare by z-index, falling back to DOM order when equal (windows that
   // have never been raised share a z, and the later sibling is painted on top).
@@ -220,10 +230,15 @@ function occluderHoles() {
  * window being dragged. The shell can photograph the page (`snapshot`); the
  * picture is drawn here, in the DOM, under the page:
  *
- *  - a hole shows the page's picture instead of nothing;
- *  - while the window moves or is resized the page itself is hidden and its
- *    picture stands in. The picture is part of the window, so it moves in
- *    the same frame; the live page comes back when the window is let go.
+ *  - a picture is kept under the page all the time, retaken every few
+ *    seconds while the page is on show, so it is already there when a menu
+ *    opens or a workspace slides;
+ *  - a hole shows the page's picture instead of nothing. A new hole waits
+ *    for the picture (briefly) when the one on hand is old;
+ *  - while the window moves, is resized or slides with its workspace, the
+ *    page itself is hidden and its picture stands in. The picture is part of
+ *    the window, so it moves in the same frame; the live page comes back
+ *    when the window is let go.
  */
 let snapEl = null;
 let snapSeq = 0;
@@ -234,9 +249,13 @@ let snapShownFor = null;
 /** The picture stands in for the page (its window is moving). */
 let snapHold = false;
 let snapAskedAt = 0;
+/** When the picture on show was asked for. */
+let snapTakenAt = 0;
+/** A new hole is held back until this time, for a fresh picture to go under it. */
+let snapMaskWaitUntil = 0;
+let snapMaskTimer = null;
 /** The hole list the last picture was asked for. */
 let snapHolesKey = '';
-let snapClearTimer = null;
 let snapWasMoving = false;
 /** Where the page was when its window was pressed, and whether the picture
  *  on show was taken for this move. The page gives way to it only once the
@@ -249,8 +268,12 @@ const SNAP_REFRESH_MS = 500;
 const SNAP_TIMEOUT_MS = 1500;
 /** A picture under a lasting hole (a bar over the window) is retaken this often. */
 const SNAP_STALE_MS = 1500;
-/** The picture stays this long under the page that has just come back. */
-const SNAP_LINGER_MS = 300;
+/** The picture under a page with no hole is retaken this often. */
+const SNAP_IDLE_MS = 2500;
+/** A picture this recent goes under a new hole at once. */
+const SNAP_FRESH_MS = 3000;
+/** The longest a new hole waits for its picture. */
+const SNAP_MASK_WAIT_MS = 250;
 
 /** This window is being dragged or resized (desktop/interactions.js, layout.js). */
 function windowMoving() {
@@ -276,12 +299,14 @@ function requestSnapshot(tab, force = false) {
 
 /** Drop the picture now: the page it shows is gone or has changed. */
 function clearSnapshot() {
-  clearTimeout(snapClearTimer);
-  snapClearTimer = null;
   snapPending = null;
   snapShownFor = null;
   snapForMove = false;
   snapHolesKey = '';
+  snapTakenAt = 0;
+  snapMaskWaitUntil = 0;
+  clearTimeout(snapMaskTimer);
+  snapMaskTimer = null;
   if (snapEl) {
     snapEl.hidden = true;
     snapEl.removeAttribute('src');
@@ -292,16 +317,6 @@ function clearSnapshot() {
   }
 }
 
-/** Drop the picture once the page has been back over it for a moment. */
-function clearSnapshotSoon() {
-  if (snapClearTimer || !snapShownFor) return;
-  snapClearTimer = setTimeout(() => {
-    snapClearTimer = null;
-    if (snapHold || windowMoving() || snapHolesKey) return;
-    clearSnapshot();
-  }, SNAP_LINGER_MS);
-}
-
 /** The shell's answer to `snapshot`. */
 function onSnapshot(tab, event) {
   const asked = snapPending;
@@ -309,16 +324,15 @@ function onSnapshot(tab, event) {
   snapPending = null;
   if (!event.ok || typeof event.url !== 'string' || !event.url) return;
   if (!snapEl || tab.id !== activeTabId || !tab.native) return;
-  // Asked for a drag that is over, or a menu that has closed: not needed.
-  if (!windowMoving() && !snapHolesKey) return;
   const img = snapEl;
   const show = () => {
     if (img !== snapEl || tab.id !== activeTabId || !tab.native) return;
-    clearTimeout(snapClearTimer);
-    snapClearTimer = null;
     img.hidden = false;
     snapShownFor = tab.id;
+    snapTakenAt = asked.at;
     snapForMove = windowMoving();
+    // A hole held back for this picture can be cut now.
+    snapMaskWaitUntil = 0;
     requestSync();
   };
   // The picture is in native pixels; it is drawn at the size the page had.
@@ -357,8 +371,9 @@ function syncNativeTab(tab) {
       snapHold = true;
     }
   }
+  // A hidden page keeps its picture: a workspace slide moves it with the
+  // window, and it is there again when the page comes back.
   const wanted = nativeShouldShow(tab);
-  if (!wanted && snapShownFor) clearSnapshot();
   const show = wanted && !snapHold;
   if (!show) {
     if (lastNativeVisible !== false) {
@@ -378,7 +393,27 @@ function syncNativeTab(tab) {
   }
   const holes = occluderHoles();
   const holesKey = holes.map(holeKey).join(';');
-  if (holesKey !== lastNativeHoles) {
+  // Something other than a bar's edge strip is cut out of the page: a menu,
+  // a popover, a higher window. A new cut goes ahead at once over a recent
+  // picture; over an old one (or none) it waits a moment for a new picture,
+  // so the menu never opens onto a blank.
+  const now = Date.now();
+  const cutKey = holes.filter((h) => !h.edge).map(holeKey).join(';');
+  if (!cutKey) {
+    snapHolesKey = '';
+    snapMaskWaitUntil = 0;
+  } else if (cutKey !== snapHolesKey) {
+    snapHolesKey = cutKey;
+    const fresh = snapShownFor === tab.id && now - snapTakenAt < SNAP_FRESH_MS;
+    requestSnapshot(tab, true);
+    if (!fresh && snapPending) {
+      snapMaskWaitUntil = now + SNAP_MASK_WAIT_MS;
+      clearTimeout(snapMaskTimer);
+      snapMaskTimer = setTimeout(requestSync, SNAP_MASK_WAIT_MS + 5);
+    }
+  }
+  const waiting = snapMaskWaitUntil > now;
+  if (holesKey !== lastNativeHoles && !waiting) {
     lastNativeHoles = holesKey;
     nativeSend({ op: 'setMask', id: tab.id, holes });
   }
@@ -387,23 +422,13 @@ function syncNativeTab(tab) {
     lastNativeVisible = true;
     nativeSend({ op: 'setVisible', id: tab.id, visible: true });
   }
-  // The picture under the page: asked for as the window starts to move, and
-  // whenever something other than a bar's edge strip is cut out of the page.
-  const cutKey = holes.filter((h) => !h.edge).map(holeKey).join(';');
+  // Keep the picture up to date: as the window starts to move, more often
+  // under a lasting hole (a bar over the window), and now and then otherwise.
   if (moving) {
     requestSnapshot(tab, !snapWasMoving);
-  } else if (cutKey) {
-    if (cutKey !== snapHolesKey || snapShownFor !== tab.id) {
-      const first = !snapHolesKey;
-      snapHolesKey = cutKey;
-      requestSnapshot(tab, first);
-    } else if (Date.now() - snapAskedAt > SNAP_STALE_MS && !document.hidden) {
-      // The hole stays (a bar over the window): keep up with the page.
-      requestSnapshot(tab);
-    }
-  } else {
-    snapHolesKey = '';
-    clearSnapshotSoon();
+  } else if (!document.hidden) {
+    const every = cutKey ? SNAP_STALE_MS : SNAP_IDLE_MS;
+    if (snapShownFor !== tab.id || now - snapAskedAt > every) requestSnapshot(tab);
   }
   snapWasMoving = moving;
 }
@@ -3277,7 +3302,9 @@ window.__liteauraViewEvent = function (event) {
       void loginAssist?.pageLoaded(tab);
       tab.loaded = true;
       // The picture taken while it loaded shows a half-drawn page.
-      if (tab.id === activeTabId && snapHolesKey) requestSnapshot(tab, true);
+      if (tab.id === activeTabId) setTimeout(() => {
+        if (tab.id === activeTabId) requestSnapshot(tab, true);
+      }, 300);
       clearWatchdog(tab);
       recordVisit(tab);
       applyTabZoom(tab, { reload: true });

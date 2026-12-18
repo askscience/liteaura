@@ -8,8 +8,10 @@
   the edge of a window being dragged. The shell photographs the page (new
   `snapshot` view op, `viewSnapshot` capability) and the window draws the
   picture under it: a menu's round corners show the page, and while a window
-  moves or is resized the picture stands in for the page and moves in the same
-  frame. Needs the new shell; with an older one nothing changes.
+  moves, is resized or slides to another workspace the picture stands in for
+  the page and moves in the same frame. A picture is kept ready under the page,
+  so a menu opens straight onto it. The window's resize grip shows over the
+  page again. Needs the new shell; with an older one nothing changes.
 
 ### Changed
 
