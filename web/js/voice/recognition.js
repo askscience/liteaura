@@ -777,6 +777,9 @@ async function ensureWhisperReady(lang, initial) {
           type: 'info',
         },
       }));
+    } else if (whisperModel !== 'small' && hasWhisperModel(status, 'small')) {
+      // The live image ships only the small model: use it, download nothing.
+      whisperModel = 'small';
     } else {
       // Fresh checkout: fetch the bundled tiny model rather than going silent.
       whisperModel = 'tiny';

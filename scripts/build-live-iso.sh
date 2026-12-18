@@ -489,23 +489,23 @@ verify_package() {
         || die "liteaura is not installed in the image (status: ${status:-missing})"
 }
 
-# The speech engines, ready to run offline: faster-whisper with its small model
-# (much better than tiny outside English) and Supertonic 3. The voice
+# The speech engines, ready to run offline: faster-whisper with its tiny model
+# (the model the app expects by default) and Supertonic 3. The voice
 # helpers find them under /opt/liteaura/voice and link the models into each
 # user's data; the installer drops them for tiers without speech, and
 # Settings › Voice downloads them again. The models come from this machine
-# (WHISPER_SMALL_DIR, SUPERTONIC_MODEL_DIR) so the build fetches nothing
+# (WHISPER_TINY_DIR, SUPERTONIC_MODEL_DIR) so the build fetches nothing
 # twice; the packages are pip-installed inside the image, for its Python.
 stage_voice() {
     local bundle="$ROOTFS/opt/liteaura/voice" vlog="$BUILD/voice-install.log"
-    local small="${WHISPER_SMALL_DIR:-$REPO/data/whisper-models/faster-whisper-small}"
+    local tiny="${WHISPER_TINY_DIR:-$REPO/data/whisper-models/faster-whisper-tiny}"
     local tonic="${SUPERTONIC_MODEL_DIR:-$HOME/.cache/supertonic3}"
-    [ -f "$small/model.bin" ] || die "faster-whisper small model not found in $small (set WHISPER_SMALL_DIR)"
+    [ -f "$tiny/model.bin" ] || die "faster-whisper tiny model not found in $tiny (set WHISPER_TINY_DIR)"
     [ -f "$tonic/onnx/vocoder.onnx" ] || die "Supertonic 3 model not found in $tonic (set SUPERTONIC_MODEL_DIR)"
-    log "staging the speech engines (faster-whisper small, Supertonic 3)"
+    log "staging the speech engines (faster-whisper tiny, Supertonic 3)"
     rm -rf "$bundle"
     install -d "$bundle/models/whisper" "$bundle/models/supertonic3"
-    cp -a "$small" "$bundle/models/whisper/faster-whisper-small"
+    cp -a "$tiny" "$bundle/models/whisper/faster-whisper-tiny"
     local part
     for part in config.json onnx voice_styles LICENSE README.md; do
         [ -e "$tonic/$part" ] && cp -a "$tonic/$part" "$bundle/models/supertonic3/"

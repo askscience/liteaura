@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Voice: when the chosen whisper model is missing but the small one is there,
+  the page uses the small model instead of downloading tiny.
+
+### Live image
+
+- The ISO carries the faster-whisper tiny model (the app's default) instead
+  of small: about 400 MB less, and dictation works offline with the 0.5.7
+  package.
+
 ## [0.5.7] - 2026-12-17
 
 ### Live image

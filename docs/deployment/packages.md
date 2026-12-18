@@ -134,14 +134,15 @@ speech models.
 The speech engines come ready, so voice works in the live session without a
 network: `stage_voice` pip-installs faster-whisper and Supertonic into
 virtualenvs under `/opt/liteaura/voice/` (inside the image, for its Python)
-and copies the faster-whisper **small** model (far better than tiny outside
-English) and the **Supertonic 3** model from the build machine
-(`WHISPER_SMALL_DIR`, default `data/whisper-models/faster-whisper-small`;
-`SUPERTONIC_MODEL_DIR`, default `~/.cache/supertonic3`). `voice/start_whisper.sh` and
+and copies the faster-whisper **tiny** model (the app's default) and the
+**Supertonic 3** model from the build machine (`WHISPER_TINY_DIR`, default
+`data/whisper-models/faster-whisper-tiny`; `SUPERTONIC_MODEL_DIR`, default
+`~/.cache/supertonic3`). `voice/start_whisper.sh` and
 `voice/start_supertonic.sh` use these engines when the account has none of its
 own and link the models, read-only, into the account's data
-(`data/whisper-models/faster-whisper-small`, `~/.cache/supertonic3`); with
-only the small model there, whisper uses it and fetches no tiny. The
+(`data/whisper-models/`, `~/.cache/supertonic3`). Every bundled whisper model
+is linked; an image that carried only the small model would use it and fetch
+no tiny (the page does the same in releases after 0.5.7). The
 installer deletes `/opt/liteaura/voice` for the tiers without speech ("No
 slop" and "Text only"); Settings › Voice installs the engines again when asked.
 The bundle needs a `liteaura` package whose voice scripts know about it
