@@ -115,10 +115,15 @@ void liteaura_qt_view_visible(const char *id, int visible);
 void liteaura_qt_view_mask(const char *id, const char *holes_json);
 /// Take a picture of a page view as it is on screen now, without its holes.
 /// Answered through the view callback as kind `snapshot`, payload
-/// `{token, ok, url}`: `url` is a `data:` JPEG in the view's native pixels.
+/// `{token, ok, w, h, version, ...}` in the view's native pixels, one of:
+///  - `url`: the whole picture, a `data:` JPEG (asked with `full`, the first
+///    time, after a resize, or when most of the page changed);
+///  - `from` + `tiles`: `[{x, y, url}]`, the 128 px squares that changed
+///    since picture `from`, to draw over it;
+///  - `same`: nothing changed since picture `from`.
 /// The app draws it under the view, so a hole shows the page rather than a
 /// blank, and stands in for the page while its window is dragged.
-void liteaura_qt_view_snapshot(const char *id, const char *token);
+void liteaura_qt_view_snapshot(const char *id, const char *token, int full);
 void liteaura_qt_view_back(const char *id);
 void liteaura_qt_view_forward(const char *id);
 void liteaura_qt_view_reload(const char *id);

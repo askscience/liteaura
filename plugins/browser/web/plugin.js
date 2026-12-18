@@ -240,7 +240,10 @@ function occluderHoles() {
  *    the window, so it moves in the same frame; the live page comes back
  *    when the window is let go.
  */
+/** A `<canvas>`: the picture is drawn whole, or square by square where it changed. */
 let snapEl = null;
+/** The shell's number for the picture on the canvas; `''` when there is none. */
+let snapVersion = '';
 let snapSeq = 0;
 /** The request the shell has not answered yet: `{token, tabId, w, h, at}`. */
 let snapPending = null;
@@ -294,7 +297,9 @@ function requestSnapshot(tab, force = false) {
   snapSeq += 1;
   snapPending = { token: `s${snapSeq}`, tabId: tab.id, w: rect.w, h: rect.h, at: now };
   snapAskedAt = now;
-  nativeSend({ op: 'snapshot', id: tab.id, token: snapPending.token });
+  // With a picture on the canvas the shell sends only what changed since.
+  const full = !snapVersion || snapShownFor !== tab.id;
+  nativeSend({ op: 'snapshot', id: tab.id, token: snapPending.token, full });
 }
 
 /** Drop the picture now: the page it shows is gone or has changed. */
@@ -307,40 +312,93 @@ function clearSnapshot() {
   snapMaskWaitUntil = 0;
   clearTimeout(snapMaskTimer);
   snapMaskTimer = null;
-  if (snapEl) {
-    snapEl.hidden = true;
-    snapEl.removeAttribute('src');
-  }
+  snapVersion = '';
+  if (snapEl) snapEl.hidden = true;
   if (snapHold) {
     snapHold = false;
     requestSync();
   }
 }
 
-/** The shell's answer to `snapshot`. */
+/** Decode a `data:` JPEG for the canvas. */
+function loadSnapPart(url) {
+  const img = new Image();
+  img.src = url;
+  return (typeof img.decode === 'function' ? img.decode() : Promise.resolve()).then(() => img);
+}
+
+/**
+ * The shell's answer to `snapshot`: the whole picture (`url`), the squares
+ * that changed since picture `from` (`tiles`), or `same`. Squares only go on
+ * the picture they were cut from; otherwise the next request asks for a
+ * whole one.
+ */
 function onSnapshot(tab, event) {
   const asked = snapPending;
   if (!asked || event.token !== asked.token) return;
-  snapPending = null;
-  if (!event.ok || typeof event.url !== 'string' || !event.url) return;
-  if (!snapEl || tab.id !== activeTabId || !tab.native) return;
-  const img = snapEl;
+  // The request stays pending until its picture is drawn, so the next one is
+  // cut from the picture on the canvas.
+  const done = () => { if (snapPending === asked) snapPending = null; };
+  if (!event.ok || !snapEl || tab.id !== activeTabId || !tab.native) {
+    done();
+    return;
+  }
+  const canvas = snapEl;
+  const version = event.version == null ? '' : String(event.version);
+  const tiles = Array.isArray(event.tiles) ? event.tiles : null;
+  const whole = typeof event.url === 'string' && event.url;
+  if (!whole && (event.same || tiles)) {
+    if (!snapVersion || String(event.from) !== snapVersion || snapShownFor !== tab.id) {
+      snapVersion = '';
+      done();
+      return;
+    }
+  } else if (!whole) {
+    done();
+    return;
+  }
   const show = () => {
-    if (img !== snapEl || tab.id !== activeTabId || !tab.native) return;
-    img.hidden = false;
+    done();
+    if (canvas !== snapEl || tab.id !== activeTabId || !tab.native) return;
+    canvas.hidden = false;
     snapShownFor = tab.id;
     snapTakenAt = asked.at;
+    snapVersion = version;
     snapForMove = windowMoving();
     // A hole held back for this picture can be cut now.
     snapMaskWaitUntil = 0;
     requestSync();
   };
-  // The picture is in native pixels; it is drawn at the size the page had.
-  img.style.width = `${asked.w}px`;
-  img.style.height = `${asked.h}px`;
-  img.src = event.url;
-  if (typeof img.decode === 'function') img.decode().then(show, show);
-  else show();
+  if (event.same) {
+    show();
+    return;
+  }
+  const parts = whole ? [{ x: 0, y: 0, url: event.url }] : tiles;
+  Promise.all(parts.map((part) => loadSnapPart(part.url).then((img) => ({ part, img }))))
+    .then((loaded) => {
+      if (canvas !== snapEl) {
+        done();
+        return;
+      }
+      if (!whole && String(event.from) !== snapVersion) {
+        snapVersion = '';
+        done();
+        return;
+      }
+      const ctx = canvas.getContext('2d');
+      if (whole) {
+        canvas.width = Number(event.w) || loaded[0].img.naturalWidth;
+        canvas.height = Number(event.h) || loaded[0].img.naturalHeight;
+      }
+      for (const { part, img } of loaded) ctx.drawImage(img, Number(part.x) || 0, Number(part.y) || 0);
+      // The picture is in native pixels; it is drawn at the size the page had.
+      canvas.style.width = `${asked.w}px`;
+      canvas.style.height = `${asked.h}px`;
+      show();
+    }, () => {
+      snapVersion = '';
+      done();
+    });
 }
 
 /** Round a rect to whole logical pixels, the way the shell keys updates. */
@@ -1357,11 +1415,9 @@ function buildViewport() {
   wrap.appendChild(frameWrapEl);
 
   // The native page's picture, under everything else in the viewport.
-  snapEl = document.createElement('img');
+  snapEl = document.createElement('canvas');
   snapEl.className = 'browser-snapshot';
-  snapEl.alt = '';
   snapEl.hidden = true;
-  snapEl.draggable = false;
   snapEl.setAttribute('aria-hidden', 'true');
   frameWrapEl.appendChild(snapEl);
 

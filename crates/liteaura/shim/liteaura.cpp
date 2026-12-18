@@ -2405,48 +2405,143 @@ void liteaura_qt_view_mask(const char *id, const char *holes_json) {
 // takes the item's own content, so the holes cut by its layer effect are not
 // in it. Encoding a full-screen page takes tens of milliseconds: it runs on a
 // pool thread, and the answer is queued back to the GUI thread.
-void liteaura_qt_view_snapshot(const char *id, const char *token) {
+// The last picture of each page the app holds, so the next one can send only
+// what changed. Main thread only.
+struct SnapBase {
+    QImage image;
+    quint64 version = 0;
+};
+static QHash<QString, SnapBase> g_snap_base;
+static quint64 g_snap_version = 0;
+
+// A picture is compared in squares of this many pixels (a multiple of JPEG's
+// 8 px blocks, so a square's edges line up with its blocks).
+static constexpr int kSnapTile = 128;
+// Past this share of changed squares, one whole picture is smaller and faster
+// to draw than many squares.
+static constexpr double kSnapFullShare = 0.5;
+
+static QString snap_jpeg(const QImage &image) {
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    if (!image.save(&buffer, "JPEG", 88)) return QString();
+    return QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(bytes.toBase64());
+}
+
+void liteaura_qt_view_snapshot(const char *id, const char *token, int full) {
     if (!g_ctx || !id) return;
     const QString key = QString::fromUtf8(id);
     const QString tok = QString::fromUtf8(token ? token : "");
-    auto answer = [key, tok](const QString &url) {
-        const QJsonObject result{
-            {QStringLiteral("token"), tok},
-            {QStringLiteral("ok"), !url.isEmpty()},
-            {QStringLiteral("url"), url},
-        };
+    auto fail = [key, tok]() {
+        const QJsonObject result{{QStringLiteral("token"), tok}, {QStringLiteral("ok"), false}};
         emit_view(key, "snapshot",
                   QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact)));
     };
     auto *view = qobject_cast<QQuickItem *>(g_ctx->children.value(key));
     if (!view || !view->isVisible() || view->width() < 1 || view->height() < 1) {
-        answer(QString());
+        fail();
         return;
     }
     QSharedPointer<QQuickItemGrabResult> grab = view->grabToImage();
     if (!grab) {
-        answer(QString());
+        fail();
         return;
     }
+    // The base the window holds: none when it asks for the whole picture.
+    if (full) g_snap_base.remove(key);
+    const SnapBase base = g_snap_base.value(key);
     // The result must outlive this call, but the slot must not own it (the
     // connection lives on the result: see `bar_tick`). A heap holder does,
     // freed by a queued call once the signal has returned.
     auto *holder = new QSharedPointer<QQuickItemGrabResult>(grab);
-    QObject::connect(grab.data(), &QQuickItemGrabResult::ready, qApp, [holder, answer]() {
-        const QImage image = (*holder)->image().convertToFormat(QImage::Format_RGB32);
+    QObject::connect(grab.data(), &QQuickItemGrabResult::ready, qApp, [holder, key, tok, base, fail]() {
+        const QImage grabbed = (*holder)->image();
         QMetaObject::invokeMethod(qApp, [holder]() { delete holder; }, Qt::QueuedConnection);
-        if (image.isNull()) {
-            answer(QString());
+        if (grabbed.isNull()) {
+            fail();
             return;
         }
-        QThreadPool::globalInstance()->start([image, answer]() {
-            QByteArray bytes;
-            QBuffer buffer(&bytes);
-            buffer.open(QIODevice::WriteOnly);
-            QString url;
-            if (image.save(&buffer, "JPEG", 88))
-                url = QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(bytes.toBase64());
-            QMetaObject::invokeMethod(qApp, [answer, url]() { answer(url); }, Qt::QueuedConnection);
+        // Everything heavy (the comparison and the JPEGs) runs off the UI thread.
+        QThreadPool::globalInstance()->start([grabbed, key, tok, base, fail]() {
+            const QImage image = grabbed.convertToFormat(QImage::Format_RGB32);
+            const int w = image.width(), h = image.height();
+            QJsonObject result{
+                {QStringLiteral("token"), tok},
+                {QStringLiteral("ok"), true},
+                {QStringLiteral("w"), w},
+                {QStringLiteral("h"), h},
+            };
+            bool whole = base.version == 0 || base.image.size() != image.size();
+            QJsonArray tiles;
+            if (!whole) {
+                // Compare square by square, row by row; only changed squares go.
+                QVector<QRect> changed;
+                int total = 0;
+                for (int ty = 0; ty < h; ty += kSnapTile) {
+                    const int th = qMin(kSnapTile, h - ty);
+                    for (int tx = 0; tx < w; tx += kSnapTile) {
+                        const int tw = qMin(kSnapTile, w - tx);
+                        ++total;
+                        for (int y = ty; y < ty + th; ++y) {
+                            const uchar *a = image.constScanLine(y) + tx * 4;
+                            const uchar *b = base.image.constScanLine(y) + tx * 4;
+                            if (memcmp(a, b, size_t(tw) * 4) != 0) {
+                                changed.append(QRect(tx, ty, tw, th));
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (changed.isEmpty()) {
+                    // The page has not changed: nothing to send or to draw.
+                    result.insert(QStringLiteral("same"), true);
+                    result.insert(QStringLiteral("from"), QString::number(base.version));
+                    result.insert(QStringLiteral("version"), QString::number(base.version));
+                    QMetaObject::invokeMethod(qApp, [key, result]() {
+                        emit_view(key, "snapshot",
+                                  QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact)));
+                    }, Qt::QueuedConnection);
+                    return;
+                }
+                if (changed.size() > total * kSnapFullShare) {
+                    whole = true;
+                } else {
+                    for (const QRect &r : changed) {
+                        const QString url = snap_jpeg(image.copy(r));
+                        if (url.isEmpty()) {
+                            whole = true;
+                            break;
+                        }
+                        tiles.append(QJsonObject{
+                            {QStringLiteral("x"), r.x()},
+                            {QStringLiteral("y"), r.y()},
+                            {QStringLiteral("url"), url},
+                        });
+                    }
+                }
+            }
+            if (whole) {
+                const QString url = snap_jpeg(image);
+                if (url.isEmpty()) {
+                    QMetaObject::invokeMethod(qApp, fail, Qt::QueuedConnection);
+                    return;
+                }
+                result.insert(QStringLiteral("url"), url);
+            } else {
+                result.insert(QStringLiteral("from"), QString::number(base.version));
+                result.insert(QStringLiteral("tiles"), tiles);
+            }
+            QMetaObject::invokeMethod(qApp, [key, image, result]() mutable {
+                // The page may have closed meanwhile: then nothing is kept.
+                if (!g_ctx || !g_ctx->children.contains(key)) return;
+                SnapBase &next = g_snap_base[key];
+                next.image = image;
+                next.version = ++g_snap_version;
+                result.insert(QStringLiteral("version"), QString::number(next.version));
+                emit_view(key, "snapshot",
+                          QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Compact)));
+            }, Qt::QueuedConnection);
         });
     });
 }
@@ -2703,6 +2798,7 @@ void liteaura_qt_view_close(const char *id) {
     g_finding.remove(key);
     g_page_fullscreen.remove(key);
     g_printing.remove(key);
+    g_snap_base.remove(key);
     if (QObject *view = g_ctx->children.take(key)) {
         view->deleteLater();
     }

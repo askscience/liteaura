@@ -57,8 +57,8 @@ impl ViewHost for QtHost {
         shim::view_run_js(id, token, script);
     }
 
-    fn snapshot(&mut self, id: &str, token: &str) {
-        shim::view_snapshot(id, token);
+    fn snapshot(&mut self, id: &str, token: &str, full: bool) {
+        shim::view_snapshot(id, token, full);
     }
 
     fn find(&mut self, id: &str, text: &str, backwards: bool, case_sensitive: bool) {

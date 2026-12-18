@@ -289,10 +289,15 @@ on a `browser_bookmark*` assistant action.
 focused element: `Cut` / `Copy` / `Paste` / `SelectAll`), and `runJs` (`token`,
 `script` — evaluate a script in the page and answer with a `page-js` view event
 carrying the same token and the result; the password manager's fill/read go
-through `runPageJs`), and `snapshot` (`token`: a picture of the page as it is on
-screen, without its holes, answered by a `snapshot` view event `{token, ok,
-url}` whose `url` is a `data:` JPEG in native pixels; only when
-`__liteauraCaps.viewSnapshot` is set). `setMask` (`holes`) is input only: the
+through `runPageJs`), and `snapshot` (`token`, `full`: a picture of the page as
+it is on screen, without its holes, in native pixels; only when
+`__liteauraCaps.viewSnapshot` is set). The `snapshot` view event `{token, ok, w,
+h, version}` carries one of: `url`, the whole picture as a `data:` JPEG (asked
+with `full`, the first time, after a resize, or when more than half the page
+changed); `from` + `tiles` (`[{x, y, url}]`), the 128 px squares that changed
+since picture `from`; or `same`, nothing changed since `from`. The shell
+compares the picture with the last one off the UI thread and keeps one per
+page. `setMask` (`holes`) is input only: the
 app view is drawn above the page.
 
 ## Find, zoom and print
@@ -399,7 +404,11 @@ to drop it (that was the old white flash). The window therefore:
 frame or two late, so two things used to show a blank: the hole cut for a menu
 (round corners, shadow, translucent body) and the edge of a window being
 dragged. The window keeps an `<img class="browser-snapshot">` under the page
-all the time and asks the shell for a picture (`snapshot`):
+all the time, a `<canvas>`, and asks the shell for a picture (`snapshot`). The
+first one is whole; after that the shell sends only the squares that changed,
+or nothing when the page is still, so a page at rest costs a comparison and
+no picture at all. Squares are drawn only on the picture they were cut from;
+otherwise the next request asks for a whole one (`full`). It is asked for:
 
 - every 2.5 s while the page is on show, every 1.5 s while a hole lasts (a bar
   over the window), and 300 ms after the page finishes loading. So a picture

@@ -11,7 +11,10 @@
   moves, is resized or slides to another workspace the picture stands in for
   the page and moves in the same frame. A picture is kept ready under the page,
   so a menu opens straight onto it. The window's resize grip shows over the
-  page again. Needs the new shell; with an older one nothing changes.
+  page again. After the first picture the shell sends only the squares of the
+  page that changed (or nothing, when it is still): about a tenth of the data
+  for a page with a clock, none for a page at rest. Needs the new shell; with
+  an older one nothing changes.
 
 ### Changed
 

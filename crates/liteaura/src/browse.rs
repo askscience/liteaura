@@ -154,10 +154,13 @@ pub enum Command {
     /// A picture of the page as it is on screen, for the app to draw under
     /// it: a hole then shows the page instead of a blank, and the picture
     /// stands in for the page while its window moves. Answered by a
-    /// `snapshot` view event `{token, ok, url}`.
+    /// `snapshot` view event: the whole picture, only the parts that changed
+    /// since the last one, or `same` (see `liteaura_qt_view_snapshot`).
+    /// `full` asks for the whole picture: the window has none to update.
     Snapshot {
         id: String,
         token: String,
+        full: bool,
     },
     /// Find `text` in the page with the engine's own find (every match
     /// highlighted, the active one scrolled to). The same text again steps to
@@ -262,6 +265,7 @@ impl Command {
                     .and_then(Value::as_str)
                     .unwrap_or_default()
                     .to_string(),
+                full: value.get("full").and_then(Value::as_bool).unwrap_or(false),
             },
             "find" => Self::Find {
                 id,
@@ -448,7 +452,7 @@ pub trait ViewHost {
     fn paste(&mut self, id: &str, text: &str);
     fn action(&mut self, id: &str, verb: &str);
     fn run_js(&mut self, id: &str, token: &str, script: &str);
-    fn snapshot(&mut self, id: &str, token: &str);
+    fn snapshot(&mut self, id: &str, token: &str, full: bool);
     fn find(&mut self, id: &str, text: &str, backwards: bool, case_sensitive: bool);
     fn zoom(&mut self, id: &str, factor: f64);
     fn print(&mut self, id: &str, path: &str);
@@ -575,9 +579,9 @@ impl<H: ViewHost> Views<H> {
                     self.host.run_js(&id, &token, &script);
                 }
             }
-            Command::Snapshot { id, token } => {
+            Command::Snapshot { id, token, full } => {
                 if self.live.contains(&id) {
-                    self.host.snapshot(&id, &token);
+                    self.host.snapshot(&id, &token, full);
                 } else {
                     // The window waits for an answer; a closed tab gets one.
                     self.bus.push_event(json!({
@@ -729,8 +733,8 @@ mod tests {
         fn run_js(&mut self, id: &str, token: &str, script: &str) {
             self.calls.push(format!("runJs {id} {token} {script}"));
         }
-        fn snapshot(&mut self, id: &str, token: &str) {
-            self.calls.push(format!("snapshot {id} {token}"));
+        fn snapshot(&mut self, id: &str, token: &str, full: bool) {
+            self.calls.push(format!("snapshot {id} {token} {full}"));
         }
         fn find(&mut self, id: &str, text: &str, backwards: bool, case_sensitive: bool) {
             self.calls.push(format!("find {id} {text:?} {backwards} {case_sensitive}"));
@@ -993,11 +997,13 @@ mod tests {
         let bus = ViewBus::new();
         bus.handle_ipc(r#"liteaura:view:{"op":"open","id":"t1","url":"https://a/","visible":true}"#);
         bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t1","token":"s1"}"#);
+        bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t1","token":"s3","full":true}"#);
         bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t9","token":"s2"}"#);
         let mut views = Views::new(bus, RecordingHost::default());
         let mut evaluated = Vec::new();
         views.pump(|js| evaluated.push(js.to_string()));
-        assert!(views.host.calls.contains(&"snapshot t1 s1".to_string()));
+        assert!(views.host.calls.contains(&"snapshot t1 s1 false".to_string()));
+        assert!(views.host.calls.contains(&"snapshot t1 s3 true".to_string()));
         assert!(!views.host.calls.iter().any(|call| call.contains("t9")));
         assert_eq!(evaluated.len(), 1);
         assert!(evaluated[0].contains(r#""token":"s2""#) && evaluated[0].contains(r#""ok":false"#));
