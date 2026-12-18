@@ -18,8 +18,10 @@ big, within the sizes each widget allows.
 
 - **Desktop.** `#desk-widgets` sits in `#app` just before `#tile-grid`, at the
   same level, so windows cover it. Cells are 92 px with 14 px gaps; the
-  number of columns and rows follows the screen. A workspace that holds a
-  window hides the layer (`is-covered`) and the widgets stop polling. On a
+  number of columns and rows follows the screen. In the free "Windows"
+  layout the widgets stay under the windows; with tiles, or a fullscreen
+  window, a workspace that holds a window hides the layer (`is-covered`) and
+  the widgets stop polling. On a
   smaller screen than the one a layout was made on, widgets that no longer
   fit flow into the first free spot (`arrange()`): a view, the stored layout
   is not rewritten.

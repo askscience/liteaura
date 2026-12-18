@@ -30,7 +30,7 @@ import { loadPluginCatalog, t } from '../i18n.js';
 import { openPluginWith } from '../pluginNotify.js';
 import { openContextMenu } from '../contextMenu.js';
 import { getWidgetStore, setWidgetStore } from '../preferences.js';
-import { activeWorkspaceIndex, getWorkspacesList, workspaceCount, workspacesEnabled } from '../desktop.js';
+import { activeWorkspaceIndex, getLayout, getWorkspacesList, hasFullscreenWindow, workspaceCount, workspacesEnabled } from '../desktop.js';
 import { CORE_WIDGETS } from './coreWidgets.js';
 import {
   allowedSizes, arrange, cellsIn, defaultSize, firstFree, fits, itemsIn, maxSize, nearestSize,
@@ -89,6 +89,9 @@ function geometry() {
 function covered() {
   if (isPhone()) return document.documentElement.dataset.phoneHome !== '1';
   if (editing) return false;
+  // Free windows float over the desktop, so the widgets stay under them.
+  // Tiles (and a fullscreen window) fill the screen and cover them.
+  if (getLayout()?.mode === 'windows' && !hasFullscreenWindow()) return false;
   if (!workspacesEnabled()) return document.querySelector('#tile-grid .tile') != null;
   const ws = getWorkspacesList()[activeWorkspaceIndex()];
   return !!ws && ws.windows.length > 0;

@@ -176,6 +176,46 @@ function nativeShouldShow(tab) {
  * Each rect is in the same client-pixel space as `viewportRect`, so the shell
  * can subtract them directly from the view's geometry.
  */
+/** The window's resize grip, when it is on show (the free "Windows" layout). */
+function resizeGrip() {
+  const grip = tileEl?.querySelector(':scope > .tile-resize');
+  return grip && grip.offsetParent !== null ? grip : null;
+}
+
+/** The pointer is on the resize grip: the press must reach it, not the page. */
+let gripHot = false;
+/** How far around the grip the pointer counts as on it: the shell tells where
+ *  the pointer is over a page only a few times a second. */
+const GRIP_REACH = 10;
+
+function overGrip(x, y) {
+  const grip = resizeGrip();
+  if (!grip) return false;
+  const r = grip.getBoundingClientRect();
+  return x >= r.left - GRIP_REACH && x <= r.right + GRIP_REACH
+    && y >= r.top - GRIP_REACH && y <= r.bottom + GRIP_REACH;
+}
+
+function setGripHot(hot) {
+  if (gripHot === hot) return;
+  gripHot = hot;
+  requestSync();
+}
+
+/** The shell says where the pointer is over a page (`native:pointer`). */
+function onNativePointer(event) {
+  const at = event?.detail;
+  if (!at || !tileEl) return;
+  setGripHot(overGrip(Number(at.x), Number(at.y)));
+}
+
+/** Once the grip is a real hole the app has the pointer: let it go when the
+ *  pointer leaves (not while the window is being resized from it). */
+function onAppPointer(event) {
+  if (!gripHot || windowMoving()) return;
+  if (!overGrip(event.clientX, event.clientY)) setGripHot(false);
+}
+
 function occluderHoles() {
   const rect = viewportRect();
   if (!rect) return [];
@@ -194,15 +234,19 @@ function occluderHoles() {
   for (const el of browserPopovers()) {
     if (panelOpen(el)) add(el.getBoundingClientRect());
   }
-  // The window's resize grip, in its bottom-right corner over the page. It
-  // never changes, so it is a strip like a bar's edge: the picture under it
-  // is the one kept for the whole page.
-  const grip = tileEl?.querySelector(':scope > .tile-resize');
-  if (grip && grip.offsetParent !== null) {
-    const r = grip.getBoundingClientRect();
+  // The window's resize grip, in its bottom-right corner over the page. While
+  // the pointer is elsewhere it is a strip like a bar's edge (drawn through,
+  // the page keeps its input); with the pointer on it (`gripHot`) it is a
+  // real hole, so the press goes to the grip and not to the page's scrollbar.
+  const grip = resizeGrip();
+  if (grip) {
     const before = holes.length;
-    add(r);
-    if (holes.length > before) holes[holes.length - 1].edge = true;
+    add(grip.getBoundingClientRect());
+    if (holes.length > before) {
+      // Not a cut the picture must be fresh for: it is the size of an icon.
+      holes[holes.length - 1].grip = true;
+      if (!gripHot) holes[holes.length - 1].edge = true;
+    }
   }
   // A higher floating window overlapping this one, in the "Windows" layout.
   // Compare by z-index, falling back to DOM order when equal (windows that
@@ -271,8 +315,13 @@ const SNAP_REFRESH_MS = 500;
 const SNAP_TIMEOUT_MS = 1500;
 /** A picture under a lasting hole (a bar over the window) is retaken this often. */
 const SNAP_STALE_MS = 1500;
-/** The picture under a page with no hole is retaken this often. */
+/** The picture under a page with no hole is retaken this often at first, and
+ *  half as often after each answer that nothing changed, down to `SNAP_IDLE_MAX_MS`.
+ *  Taking it reads the page back from the GPU, which holds up the app a moment. */
 const SNAP_IDLE_MS = 2500;
+const SNAP_IDLE_MAX_MS = 20000;
+/** The current gap between pictures of a page with no hole. */
+let snapIdleGap = SNAP_IDLE_MS;
 /** A picture this recent goes under a new hole at once. */
 const SNAP_FRESH_MS = 3000;
 /** The longest a new hole waits for its picture. */
@@ -313,6 +362,7 @@ function clearSnapshot() {
   clearTimeout(snapMaskTimer);
   snapMaskTimer = null;
   snapVersion = '';
+  snapIdleGap = SNAP_IDLE_MS;
   if (snapEl) snapEl.hidden = true;
   if (snapHold) {
     snapHold = false;
@@ -370,9 +420,11 @@ function onSnapshot(tab, event) {
     requestSync();
   };
   if (event.same) {
+    snapIdleGap = Math.min(SNAP_IDLE_MAX_MS, snapIdleGap * 2);
     show();
     return;
   }
+  snapIdleGap = SNAP_IDLE_MS;
   const parts = whole ? [{ x: 0, y: 0, url: event.url }] : tiles;
   Promise.all(parts.map((part) => loadSnapPart(part.url).then((img) => ({ part, img }))))
     .then((loaded) => {
@@ -418,7 +470,10 @@ function holeKey(h) {
 function syncNativeTab(tab) {
   if (!nativeAvailable || !tab || !tab.native) return;
   const moving = windowMoving();
-  const rect = viewportRect();
+  const wanted = nativeShouldShow(tab);
+  // Reading the rect makes the app lay itself out: not while the page stays
+  // hidden (a workspace slide calls this every frame).
+  const rect = wanted || moving ? viewportRect() : null;
   if (!moving) {
     // The window was let go: the page takes its place back over its picture.
     snapHold = false;
@@ -431,7 +486,6 @@ function syncNativeTab(tab) {
   }
   // A hidden page keeps its picture: a workspace slide moves it with the
   // window, and it is there again when the page comes back.
-  const wanted = nativeShouldShow(tab);
   const show = wanted && !snapHold;
   if (!show) {
     if (lastNativeVisible !== false) {
@@ -456,7 +510,7 @@ function syncNativeTab(tab) {
   // picture; over an old one (or none) it waits a moment for a new picture,
   // so the menu never opens onto a blank.
   const now = Date.now();
-  const cutKey = holes.filter((h) => !h.edge).map(holeKey).join(';');
+  const cutKey = holes.filter((h) => !h.edge && !h.grip).map(holeKey).join(';');
   if (!cutKey) {
     snapHolesKey = '';
     snapMaskWaitUntil = 0;
@@ -485,7 +539,7 @@ function syncNativeTab(tab) {
   if (moving) {
     requestSnapshot(tab, !snapWasMoving);
   } else if (!document.hidden) {
-    const every = cutKey ? SNAP_STALE_MS : SNAP_IDLE_MS;
+    const every = cutKey ? SNAP_STALE_MS : snapIdleGap;
     if (snapShownFor !== tab.id || now - snapAskedAt > every) requestSnapshot(tab);
   }
   snapWasMoving = moving;
@@ -3478,6 +3532,8 @@ function startBoundsSync() {
   window.addEventListener('resize', requestSync);
   window.addEventListener('desktop:changed', requestSync);
   window.addEventListener('overlay:open', requestSync);
+  window.addEventListener('native:pointer', onNativePointer);
+  document.addEventListener('pointermove', onAppPointer, true);
   window.addEventListener('fullscreen:change', onWindowFullscreenChange);
   // A core popup opening/closing changes what covers the page (it becomes a
   // hole in the view's mask), so re-evaluate on the shared menu signal.
@@ -3497,6 +3553,9 @@ function stopBoundsSync() {
   stopOccluderWatch = null;
   window.removeEventListener('resize', requestSync);
   window.removeEventListener('desktop:changed', requestSync);
+  window.removeEventListener('native:pointer', onNativePointer);
+  document.removeEventListener('pointermove', onAppPointer, true);
+  gripHot = false;
   window.removeEventListener('overlay:open', requestSync);
   window.removeEventListener('fullscreen:change', onWindowFullscreenChange);
   window.removeEventListener('menu:change', onMenuChange);

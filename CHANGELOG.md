@@ -13,8 +13,12 @@
   so a menu opens straight onto it. The window's resize grip shows over the
   page again. After the first picture the shell sends only the squares of the
   page that changed (or nothing, when it is still): about a tenth of the data
-  for a page with a clock, none for a page at rest. Needs the new shell; with
-  an older one nothing changes.
+  for a page with a clock, none for a page at rest. A page that stays still is
+  photographed less and less often (up to every 20 s). The resize grip takes
+  the press when the pointer is on it, instead of the page's scrollbar. Needs
+  the new shell; with an older one nothing changes.
+- Desktop widgets stay under the windows in the free "Windows" layout; only
+  tiles or a fullscreen window cover them.
 
 ### Changed
 

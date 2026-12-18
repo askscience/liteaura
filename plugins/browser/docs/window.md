@@ -410,9 +410,11 @@ or nothing when the page is still, so a page at rest costs a comparison and
 no picture at all. Squares are drawn only on the picture they were cut from;
 otherwise the next request asks for a whole one (`full`). It is asked for:
 
-- every 2.5 s while the page is on show, every 1.5 s while a hole lasts (a bar
-  over the window), and 300 ms after the page finishes loading. So a picture
-  is already there when a menu opens;
+- while the page is on show: every 2.5 s at first, twice as far apart after
+  each answer that nothing changed (up to 20 s), back to 2.5 s when something
+  does. Taking a picture reads the page back from the GPU, so a still page is
+  not photographed over and over. Also every 1.5 s while a hole lasts (a bar
+  over the window), and 300 ms after the page finishes loading;
 - when something other than a bar's edge strip is cut out of the page. A new
   hole is cut at once over a picture less than 3 s old; over an older one it
   waits (at most 250 ms) for a new picture, so a menu never opens onto a
@@ -426,8 +428,14 @@ otherwise the next request asks for a whole one (`full`). It is asked for:
 
 A hidden page keeps its picture, so during a workspace slide the window moves
 with the page's picture in it instead of an empty frame. The window's resize
-grip (`.tile-resize`, Windows layout) is a hole like a bar's edge strip, so it
-stays visible and usable over the page.
+grip (`.tile-resize`, Windows layout) is drawn through the page like a bar's
+edge strip, and the page keeps its input there. When the shell says the
+pointer is on it (`native:pointer`, within 10 px), it becomes a real hole:
+the press reaches the grip instead of the page's scrollbar. The app then has
+the pointer, and the grip goes back to a strip once the pointer leaves it
+(not while the window is being resized). While the page stays hidden (a
+workspace slide) the window does not measure it, so the slide does not make
+the app lay itself out every frame.
 
 The picture is dropped on a tab switch and when a new document starts loading.
 While it stands in, the page is not live: a video keeps its sound and shows
