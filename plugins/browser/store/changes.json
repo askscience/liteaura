@@ -1,109 +1,83 @@
 {
-  "version": "0.3.5",
+  "version": "0.3.6",
   "changes": {
     "en": [
-      "Tabs show each site's icon",
-      "Incognito tabs have a violet outline and a violet frame around the page"
+      "Pages the assistant opens always go to a new tab"
     ],
     "it": [
-      "Le schede mostrano l'icona di ogni sito",
-      "Le schede in incognito hanno un bordo viola e una cornice viola intorno alla pagina"
+      "Le pagine aperte dall'assistente vanno sempre in una nuova scheda"
     ],
     "bg": [
-      "Разделите показват иконата на всеки сайт",
-      "Разделите в режим инкогнито имат виолетов контур и виолетова рамка около страницата"
+      "Страниците, които асистентът отваря, винаги се отварят в нов раздел"
     ],
     "cs": [
-      "Karty ukazují ikonu každého webu",
-      "Anonymní karty mají fialový obrys a fialový rámeček kolem stránky"
+      "Stránky otevřené asistentem se vždy otevřou v nové kartě"
     ],
     "da": [
-      "Faner viser hvert websteds ikon",
-      "Inkognitofaner har en violet kant og en violet ramme om siden"
+      "Sider, som assistenten åbner, åbnes altid i en ny fane"
     ],
     "de": [
-      "Tabs zeigen das Symbol jeder Website",
-      "Inkognito-Tabs haben einen violetten Rand und einen violetten Rahmen um die Seite"
+      "Vom Assistenten geöffnete Seiten öffnen sich immer in einem neuen Tab"
     ],
     "el": [
-      "Οι καρτέλες δείχνουν το εικονίδιο κάθε ιστότοπου",
-      "Οι καρτέλες ανώνυμης περιήγησης έχουν μωβ περίγραμμα και μωβ πλαίσιο γύρω από τη σελίδα"
+      "Οι σελίδες που ανοίγει ο βοηθός ανοίγουν πάντα σε νέα καρτέλα"
     ],
     "es": [
-      "Las pestañas muestran el icono de cada sitio",
-      "Las pestañas de incógnito tienen un contorno violeta y un marco violeta alrededor de la página"
+      "Las páginas que abre el asistente siempre van a una pestaña nueva"
     ],
     "et": [
-      "Vahelehed näitavad iga saidi ikooni",
-      "Inkognito-vahelehtedel on lilla piirjoon ja lilla raam lehe ümber"
+      "Assistendi avatud lehed avanevad alati uuel vahelehel"
     ],
     "fi": [
-      "Välilehdet näyttävät jokaisen sivuston kuvakkeen",
-      "Incognito-välilehdillä on violetti reunus ja violetti kehys sivun ympärillä"
+      "Avustajan avaamat sivut avautuvat aina uuteen välilehteen"
     ],
     "fr": [
-      "Les onglets affichent l’icône de chaque site",
-      "Les onglets de navigation privée ont un contour violet et un cadre violet autour de la page"
+      "Les pages ouvertes par l'assistant s'ouvrent toujours dans un nouvel onglet"
     ],
     "ga": [
-      "Taispeánann na cluaisíní deilbhín gach suíomh",
-      "Tá imlíne corcra ar chluaisíní incognito agus fráma corcra timpeall an leathanaigh"
+      "Osclaítear na leathanaigh a osclaíonn an cúntóir i gcluaisín nua i gcónaí"
     ],
     "hr": [
-      "Kartice prikazuju ikonu svake stranice",
-      "Anonimne kartice imaju ljubičasti obrub i ljubičasti okvir oko stranice"
+      "Stranice koje otvori asistent uvijek se otvaraju u novoj kartici"
     ],
     "hu": [
-      "A lapokon látszik minden webhely ikonja",
-      "Az inkognitó lapoknak lila körvonaluk és lila keretük van az oldal körül"
+      "Az asszisztens által megnyitott oldalak mindig új lapon nyílnak meg"
     ],
     "lt": [
-      "Kortelėse rodoma kiekvienos svetainės piktograma",
-      "Inkognito kortelės turi violetinį kontūrą ir violetinį rėmelį aplink puslapį"
+      "Asistento atidaryti puslapiai visada atsidaro naujame skirtuke"
     ],
     "lv": [
-      "Cilnēs redzama katras vietnes ikona",
-      "Inkognito cilnēm ir violeta kontūra un violets rāmis ap lapu"
+      "Asistenta atvērtās lapas vienmēr atveras jaunā cilnē"
     ],
     "mt": [
-      "It-tabs juru l-ikona ta' kull sit",
-      "It-tabs incognito għandhom kontorn vjola u qafas vjola madwar il-paġna"
+      "Il-paġni li jiftaħ l-assistent dejjem jinfetħu f'tab ġdida"
     ],
     "nl": [
-      "Tabbladen tonen het pictogram van elke site",
-      "Incognitotabbladen hebben een paarse rand en een paars kader rond de pagina"
+      "Pagina's die de assistent opent, gaan altijd naar een nieuw tabblad"
     ],
     "pl": [
-      "Karty pokazują ikonę każdej witryny",
-      "Karty incognito mają fioletowy obrys i fioletową ramkę wokół strony"
+      "Strony otwierane przez asystenta zawsze trafiają do nowej karty"
     ],
     "pt": [
-      "Os separadores mostram o ícone de cada site",
-      "Os separadores anónimos têm um contorno violeta e uma moldura violeta à volta da página"
+      "As páginas abertas pelo assistente abrem sempre num novo separador"
     ],
     "ro": [
-      "Filele arată pictograma fiecărui site",
-      "Filele incognito au un contur violet și un chenar violet în jurul paginii"
+      "Paginile deschise de asistent se deschid mereu într-o filă nouă"
     ],
     "ru": [
-      "Вкладки показывают значок каждого сайта",
-      "Вкладки инкогнито обведены фиолетовым, а страница — в фиолетовой рамке"
+      "Страницы, которые открывает ассистент, всегда открываются в новой вкладке"
     ],
     "sk": [
-      "Karty zobrazujú ikonu každej stránky",
-      "Karty inkognito majú fialový obrys a fialový rámik okolo stránky"
+      "Stránky otvorené asistentom sa vždy otvoria na novej karte"
     ],
     "sl": [
-      "Zavihki prikazujejo ikono vsakega spletnega mesta",
-      "Zavihki brez beleženja imajo vijoličen obris in vijoličen okvir okoli strani"
+      "Strani, ki jih odpre pomočnik, se vedno odprejo v novem zavihku"
     ],
     "sv": [
-      "Flikar visar varje webbplats ikon",
-      "Inkognitoflikar har en lila kant och en lila ram runt sidan"
+      "Sidor som assistenten öppnar hamnar alltid i en ny flik"
     ],
     "uk": [
-      "Вкладки показують значок кожного сайту",
-      "Вкладки інкогніто мають фіолетовий контур і фіолетову рамку навколо сторінки"
+      "Сторінки, які відкриває асистент, завжди відкриваються в новій вкладці"
     ]
   }
 }

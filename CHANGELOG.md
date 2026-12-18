@@ -6,6 +6,10 @@
 
 - Browser: a page the assistant opens goes to a new tab, always, instead of replacing the tab you are on.
 
+### Published plugins
+
+- Browser 0.3.6: pages the assistant opens always go to a new tab.
+
 ## [0.5.9] - 2026-12-18
 
 ### Changed
