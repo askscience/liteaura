@@ -86,15 +86,24 @@ function geometry() {
 }
 
 /** The desktop is covered when the workspace on screen holds a window. */
-function covered() {
-  if (isPhone()) return document.documentElement.dataset.phoneHome !== '1';
-  if (editing) return false;
-  // Free windows float over the desktop, so the widgets stay under them.
-  // Tiles (and a fullscreen window) fill the screen and cover them.
-  if (getLayout()?.mode === 'windows' && !hasFullscreenWindow()) return false;
+/** The active workspace holds a window. */
+function hasWindows() {
   if (!workspacesEnabled()) return document.querySelector('#tile-grid .tile') != null;
   const ws = getWorkspacesList()[activeWorkspaceIndex()];
   return !!ws && ws.windows.length > 0;
+}
+
+/** Free windows float over the desktop, so the widgets stay under them. */
+function floatingWindows() {
+  return getLayout()?.mode === 'windows' && !hasFullscreenWindow();
+}
+
+function covered() {
+  if (isPhone()) return document.documentElement.dataset.phoneHome !== '1';
+  if (editing) return false;
+  // Tiles (and a fullscreen window) fill the screen and cover them.
+  if (floatingWindows()) return false;
+  return hasWindows();
 }
 
 function isVisible() {
@@ -358,6 +367,9 @@ let lastRefresh = 0;
 function syncVisibility(refresh = false) {
   const hide = covered();
   layer?.classList.toggle('is-covered', hide && !isPhone());
+  // Under windows the widgets drop their blur: it is redrawn every frame a
+  // window moves over them, which makes dragging a window stutter.
+  layer?.classList.toggle('is-under-windows', !hide && !isPhone() && !editing && floatingWindows() && hasWindows());
   const visible = isVisible();
   const now = Date.now();
   const again = refresh === true && visible && now - lastRefresh > REFRESH_GAP_MS;

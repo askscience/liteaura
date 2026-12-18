@@ -18,7 +18,19 @@
   the press when the pointer is on it, instead of the page's scrollbar. Needs
   the new shell; with an older one nothing changes.
 - Desktop widgets stay under the windows in the free "Windows" layout; only
-  tiles or a fullscreen window cover them.
+  tiles or a fullscreen window cover them. Under windows they drop their
+  backdrop blur, so dragging a window over them stays smooth.
+- Smoother workspace switches: the slide no longer restyles the whole app
+  every frame (an unused `--workspace-p` property on the document element);
+  style work per slide went from about 140 ms to 7-16 ms in a test run.
+- Dragging a floating window moves its painted layer (`will-change`) instead
+  of repainting it every frame: a Browser window went from 125 ms to 32-48 ms
+  a frame in a test run.
+- Browser: the mask that cuts the page for menus and windows is made at a
+  quarter of the size (16 times less to draw and upload each time a window
+  moves over the page); a window moving over the page asks for its picture at
+  most twice a second; the cursor no longer stays a hand over the page after
+  its window is dragged.
 
 ### Changed
 

@@ -1111,9 +1111,18 @@ master pane); a rollback restores the styles and re-renders the current
 workspace. Discrete switches (dots, `Alt+1…9`, `Alt+,`/`Alt+.`) animate the
 same slide: `tiles.js` captures the outgoing tiles just before its re-render
 and the slide pins them back to animate out. The document element carries
-`--workspace-p` (signed, positive towards the next workspace) and
-`data-workspace-slide`. The phone layout, a disabled workspace system and a
-single workspace do not slide.
+`data-workspace-slide` (`next` or `prev`); per frame only the tiles'
+transforms change, so the compositor moves them and nothing is restyled. The
+phone layout, a disabled workspace system and a single workspace do not
+slide.
+
+Native Browser pages cannot follow DOM transforms, so during a slide the
+page is hidden and its picture moves in its place (see the Browser's
+window.md). A floating window being dragged gets `will-change: transform`, a
+compositor layer of its own, so its paint is moved instead of redone. In the
+free "Windows" layout the desktop widgets stay under the windows, without
+their backdrop blur, which would be redrawn every frame a window moves over
+them.
 
 Native Browser pages cannot follow DOM transforms: the Browser hides them
 while `<body>` carries `overview-active`, `launcher-active` or

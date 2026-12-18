@@ -23,9 +23,11 @@
  *   screen to animate out while the freshly laid-out workspace comes in.
  *
  * While a slide runs, `<body>` carries `workspace-sliding` (native Browser
- * pages hide, they cannot move with the DOM) and the document element carries
- * `--workspace-p`, the signed progress (−1..1, positive = towards the next
- * workspace). The tile manager holds its re-renders until the slide is over.
+ * pages hide, they cannot move with the DOM). Nothing else on the document
+ * changes per frame: only the tiles' transforms, which the compositor moves
+ * (a custom property on the document element used to restyle the whole app
+ * every frame, for nothing read it). The tile manager holds its re-renders
+ * until the slide is over.
  */
 import {
   workspacesEnabled, getWorkspacesList, activeWorkspaceIndex, switchWorkspace, workspaceStepFrom,
@@ -88,7 +90,6 @@ export function createWorkspaceSlide({ grid, render, applyLayout, isPhone }) {
     for (const it of stage.incoming) {
       it.el.style.transform = `translate3d(${(shift + stage.dir * stage.span).toFixed(1)}px, 0, 0)`;
     }
-    document.documentElement.style.setProperty('--workspace-p', (stage.dir * p).toFixed(4));
   }
 
   function open(dir, outgoing, incoming, extra = {}) {
@@ -116,7 +117,6 @@ export function createWorkspaceSlide({ grid, render, applyLayout, isPhone }) {
     }
     document.body.classList.remove('workspace-sliding');
     delete document.documentElement.dataset.workspaceSlide;
-    document.documentElement.style.removeProperty('--workspace-p');
     return s;
   }
 

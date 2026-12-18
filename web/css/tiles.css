@@ -117,6 +117,14 @@ body.is-tiling-resize {
   pointer-events: auto;
 }
 
+/* A window being dragged gets a compositor layer of its own: moving it then
+   moves the painted layer instead of repainting the window every frame
+   (measured: a Browser window, with its page's picture, 125 ms a frame
+   without, 32-48 ms with). */
+#tile-grid.tile-grid--windows .tile.is-dragging {
+  will-change: transform;
+}
+
 #tile-grid.tile-grid--windows .tile.is-dragging .tile-header {
   cursor: grabbing;
 }

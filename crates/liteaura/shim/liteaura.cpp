@@ -37,6 +37,8 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHash>
+#include <cmath>
+#include <QCursor>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -238,16 +240,35 @@ public:
 
 /// image://liteauramask/<key>: opaque white with the hole rects cleared -- what
 /// MultiEffect.maskSource expects (it masks by alpha).
+///
+/// The mask is made at a quarter of the page's size: it is drawn and uploaded
+/// each time the holes change, which is every frame while a window moves over
+/// a page, and a full-size one is megabytes. Stretched back over the page its
+/// edges soften over a few pixels, so each hole is widened by `kMaskPad` first:
+/// the soft edge then falls on the page's own picture, which the app draws
+/// under it, and never on the menu or window that the hole is for.
+static constexpr int kMaskScale = 4;
+static constexpr double kMaskPad = 6.0;
+
 class MaskProvider : public QQuickImageProvider {
 public:
     MaskProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
 
     QString add(const QList<QRectF> &holes, int w, int h) {
-        QImage image(qMax(1, w), qMax(1, h), QImage::Format_ARGB32_Premultiplied);
+        const int mw = qMax(1, (w + kMaskScale - 1) / kMaskScale);
+        const int mh = qMax(1, (h + kMaskScale - 1) / kMaskScale);
+        QImage image(mw, mh, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::white);
         QPainter painter(&image);
         painter.setCompositionMode(QPainter::CompositionMode_Clear);
-        for (const QRectF &rect : holes) painter.fillRect(rect, Qt::transparent);
+        for (const QRectF &rect : holes) {
+            const QRectF wide = rect.adjusted(-kMaskPad, -kMaskPad, kMaskPad, kMaskPad);
+            const int left = int(std::floor(wide.left() / kMaskScale));
+            const int top = int(std::floor(wide.top() / kMaskScale));
+            const int right = int(std::ceil(wide.right() / kMaskScale));
+            const int bottom = int(std::ceil(wide.bottom() / kMaskScale));
+            painter.fillRect(QRect(left, top, right - left, bottom - top), Qt::transparent);
+        }
         painter.end();
         const QString key = QString::number(++seq_);
         images_.insert(key, image);
@@ -2280,6 +2301,11 @@ void liteaura_qt_view_create(const char *id, const char *url, int x, int y, int 
     view->setWidth(w);
     view->setHeight(h);
     view->setVisible(visible != 0);
+    // A cursor of the page's own, under the one the engine sets on its child
+    // item. Without it, a page that has not set one yet (just shown again
+    // after its window was dragged) let the cursor search fall through to the
+    // app view, so the title bar's hand stayed over the page.
+    view->setCursor(QCursor(Qt::ArrowCursor));
     g_ctx->children.insert(key, view);
 
     if (QObject *child_bridge = g_shell.childBridge()) {

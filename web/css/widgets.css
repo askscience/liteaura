@@ -41,6 +41,13 @@ body.overview-active .desk-widgets--desktop { display: none; }
   color: var(--text);
   font-family: var(--font-body);
 }
+/* Under free windows (widgetHost.js): no backdrop blur, which is redrawn every
+   frame a window moves over the widget; a denser surface stands in for it. */
+.desk-widgets--desktop.is-under-windows .desk-widget {
+  background: color-mix(in srgb, var(--surface, #fff) 90%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 .desk-widget-body { flex: 1; overflow: hidden; }
 .desk-widget.is-missing { opacity: 0.6; }
 

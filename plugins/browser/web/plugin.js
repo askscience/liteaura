@@ -517,7 +517,9 @@ function syncNativeTab(tab) {
   } else if (cutKey !== snapHolesKey) {
     snapHolesKey = cutKey;
     const fresh = snapShownFor === tab.id && now - snapTakenAt < SNAP_FRESH_MS;
-    requestSnapshot(tab, true);
+    // A window moving over the page changes the cut every frame: with a recent
+    // picture, at most one new one every `SNAP_REFRESH_MS`.
+    requestSnapshot(tab, !fresh);
     if (!fresh && snapPending) {
       snapMaskWaitUntil = now + SNAP_MASK_WAIT_MS;
       clearTimeout(snapMaskTimer);
