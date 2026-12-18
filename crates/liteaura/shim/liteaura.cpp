@@ -901,6 +901,9 @@ Item {
         visible: false
         asynchronous: false
         cache: false
+        // Drawn at a quarter of the page's size and stretched over it.
+        fillMode: Image.Stretch
+        smooth: true
         source: ""
     }
 
@@ -2421,6 +2424,10 @@ void liteaura_qt_view_mask(const char *id, const char *holes_json) {
     if (QObject *layer = view->property("layer").value<QObject *>())
         layer->setProperty("enabled", cut);
     if (g_ctx->mask_image) {
+        // The mask is made smaller than the page (see MaskProvider): the
+        // item is sized to the page so the effect stretches it over the page.
+        g_ctx->mask_image->setProperty("width", view->width());
+        g_ctx->mask_image->setProperty("height", view->height());
         g_ctx->mask_image->setProperty(
             "source", cut ? g_masks->add(rects, qRound(view->width()), qRound(view->height()))
                           : QString());
@@ -2455,7 +2462,7 @@ static QString snap_jpeg(const QImage &image) {
     return QStringLiteral("data:image/jpeg;base64,") + QString::fromLatin1(bytes.toBase64());
 }
 
-void liteaura_qt_view_snapshot(const char *id, const char *token, int full) {
+void liteaura_qt_view_snapshot(const char *id, const char *token, int full, int half) {
     if (!g_ctx || !id) return;
     const QString key = QString::fromUtf8(id);
     const QString tok = QString::fromUtf8(token ? token : "");
@@ -2469,7 +2476,11 @@ void liteaura_qt_view_snapshot(const char *id, const char *token, int full) {
         fail();
         return;
     }
-    QSharedPointer<QQuickItemGrabResult> grab = view->grabToImage();
+    // The window's native size, or half of it (read back is the costly part).
+    const qreal dpr = view->window() ? view->window()->effectiveDevicePixelRatio() : 1.0;
+    const QSize native = (view->size() * dpr).toSize();
+    const QSize size = half ? QSize(qMax(1, native.width() / 2), qMax(1, native.height() / 2)) : native;
+    QSharedPointer<QQuickItemGrabResult> grab = view->grabToImage(size);
     if (!grab) {
         fail();
         return;

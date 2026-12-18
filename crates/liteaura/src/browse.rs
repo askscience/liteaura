@@ -161,6 +161,9 @@ pub enum Command {
         id: String,
         token: String,
         full: bool,
+        /// At half the page's resolution: a quarter of the pixels to read
+        /// back from the GPU, for a picture that only shows blurred or moving.
+        half: bool,
     },
     /// Find `text` in the page with the engine's own find (every match
     /// highlighted, the active one scrolled to). The same text again steps to
@@ -266,6 +269,7 @@ impl Command {
                     .unwrap_or_default()
                     .to_string(),
                 full: value.get("full").and_then(Value::as_bool).unwrap_or(false),
+                half: value.get("half").and_then(Value::as_bool).unwrap_or(false),
             },
             "find" => Self::Find {
                 id,
@@ -452,7 +456,7 @@ pub trait ViewHost {
     fn paste(&mut self, id: &str, text: &str);
     fn action(&mut self, id: &str, verb: &str);
     fn run_js(&mut self, id: &str, token: &str, script: &str);
-    fn snapshot(&mut self, id: &str, token: &str, full: bool);
+    fn snapshot(&mut self, id: &str, token: &str, full: bool, half: bool);
     fn find(&mut self, id: &str, text: &str, backwards: bool, case_sensitive: bool);
     fn zoom(&mut self, id: &str, factor: f64);
     fn print(&mut self, id: &str, path: &str);
@@ -579,9 +583,9 @@ impl<H: ViewHost> Views<H> {
                     self.host.run_js(&id, &token, &script);
                 }
             }
-            Command::Snapshot { id, token, full } => {
+            Command::Snapshot { id, token, full, half } => {
                 if self.live.contains(&id) {
-                    self.host.snapshot(&id, &token, full);
+                    self.host.snapshot(&id, &token, full, half);
                 } else {
                     // The window waits for an answer; a closed tab gets one.
                     self.bus.push_event(json!({
@@ -733,8 +737,8 @@ mod tests {
         fn run_js(&mut self, id: &str, token: &str, script: &str) {
             self.calls.push(format!("runJs {id} {token} {script}"));
         }
-        fn snapshot(&mut self, id: &str, token: &str, full: bool) {
-            self.calls.push(format!("snapshot {id} {token} {full}"));
+        fn snapshot(&mut self, id: &str, token: &str, full: bool, half: bool) {
+            self.calls.push(format!("snapshot {id} {token} {full} {half}"));
         }
         fn find(&mut self, id: &str, text: &str, backwards: bool, case_sensitive: bool) {
             self.calls.push(format!("find {id} {text:?} {backwards} {case_sensitive}"));
@@ -998,12 +1002,14 @@ mod tests {
         bus.handle_ipc(r#"liteaura:view:{"op":"open","id":"t1","url":"https://a/","visible":true}"#);
         bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t1","token":"s1"}"#);
         bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t1","token":"s3","full":true}"#);
+        bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t1","token":"s4","half":true}"#);
         bus.handle_ipc(r#"liteaura:view:{"op":"snapshot","id":"t9","token":"s2"}"#);
         let mut views = Views::new(bus, RecordingHost::default());
         let mut evaluated = Vec::new();
         views.pump(|js| evaluated.push(js.to_string()));
-        assert!(views.host.calls.contains(&"snapshot t1 s1 false".to_string()));
-        assert!(views.host.calls.contains(&"snapshot t1 s3 true".to_string()));
+        assert!(views.host.calls.contains(&"snapshot t1 s1 false false".to_string()));
+        assert!(views.host.calls.contains(&"snapshot t1 s3 true false".to_string()));
+        assert!(views.host.calls.contains(&"snapshot t1 s4 false true".to_string()));
         assert!(!views.host.calls.iter().any(|call| call.contains("t9")));
         assert_eq!(evaluated.len(), 1);
         assert!(evaluated[0].contains(r#""token":"s2""#) && evaluated[0].contains(r#""ok":false"#));

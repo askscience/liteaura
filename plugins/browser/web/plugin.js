@@ -348,7 +348,11 @@ function requestSnapshot(tab, force = false) {
   snapAskedAt = now;
   // With a picture on the canvas the shell sends only what changed since.
   const full = !snapVersion || snapShownFor !== tab.id;
-  nativeSend({ op: 'snapshot', id: tab.id, token: snapPending.token, full });
+  // Sharp only for a window being moved, where the picture is the page;
+  // under a menu or panel it shows blurred, so half the size (a quarter of
+  // the pixels to read back from the GPU) is enough.
+  const half = !windowMoving();
+  nativeSend({ op: 'snapshot', id: tab.id, token: snapPending.token, full, half });
 }
 
 /** Drop the picture now: the page it shows is gone or has changed. */
@@ -517,9 +521,9 @@ function syncNativeTab(tab) {
   } else if (cutKey !== snapHolesKey) {
     snapHolesKey = cutKey;
     const fresh = snapShownFor === tab.id && now - snapTakenAt < SNAP_FRESH_MS;
-    // A window moving over the page changes the cut every frame: with a recent
-    // picture, at most one new one every `SNAP_REFRESH_MS`.
-    requestSnapshot(tab, !fresh);
+    // The picture covers the whole page, so a cut that moves (a window over
+    // the page, the chat panel growing) needs no new one while it is recent.
+    if (!fresh) requestSnapshot(tab, true);
     if (!fresh && snapPending) {
       snapMaskWaitUntil = now + SNAP_MASK_WAIT_MS;
       clearTimeout(snapMaskTimer);
@@ -541,7 +545,10 @@ function syncNativeTab(tab) {
   if (moving) {
     requestSnapshot(tab, !snapWasMoving);
   } else if (!document.hidden) {
-    const every = cutKey ? SNAP_STALE_MS : snapIdleGap;
+    // Under a lasting hole (the chat panel) as on a page with none: less and
+    // less often while the page stays the same.
+    // (`snapIdleGap / SNAP_IDLE_MS` is how many times it has doubled).
+    const every = cutKey ? SNAP_STALE_MS * (snapIdleGap / SNAP_IDLE_MS) : snapIdleGap;
     if (snapShownFor !== tab.id || now - snapAskedAt > every) requestSnapshot(tab);
   }
   snapWasMoving = moving;

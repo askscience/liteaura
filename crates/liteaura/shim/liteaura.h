@@ -121,9 +121,12 @@ void liteaura_qt_view_mask(const char *id, const char *holes_json);
 ///  - `from` + `tiles`: `[{x, y, url}]`, the 128 px squares that changed
 ///    since picture `from`, to draw over it;
 ///  - `same`: nothing changed since picture `from`.
+/// `half` takes it at half the view's size (`w`, `h` say which): a quarter of
+/// the pixels to read back from the GPU, for a picture that only shows under a
+/// blurred menu or panel, or moving.
 /// The app draws it under the view, so a hole shows the page rather than a
 /// blank, and stands in for the page while its window is dragged.
-void liteaura_qt_view_snapshot(const char *id, const char *token, int full);
+void liteaura_qt_view_snapshot(const char *id, const char *token, int full, int half);
 void liteaura_qt_view_back(const char *id);
 void liteaura_qt_view_forward(const char *id);
 void liteaura_qt_view_reload(const char *id);

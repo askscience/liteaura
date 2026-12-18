@@ -68,7 +68,7 @@ extern "C" {
     pub fn liteaura_qt_view_bounds(id: *const c_char, x: i32, y: i32, w: i32, h: i32);
     pub fn liteaura_qt_view_visible(id: *const c_char, visible: i32);
     pub fn liteaura_qt_view_mask(id: *const c_char, holes_json: *const c_char);
-    pub fn liteaura_qt_view_snapshot(id: *const c_char, token: *const c_char, full: i32);
+    pub fn liteaura_qt_view_snapshot(id: *const c_char, token: *const c_char, full: i32, half: i32);
     pub fn liteaura_qt_view_back(id: *const c_char);
     pub fn liteaura_qt_view_forward(id: *const c_char);
     pub fn liteaura_qt_view_reload(id: *const c_char);
@@ -273,9 +273,11 @@ pub fn view_action(id: &str, verb: &str) {
 
 /// Take a picture of a page view; the answer arrives as a `snapshot` view
 /// event: the whole picture (`full`, or when the last one cannot be updated),
-/// the changed parts, or `same`.
-pub fn view_snapshot(id: &str, token: &str, full: bool) {
-    unsafe { liteaura_qt_view_snapshot(cs(id).as_ptr(), cs(token).as_ptr(), i32::from(full)) }
+/// the changed parts, or `same`. `half` takes it at half the resolution.
+pub fn view_snapshot(id: &str, token: &str, full: bool, half: bool) {
+    unsafe {
+        liteaura_qt_view_snapshot(cs(id).as_ptr(), cs(token).as_ptr(), i32::from(full), i32::from(half))
+    }
 }
 
 /// Run a page script; the answer arrives as a `page-js` view event. Scripts

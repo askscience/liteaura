@@ -28,9 +28,12 @@
   a frame in a test run.
 - Browser: the mask that cuts the page for menus and windows is made at a
   quarter of the size (16 times less to draw and upload each time a window
-  moves over the page); a window moving over the page asks for its picture at
-  most twice a second; the cursor no longer stays a hand over the page after
-  its window is dragged.
+  moves over the page); a hole that moves or grows over the page (a window,
+  the chat panel) asks for no new picture while the one on hand is recent,
+  and a lasting hole backs off like a still page; the picture is taken at half
+  resolution (a quarter of the GPU read-back) except while the window is
+  dragged; the cursor no longer stays a hand over the page after its window
+  is dragged.
 
 ### Changed
 

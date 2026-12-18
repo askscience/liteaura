@@ -289,8 +289,9 @@ on a `browser_bookmark*` assistant action.
 focused element: `Cut` / `Copy` / `Paste` / `SelectAll`), and `runJs` (`token`,
 `script` — evaluate a script in the page and answer with a `page-js` view event
 carrying the same token and the result; the password manager's fill/read go
-through `runPageJs`), and `snapshot` (`token`, `full`: a picture of the page as
-it is on screen, without its holes, in native pixels; only when
+through `runPageJs`), and `snapshot` (`token`, `full`, `half`: a picture of the
+page as it is on screen, without its holes, in native pixels or, with `half`,
+at half of them; only when
 `__liteauraCaps.viewSnapshot` is set). The `snapshot` view event `{token, ok, w,
 h, version}` carries one of: `url`, the whole picture as a `data:` JPEG (asked
 with `full`, the first time, after a resize, or when more than half the page
@@ -415,10 +416,19 @@ otherwise the next request asks for a whole one (`full`). It is asked for:
   does. Taking a picture reads the page back from the GPU, so a still page is
   not photographed over and over. Also every 1.5 s while a hole lasts (a bar
   over the window), and 300 ms after the page finishes loading;
-- when something other than a bar's edge strip is cut out of the page. A new
-  hole is cut at once over a picture less than 3 s old; over an older one it
-  waits (at most 250 ms) for a new picture, so a menu never opens onto a
-  blank;
+- when something other than a bar's edge strip is cut out of the page, if the
+  picture on hand is more than 3 s old: the new hole then waits (at most
+  250 ms) for a new picture, so a menu never opens onto a blank. Over a
+  recent picture a hole is cut at once and nothing is asked: the picture
+  covers the whole page, so a hole that moves or grows (a window over the
+  page, the chat panel) needs no new one;
+- under a lasting hole (the chat panel), every 1.5 s at first, backing off
+  like a still page.
+
+The picture is taken at half the page's resolution (a quarter of the pixels
+to read back from the GPU): under a menu or panel it shows blurred, and in a
+workspace slide it moves. Only for a window being dragged or resized is it
+taken sharp, since there it stands in for the page;
 - when the window is pressed for a drag or a resize (`is-dragging`,
   `is-resizing`, `is-tiling-resize`). Once the window has actually moved, the
   page is hidden (`setVisible: false`) and its picture stands in: it is part
