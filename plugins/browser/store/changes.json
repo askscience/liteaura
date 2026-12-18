@@ -1,109 +1,109 @@
 {
-  "version": "0.3.4",
+  "version": "0.3.5",
   "changes": {
     "en": [
-      "Print opens the shared print dialog with a preview, copies and pages",
-      "From another device, pages open in a new tab of that browser"
+      "Tabs show each site's icon",
+      "Incognito tabs have a violet outline and a violet frame around the page"
     ],
     "it": [
-      "Stampa apre la finestra di stampa comune con anteprima, copie e pagine",
-      "Da un altro dispositivo le pagine si aprono in una nuova scheda di quel browser"
+      "Le schede mostrano l'icona di ogni sito",
+      "Le schede in incognito hanno un bordo viola e una cornice viola intorno alla pagina"
     ],
     "bg": [
-      "Печат отваря общия прозорец за печат с преглед, копия и страници",
-      "От друго устройство страниците се отварят в нов раздел на този браузър"
+      "Разделите показват иконата на всеки сайт",
+      "Разделите в режим инкогнито имат виолетов контур и виолетова рамка около страницата"
     ],
     "cs": [
-      "Tisk otevře společné okno tisku s náhledem, kopiemi a stránkami",
-      "Z jiného zařízení se stránky otevřou na nové kartě daného prohlížeče"
+      "Karty ukazují ikonu každého webu",
+      "Anonymní karty mají fialový obrys a fialový rámeček kolem stránky"
     ],
     "da": [
-      "Udskriv åbner den fælles udskriftsdialog med eksempel, kopier og sider",
-      "Fra en anden enhed åbnes sider i en ny fane i den browser"
+      "Faner viser hvert websteds ikon",
+      "Inkognitofaner har en violet kant og en violet ramme om siden"
     ],
     "de": [
-      "Drucken öffnet den gemeinsamen Druckdialog mit Vorschau, Kopien und Seiten",
-      "Von einem anderen Gerät öffnen sich Seiten in einem neuen Tab dieses Browsers"
+      "Tabs zeigen das Symbol jeder Website",
+      "Inkognito-Tabs haben einen violetten Rand und einen violetten Rahmen um die Seite"
     ],
     "el": [
-      "Η εκτύπωση ανοίγει το κοινό παράθυρο εκτύπωσης με προεπισκόπηση, αντίγραφα και σελίδες",
-      "Από άλλη συσκευή οι σελίδες ανοίγουν σε νέα καρτέλα εκείνου του προγράμματος περιήγησης"
+      "Οι καρτέλες δείχνουν το εικονίδιο κάθε ιστότοπου",
+      "Οι καρτέλες ανώνυμης περιήγησης έχουν μωβ περίγραμμα και μωβ πλαίσιο γύρω από τη σελίδα"
     ],
     "es": [
-      "Imprimir abre el diálogo de impresión común con vista previa, copias y páginas",
-      "Desde otro dispositivo, las páginas se abren en una pestaña nueva de ese navegador"
+      "Las pestañas muestran el icono de cada sitio",
+      "Las pestañas de incógnito tienen un contorno violeta y un marco violeta alrededor de la página"
     ],
     "et": [
-      "Printimine avab ühise printimisakna eelvaate, koopiate ja lehekülgedega",
-      "Teisest seadmest avanevad lehed selle brauseri uuel vahekaardil"
+      "Vahelehed näitavad iga saidi ikooni",
+      "Inkognito-vahelehtedel on lilla piirjoon ja lilla raam lehe ümber"
     ],
     "fi": [
-      "Tulosta avaa yhteisen tulostusikkunan, jossa on esikatselu, kopiot ja sivut",
-      "Toiselta laitteelta sivut avautuvat sen selaimen uuteen välilehteen"
+      "Välilehdet näyttävät jokaisen sivuston kuvakkeen",
+      "Incognito-välilehdillä on violetti reunus ja violetti kehys sivun ympärillä"
     ],
     "fr": [
-      "Imprimer ouvre la fenêtre d'impression commune avec aperçu, copies et pages",
-      "Depuis un autre appareil, les pages s'ouvrent dans un nouvel onglet de ce navigateur"
+      "Les onglets affichent l’icône de chaque site",
+      "Les onglets de navigation privée ont un contour violet et un cadre violet autour de la page"
     ],
     "ga": [
-      "Osclaíonn Priontáil an fhuinneog phriontála choiteann le réamhamharc, cóipeanna agus leathanaigh",
-      "Ó ghléas eile, osclaítear leathanaigh i gcluaisín nua den bhrabhsálaí sin"
+      "Taispeánann na cluaisíní deilbhín gach suíomh",
+      "Tá imlíne corcra ar chluaisíní incognito agus fráma corcra timpeall an leathanaigh"
     ],
     "hr": [
-      "Ispis otvara zajednički prozor za ispis s pregledom, kopijama i stranicama",
-      "S drugog uređaja stranice se otvaraju u novoj kartici tog preglednika"
+      "Kartice prikazuju ikonu svake stranice",
+      "Anonimne kartice imaju ljubičasti obrub i ljubičasti okvir oko stranice"
     ],
     "hu": [
-      "A Nyomtatás a közös nyomtatási ablakot nyitja meg előnézettel, példányszámmal és oldalakkal",
-      "Másik eszközről az oldalak annak a böngészőnek egy új lapján nyílnak meg"
+      "A lapokon látszik minden webhely ikonja",
+      "Az inkognitó lapoknak lila körvonaluk és lila keretük van az oldal körül"
     ],
     "lt": [
-      "Spausdinti atveria bendrą spausdinimo langą su peržiūra, kopijomis ir puslapiais",
-      "Iš kito įrenginio puslapiai atsidaro naujame to naršyklės skirtuke"
+      "Kortelėse rodoma kiekvienos svetainės piktograma",
+      "Inkognito kortelės turi violetinį kontūrą ir violetinį rėmelį aplink puslapį"
     ],
     "lv": [
-      "Drukāt atver kopīgo drukāšanas logu ar priekšskatījumu, kopijām un lappusēm",
-      "No citas ierīces lapas atveras jaunā šīs pārlūkprogrammas cilnē"
+      "Cilnēs redzama katras vietnes ikona",
+      "Inkognito cilnēm ir violeta kontūra un violets rāmis ap lapu"
     ],
     "mt": [
-      "Ipprintja tiftaħ it-tieqa komuni tal-ipprintjar b'preview, kopji u paġni",
-      "Minn apparat ieħor, il-paġni jinfetħu f'tab ġdida ta' dak il-browser"
+      "It-tabs juru l-ikona ta' kull sit",
+      "It-tabs incognito għandhom kontorn vjola u qafas vjola madwar il-paġna"
     ],
     "nl": [
-      "Afdrukken opent het gedeelde afdrukvenster met voorbeeld, kopieën en pagina's",
-      "Vanaf een ander apparaat openen pagina's in een nieuw tabblad van die browser"
+      "Tabbladen tonen het pictogram van elke site",
+      "Incognitotabbladen hebben een paarse rand en een paars kader rond de pagina"
     ],
     "pl": [
-      "Drukuj otwiera wspólne okno drukowania z podglądem, kopiami i stronami",
-      "Z innego urządzenia strony otwierają się w nowej karcie tej przeglądarki"
+      "Karty pokazują ikonę każdej witryny",
+      "Karty incognito mają fioletowy obrys i fioletową ramkę wokół strony"
     ],
     "pt": [
-      "Imprimir abre a janela de impressão comum com pré-visualização, cópias e páginas",
-      "A partir de outro dispositivo, as páginas abrem num novo separador desse navegador"
+      "Os separadores mostram o ícone de cada site",
+      "Os separadores anónimos têm um contorno violeta e uma moldura violeta à volta da página"
     ],
     "ro": [
-      "Imprimare deschide fereastra comună de tipărire cu previzualizare, copii și pagini",
-      "De pe alt dispozitiv, paginile se deschid într-o filă nouă a acelui browser"
+      "Filele arată pictograma fiecărui site",
+      "Filele incognito au un contur violet și un chenar violet în jurul paginii"
     ],
     "ru": [
-      "Печать открывает общее окно печати с предпросмотром, копиями и страницами",
-      "С другого устройства страницы открываются в новой вкладке этого браузера"
+      "Вкладки показывают значок каждого сайта",
+      "Вкладки инкогнито обведены фиолетовым, а страница — в фиолетовой рамке"
     ],
     "sk": [
-      "Tlač otvorí spoločné okno tlače s náhľadom, kópiami a stranami",
-      "Z iného zariadenia sa stránky otvoria na novej karte daného prehliadača"
+      "Karty zobrazujú ikonu každej stránky",
+      "Karty inkognito majú fialový obrys a fialový rámik okolo stránky"
     ],
     "sl": [
-      "Natisni odpre skupno okno za tiskanje s predogledom, kopijami in stranmi",
-      "Z druge naprave se strani odprejo v novem zavihku tega brskalnika"
+      "Zavihki prikazujejo ikono vsakega spletnega mesta",
+      "Zavihki brez beleženja imajo vijoličen obris in vijoličen okvir okoli strani"
     ],
     "sv": [
-      "Skriv ut öppnar den gemensamma utskriftsdialogen med förhandsvisning, kopior och sidor",
-      "Från en annan enhet öppnas sidor i en ny flik i den webbläsaren"
+      "Flikar visar varje webbplats ikon",
+      "Inkognitoflikar har en lila kant och en lila ram runt sidan"
     ],
     "uk": [
-      "Друк відкриває спільне вікно друку з попереднім переглядом, копіями та сторінками",
-      "З іншого пристрою сторінки відкриваються в новій вкладці цього браузера"
+      "Вкладки показують значок кожного сайту",
+      "Вкладки інкогніто мають фіолетовий контур і фіолетову рамку навколо сторінки"
     ]
   }
 }

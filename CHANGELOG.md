@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.9] - 2026-12-18
+
 ### Changed
 
 - Songs: 16 solver steps by default instead of 32, about half the render
@@ -26,6 +28,10 @@
   stream answered 401 and Music said the track could not be played. A remote
   login now also sets a media-only cookie that counts just for audio, video
   and image loads.
+
+### Published plugins
+
+- Browser 0.3.5: site icons on tabs, a violet frame for incognito.
 
 ## [0.5.8] - 2026-12-18
 
