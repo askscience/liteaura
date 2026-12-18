@@ -3270,7 +3270,9 @@ function stopShieldPoll() {
 /* ── AI-driven navigation ─────────────────────────────────────── */
 
 /**
- * The AI asked for a page: load it in the active tab.
+ * The AI asked for a page: open it in a new tab, so whatever the user was
+ * doing (a half-written form, a page they were reading) stays as it was. Only
+ * an untouched start page is reused.
  *
  * `narrative` is where the browser tools put the URL (see `page_artifact`).
  * The other two sources are kept because cards saved before that change exist:
@@ -3286,7 +3288,7 @@ function onArtifactSaved(event) {
     art.narrative || art?.payload?.url || art?.params?.url || art?.payload?.view_url || art?.title;
   if (typeof url === 'string' && /^https?:\/\//.test(url)) {
     const tab = activeTab();
-    if (tab) {
+    if (tab && tab.home && !tab.incognito) {
       tab.home = false;
       void navigateTo(url, { tab });
     } else {

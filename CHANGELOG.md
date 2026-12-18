@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Browser: a page the assistant opens goes to a new tab instead of replacing the tab you are on (an untouched start page is still reused).
+
 ## [0.5.9] - 2026-12-18
 
 ### Changed
