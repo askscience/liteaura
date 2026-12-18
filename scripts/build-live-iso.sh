@@ -253,7 +253,9 @@ seed_live_account() {
     local defaults="$ROOTFS/usr/share/shiny/default-plugins"
     local system="$ROOTFS/usr/lib/shiny/plugins"
     [ -x "$ROOTFS/usr/bin/shiny" ] || die "liteaura is not installed in the image"
-    [ -r "$defaults" ] || die "the image has no default plugin list ($defaults)"
+    # The repository's list wins over the packaged one: the image may ship a
+    # list newer than the package it installed.
+    install -m 0644 "$REPO/packaging/default-plugins" "$defaults"
     rm -rf "$seed"
     mkdir -p "$seed/home" "$seed/run" "$seed/plugins" "$seed/db"
     # Its own session, so the plugin processes it starts stop with it.

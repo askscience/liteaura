@@ -12,6 +12,8 @@
 - The ISO carries the faster-whisper tiny model (the app's default) instead
   of small: about 400 MB less, and dictation works offline with the 0.5.7
   package.
+- Oorbit is no longer a default plugin: it is not in the image and a new
+  account does not get it automatically; it stays in the store to be found.
 
 ## [0.5.7] - 2026-12-17
 
