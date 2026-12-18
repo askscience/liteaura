@@ -10,6 +10,12 @@
   the Debian package no longer carries `/usr/share/shiny/default-plugins`;
   everything else comes from the store when the user picks it.
 
+- Local images and songs make room first: when the GPU or RAM is short, the
+  server stops the local chat models it can start again (Strata, any setup
+  with start and stop commands) and unloads Ollama's models; each comes back
+  with its next request. A chat on a local model reads its conversation
+  again after the render.
+
 ### Fixed
 
 - Voice: when the chosen whisper model is missing but the small one is there,

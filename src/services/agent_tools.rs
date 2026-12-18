@@ -614,6 +614,12 @@ pub async fn execute_action(
                     home,
                     reference: reference_path,
                 };
+                crate::services::memory_arbiter::make_room(
+                    &state.config.ollama_url,
+                    crate::services::image_gen::GPU_MIN_FREE_MB,
+                    crate::services::image_gen::RAM_WANTED_MB,
+                )
+                .await;
                 let client = state.image_gen.clone();
                 let rendered = tokio::task::spawn_blocking(move || client.generate(&req))
                     .await
@@ -755,6 +761,12 @@ pub async fn execute_action(
                     quality: tier.key.to_string(),
                     home,
                 };
+                crate::services::memory_arbiter::make_room(
+                    &state.config.ollama_url,
+                    crate::services::song_gen::GPU_MIN_FREE_MB,
+                    crate::services::song_gen::RAM_WANTED_MB,
+                )
+                .await;
                 let client = state.song_gen.clone();
                 let rendered = tokio::task::spawn_blocking(move || client.generate(&req))
                     .await

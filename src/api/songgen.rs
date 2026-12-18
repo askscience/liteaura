@@ -120,7 +120,14 @@ pub async fn generate(
     }
     let client = state.song_gen.clone();
     let job_id = id.clone();
+    let ollama_url = state.config.ollama_url.clone();
     tokio::spawn(async move {
+        crate::services::memory_arbiter::make_room(
+            &ollama_url,
+            crate::services::song_gen::GPU_MIN_FREE_MB,
+            crate::services::song_gen::RAM_WANTED_MB,
+        )
+        .await;
         let outcome = tokio::task::spawn_blocking(move || client.generate(&req)).await;
         let mut map = match jobs().lock() {
             Ok(m) => m,

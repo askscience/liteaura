@@ -50,7 +50,12 @@ use crate::services::output::{last_error_line, last_log_error};
 /// Video memory the engine needs free on the AMD GPU before it starts: the
 /// first diffusion segment alone wants about 630 MB (Qwen-Image 2.1 at
 /// `--max-vram 3`), so less than this always fails.
-const GPU_MIN_FREE_MB: u64 = 1024;
+pub const GPU_MIN_FREE_MB: u64 = 1024;
+/// RAM a render wants available: `--offload-to-cpu` keeps the diffusion
+/// weights there and `te=cpu` runs the text encoder on the CPU (about 6 GB at
+/// the default tier). Below it, local chat models are unloaded first
+/// (`memory_arbiter`).
+pub const RAM_WANTED_MB: u64 = 6144;
 
 // Shared with the song generator — one implementation, see `services::media`.
 pub use crate::services::media::{files_home, human_bytes};

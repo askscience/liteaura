@@ -35,6 +35,8 @@ use sqlx::SqlitePool;
 struct Launch {
     start: String,
     stop: String,
+    /// The endpoint, to see whether it runs.
+    base: String,
 }
 
 /// The models a start command offers (`{model:a,b,c}`), in order.
@@ -101,7 +103,10 @@ pub async fn reload(pool: &SqlitePool) {
     let mut map = HashMap::new();
     for (base, start, stop) in rows {
         if let Some(key) = local_key(&base) {
-            map.insert(key, Launch { start: start.trim().into(), stop: stop.trim().into() });
+            map.insert(
+                key,
+                Launch { start: start.trim().into(), stop: stop.trim().into(), base: base.trim().into() },
+            );
         }
     }
     *LAUNCH.lock() = map;
@@ -291,7 +296,7 @@ async fn launch(base_url: &str, key: &str, model: Option<&str>) -> Result<(), St
     Ok(())
 }
 
-async fn stop(key: &str) {
+async fn stop(key: &str, why: &str) {
     let packaged_key = local_key(&crate::services::local_ai::base_url());
     if packaged_key.as_deref() == Some(key) {
         crate::services::local_ai::stop().await;
@@ -308,7 +313,49 @@ async fn stop(key: &str) {
             .status()
             .await;
     }
-    tracing::info!("local model {key}: stopped after being idle");
+    tracing::info!("local model {key}: stopped {why}");
+}
+
+/// Stop every local model server we know how to stop that runs now, once
+/// its requests in flight are done (two minutes at most), so a local image
+/// or song render has the memory. Each starts again with the next request
+/// for it. Returns the servers stopped.
+pub async fn stop_all_running() -> Vec<String> {
+    let mut targets: Vec<(String, String)> =
+        LAUNCH.lock().iter().map(|(k, l)| (k.clone(), l.base.clone())).collect();
+    let packaged_base = crate::services::local_ai::base_url();
+    if let Some(key) = local_key(&packaged_base) {
+        if !targets.iter().any(|(k, _)| *k == key) {
+            targets.push((key, packaged_base));
+        }
+    }
+    stop_targets(targets).await
+}
+
+async fn stop_targets(targets: Vec<(String, String)>) -> Vec<String> {
+    let _g = STARTING.lock().await;
+    let mut stopped = Vec::new();
+    for (key, base) in targets {
+        if base.is_empty() || !answers(&base).await {
+            continue;
+        }
+        let busy = ACTIVITY.lock().get(&key).map(|a| a.busy.clone());
+        if let Some(busy) = busy {
+            for _ in 0..240 {
+                if busy.load(Ordering::SeqCst) == 0 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+        }
+        stop(&key, "to free memory for a local render").await;
+        if let Some(a) = ACTIVITY.lock().get_mut(&key) {
+            a.started = false;
+            a.last = None;
+        }
+        stopped.push(key);
+    }
+    stopped
 }
 
 /// Stop local servers we started once they sit idle longer than the
@@ -346,7 +393,7 @@ pub fn spawn_idle_reaper() {
                 // of one engine on two ports, one service), and starting one
                 // stops the other. Its stop command would stop the one in use.
                 if base.is_empty() || answers(&base).await {
-                    stop(&key).await;
+                    stop(&key, "after being idle").await;
                 }
                 if let Some(a) = ACTIVITY.lock().get_mut(&key) {
                     a.started = false;
@@ -377,6 +424,45 @@ mod tests {
         assert_eq!(super::with_model("run {model} now", "m"), "run m now");
         assert!(super::placeholder_models("~/strata/terminal/start-5500m.sh").is_empty());
         assert_eq!(super::with_model("plain", "m"), "plain");
+    }
+
+    /// A server started through its start command is stopped to make room,
+    /// and starts again with the next request.
+    #[tokio::test]
+    async fn making_room_stops_a_running_server_and_the_next_request_restarts_it() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("v1")).unwrap();
+        std::fs::write(dir.path().join("v1/models"), r#"{"data":[]}"#).unwrap();
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}/v1");
+        let d = dir.path().display();
+        let start = format!(
+            "cd {d} && (python3 -m http.server {port} --bind 127.0.0.1 >/dev/null 2>&1 & echo $! > {d}/pid)"
+        );
+        let stop = format!("kill $(cat {d}/pid)");
+        let key = super::local_key(&base).unwrap();
+        super::LAUNCH.lock().insert(key.clone(), super::Launch { start, stop, base: base.clone() });
+
+        drop(super::before_request(&base, "").await.unwrap());
+        assert!(super::answers(&base).await);
+        let stopped = super::stop_targets(vec![(key.clone(), base.clone())]).await;
+        assert_eq!(stopped, vec![key.clone()]);
+        let mut down = false;
+        for _ in 0..20 {
+            if !super::answers(&base).await {
+                down = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert!(down, "the server still answers");
+        // Not running: nothing to stop.
+        assert!(super::stop_targets(vec![(key.clone(), base.clone())]).await.is_empty());
+        // The next request brings it back.
+        drop(super::before_request(&base, "").await.unwrap());
+        assert!(super::answers(&base).await);
+        super::stop_targets(vec![(key.clone(), base)]).await;
+        super::LAUNCH.lock().remove(&key);
     }
 
     #[tokio::test]

@@ -51,6 +51,12 @@ pub struct SongTier {
     pub bytes: u64,
 }
 
+/// Video memory the engine needs free on the AMD GPU before it starts.
+pub const GPU_MIN_FREE_MB: u64 = 1024;
+/// RAM a render wants available; below it, local chat models are unloaded
+/// first (`memory_arbiter`).
+pub const RAM_WANTED_MB: u64 = 4096;
+
 /// Compact Q4_K_M-imat is the operating point we validated (imatrix-guided;
 /// NAR rel-L2 0.116 vs bf16's 0.013). Q8_0 is the near-lossless opt-in.
 pub const TIERS: &[SongTier] = &[
@@ -456,7 +462,7 @@ impl SongGenClient {
         // One engine and one GPU at a time.
         let _job = self.job_lock.lock().map_err(|_| "song job lock poisoned".to_string())?;
         // A full card fails the engine in its first step: say who holds it.
-        crate::services::media::check_amd_vram(1024)?;
+        crate::services::media::check_amd_vram(GPU_MIN_FREE_MB)?;
 
         let dir_out = req.home.join("Music").join("Generated");
         std::fs::create_dir_all(&dir_out)

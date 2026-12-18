@@ -88,8 +88,10 @@ One `sd-cli` process runs per image (nothing stays resident — the text encoder
 lives on the CPU, the diffusion graph is staged inside an explicit planner
 budget). Weights are fetched on demand; the assistant's `generate_image` tool
 asks in chat before downloading. Before an image or a song starts, the
-server checks that the AMD GPU has at least 1 GB of video memory free
-(`services::media::check_amd_vram`); when another program fills it, the tool
+server first unloads local chat models when the GPU or RAM is short
+(`services::memory_arbiter`, see [local AI](core/local-ai.md)), then checks
+that the AMD GPU has at least 1 GB of video memory free
+(`services::media::check_amd_vram`); when another program still fills it, the tool
 answers `gpu-busy:` with the free memory and the
 programs that hold it, instead of failing inside the engine. See
 [agent](core/agent.md) and the

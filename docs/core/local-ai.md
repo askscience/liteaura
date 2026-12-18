@@ -62,6 +62,22 @@ starts the server when it does not answer. The model loads with the request
 (`--idle-unload`, default 10 minutes, "Never" keeps it), giving back RAM and
 VRAM; the next request loads it again. Stop in the card ends the service.
 
+### Making room for a render
+
+A local image or song render needs the GPU and RAM that a loaded chat model
+holds. Before each render `services::memory_arbiter::make_room` checks the
+free video memory on the AMD GPU (1 GB) and the available RAM (6 GB for an
+image, 4 GB for a song). When either is short it stops every local model
+server LiteAura can start again (`local_launch::stop_all_running`: this
+engine and any saved setup with start and stop commands, once their requests
+in flight end) and asks Ollama to unload its models (`keep_alive: 0`), then
+waits up to 30 s for the memory. Each model comes back with its next
+request. A chat that was answering on a local model reads its conversation
+again after the render, since its prompt cache went with the model. The
+speech engines (CPU), Qwen3-TTS (the renders share the card with it) and
+servers started outside LiteAura stay; if the card is still full, the
+render's `gpu-busy:` message names who holds it.
+
 When the model is ready, a saved AI setup "Qwen4 · local (Strata)"
 (`ai_profiles`, OpenAI-compatible, `http://127.0.0.1:8092/v1`, model
 `qwen4-35b-a3b`) is made for the user who installed it and applied; "Use

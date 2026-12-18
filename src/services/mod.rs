@@ -32,6 +32,7 @@ pub mod whisper;
 pub mod qwen_tts;
 pub mod image_gen;
 pub mod media;
+pub mod memory_arbiter;
 pub mod local_search;
 pub mod song_gen;
 pub mod artifacts;
