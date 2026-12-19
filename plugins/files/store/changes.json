@@ -1,83 +1,135 @@
 {
-  "version": "0.2.3",
+  "version": "0.2.4",
   "changes": {
     "bg": [
-      "Пуснат файл, плъзнат от Files, вече не се качва отново като копие"
+      "Изгледът с мрежа е галерия: снимки и видеа в редове по дни, документи като страници",
+      "Филтър в лентата показва само снимки, видеа или документи; местата започват като колона от икони",
+      "Миниатюрите са много по-леки, а папката, в която сте, се чете по-добре в лентата"
     ],
     "cs": [
-      "Soubor přetažený z Files se po upuštění už znovu nenahrává jako kopie"
+      "Zobrazení mřížky je galerie: fotky a videa v řadách podle dnů, dokumenty jako stránky",
+      "Filtr v liště ukáže jen fotky, videa nebo dokumenty; místa začínají jako sloupec ikon",
+      "Náhledy jsou mnohem lehčí a složka, ve které jste, je v liště lépe čitelná"
     ],
     "da": [
-      "En fil trukket fra Files bliver ikke længere uploadet igen som kopi, når du slipper den"
+      "Gittervisningen er et galleri: billeder og videoer i rækker pr. dag, dokumenter som sider",
+      "Et filter i bjælken viser kun billeder, videoer eller dokumenter; stederne starter som en række ikoner",
+      "Miniaturerne er meget lettere, og mappen du er i, er lettere at læse i bjælken"
     ],
     "de": [
-      "Eine aus Files gezogene Datei wird beim Ablegen nicht mehr als Kopie hochgeladen"
+      "Die Rasteransicht ist eine Galerie: Fotos und Videos in Reihen nach Tag, Dokumente als Seiten",
+      "Ein Filter in der Leiste zeigt nur Fotos, Videos oder Dokumente; die Orte beginnen als Symbolleiste am Rand",
+      "Vorschaubilder sind viel leichter, und der aktuelle Ordner ist in der Leiste besser lesbar"
     ],
     "el": [
-      "Ένα αρχείο που σύρεται από το Files δεν ανεβαίνει πλέον ξανά ως αντίγραφο όταν το αφήνετε"
+      "Η προβολή πλέγματος είναι γκαλερί: φωτογραφίες και βίντεο σε σειρές ανά ημέρα, έγγραφα ως σελίδες",
+      "Ένα φίλτρο στη γραμμή δείχνει μόνο φωτογραφίες, βίντεο ή έγγραφα· οι τοποθεσίες ξεκινούν ως στήλη εικονιδίων",
+      "Οι μικρογραφίες είναι πολύ ελαφρύτερες και ο φάκελος όπου βρίσκεστε διαβάζεται καλύτερα στη γραμμή"
     ],
     "en": [
-      "A file dragged from Files is no longer uploaded again as a copy when you drop it"
+      "The grid view is a gallery: photos and videos in rows by day, documents as pages",
+      "A filter in the bar shows only photos, videos or documents; the places start as a rail of icons",
+      "Thumbnails are much lighter, and the folder you are in reads better in the bar"
     ],
     "es": [
-      "Un archivo arrastrado desde Files ya no se vuelve a subir como copia al soltarlo"
+      "La vista de cuadrícula es una galería: fotos y vídeos en filas por día, documentos como páginas",
+      "Un filtro en la barra muestra solo fotos, vídeos o documentos; los lugares empiezan como una columna de iconos",
+      "Miniaturas mucho más ligeras, y la carpeta en la que estás se lee mejor en la barra"
     ],
     "et": [
-      "Files'ist lohistatud faili ei laadita lahtilaskmisel enam koopiana uuesti üles"
+      "Ruudustikuvaade on galerii: fotod ja videod päevade kaupa ridades, dokumendid lehtedena",
+      "Riba filter näitab ainult fotosid, videoid või dokumente; kohad algavad ikoonide veeruna",
+      "Pisipildid on palju kergemad ja kaust, milles oled, on ribal paremini loetav"
     ],
     "fi": [
-      "Files-ikkunasta vedettyä tiedostoa ei enää ladata uudelleen kopiona, kun pudotat sen"
+      "Ruudukkonäkymä on galleria: kuvat ja videot riveinä päivittäin, asiakirjat sivuina",
+      "Palkin suodatin näyttää vain kuvat, videot tai asiakirjat; sijainnit alkavat kuvakesarakkeena",
+      "Pikkukuvat ovat paljon kevyempiä, ja kansio, jossa olet, erottuu palkissa paremmin"
     ],
     "fr": [
-      "Un fichier glissé depuis Files n'est plus téléversé à nouveau en copie quand vous le déposez"
+      "La vue en grille devient une galerie : photos et vidéos en rangées par jour, documents en pages",
+      "Un filtre dans la barre n'affiche que les photos, les vidéos ou les documents ; les emplacements démarrent en colonne d'icônes",
+      "Miniatures bien plus légères, et le dossier où vous êtes se lit mieux dans la barre"
     ],
     "ga": [
-      "Ní uaslódáiltear comhad a tharraingítear ó Files arís mar chóip nuair a scaoileann tú é"
+      "Is gailearaí é an t-amharc greille: grianghraif agus físeáin i sraitheanna de réir lae, cáipéisí mar leathanaigh",
+      "Taispeánann scagaire sa bharra grianghraif, físeáin nó cáipéisí amháin; tosaíonn na háiteanna mar cholún deilbhíní",
+      "Tá na mionsamhlacha i bhfad níos éadroime, agus is fusa an fillteán ina bhfuil tú a léamh sa bharra"
     ],
     "hr": [
-      "Datoteka povučena iz Filesa više se ne prenosi ponovno kao kopija kada je ispustite"
+      "Prikaz mreže je galerija: fotografije i videozapisi u redovima po danu, dokumenti kao stranice",
+      "Filtar na traci prikazuje samo fotografije, videozapise ili dokumente; mjesta počinju kao stupac ikona",
+      "Sličice su mnogo lakše, a mapa u kojoj se nalazite bolje se čita na traci"
     ],
     "hu": [
-      "A Filesból húzott fájl elengedéskor már nem töltődik fel újra másolatként"
+      "A rácsnézet galéria lett: fotók és videók soronként, napok szerint, a dokumentumok oldalakként",
+      "A sávban lévő szűrő csak fotókat, videókat vagy dokumentumokat mutat; a helyek ikonoszlopként indulnak",
+      "A bélyegképek sokkal könnyebbek, és a sávban jobban olvasható, melyik mappában vagy"
     ],
     "it": [
-      "Un file trascinato da Files non viene più ricaricato come copia quando lo lasci"
+      "La vista a griglia è una galleria: foto e video in righe per giorno, documenti come pagine",
+      "Un filtro nella barra mostra solo foto, video o documenti; i luoghi partono come una colonna di icone",
+      "Miniature molto più leggere, e la cartella in cui sei si legge meglio nella barra"
     ],
     "lt": [
-      "Iš Files nutemptas failas paleidus nebeįkeliamas iš naujo kaip kopija"
+      "Tinklelio rodinys tapo galerija: nuotraukos ir vaizdo įrašai eilėmis pagal dieną, dokumentai kaip puslapiai",
+      "Juostos filtras rodo tik nuotraukas, vaizdo įrašus arba dokumentus; vietos pradžioje rodomos kaip piktogramų stulpelis",
+      "Miniatiūros daug lengvesnės, o aplankas, kuriame esate, juostoje geriau įskaitomas"
     ],
     "lv": [
-      "No Files ievilkts fails, to nometot, vairs netiek augšupielādēts vēlreiz kā kopija"
+      "Režģa skats ir galerija: fotoattēli un video rindās pa dienām, dokumenti kā lapas",
+      "Joslas filtrs rāda tikai fotoattēlus, video vai dokumentus; vietas sākumā ir ikonu kolonna",
+      "Sīktēli ir daudz vieglāki, un mape, kurā esat, joslā ir labāk salasāma"
     ],
     "mt": [
-      "Fajl imkaxkar minn Files ma jibqax jittella' mill-ġdid bħala kopja meta titilqu"
+      "Il-veduta tal-grilja hija gallerija: ritratti u vidjows f'ringieli skont il-jum, dokumenti bħala paġni",
+      "Filtru fil-bar juri biss ritratti, vidjows jew dokumenti; il-postijiet jibdew bħala kolonna ta' ikoni",
+      "Il-minjaturi huma ħafna eħfef, u l-folder fejn tinsab jinqara aħjar fil-bar"
     ],
     "nl": [
-      "Een bestand dat je uit Files sleept, wordt bij loslaten niet meer opnieuw als kopie geüpload"
+      "De rasterweergave is een galerij: foto's en video's in rijen per dag, documenten als pagina's",
+      "Een filter in de balk toont alleen foto's, video's of documenten; de locaties beginnen als een kolom met pictogrammen",
+      "Miniaturen zijn veel lichter, en de map waarin je zit, is beter leesbaar in de balk"
     ],
     "pl": [
-      "Plik przeciągnięty z Files nie jest już ponownie przesyłany jako kopia po upuszczeniu"
+      "Widok siatki to galeria: zdjęcia i filmy w rzędach według dni, dokumenty jako strony",
+      "Filtr na pasku pokazuje tylko zdjęcia, filmy lub dokumenty; miejsca startują jako kolumna ikon",
+      "Miniatury są znacznie lżejsze, a folder, w którym jesteś, jest lepiej widoczny na pasku"
     ],
     "pt": [
-      "Um ficheiro arrastado do Files já não é carregado de novo como cópia ao largá-lo"
+      "A vista em grelha é uma galeria: fotos e vídeos em filas por dia, documentos como páginas",
+      "Um filtro na barra mostra só fotos, vídeos ou documentos; os locais começam como uma coluna de ícones",
+      "Miniaturas muito mais leves, e a pasta onde está lê-se melhor na barra"
     ],
     "ro": [
-      "Un fișier tras din Files nu mai este încărcat din nou ca o copie când îl eliberezi"
+      "Vizualizarea în grilă este o galerie: fotografii și videoclipuri pe rânduri, pe zile, documente ca pagini",
+      "Un filtru în bară arată doar fotografii, videoclipuri sau documente; locațiile pornesc ca o coloană de pictograme",
+      "Miniaturile sunt mult mai ușoare, iar dosarul în care ești se citește mai bine în bară"
     ],
     "ru": [
-      "Файл, перетащенный из Files, больше не загружается повторно как копия"
+      "Вид сеткой стал галереей: фото и видео рядами по дням, документы в виде страниц",
+      "Фильтр в панели показывает только фото, видео или документы; места начинаются со столбца значков",
+      "Миниатюры стали намного легче, а папку, в которой вы находитесь, лучше видно в панели"
     ],
     "sk": [
-      "Súbor pretiahnutý z Files sa po pustení už znova nenahráva ako kópia"
+      "Zobrazenie mriežky je galéria: fotky a videá v radoch podľa dní, dokumenty ako stránky",
+      "Filter v lište zobrazí len fotky, videá alebo dokumenty; miesta začínajú ako stĺpec ikon",
+      "Náhľady sú oveľa ľahšie a priečinok, v ktorom ste, je v lište lepšie čitateľný"
     ],
     "sl": [
-      "Datoteka, povlečena iz Files, se ob spustu ne naloži več znova kot kopija"
+      "Pogled mreže je galerija: fotografije in videi v vrsticah po dnevih, dokumenti kot strani",
+      "Filter v vrstici pokaže samo fotografije, videe ali dokumente; mesta se začnejo kot stolpec ikon",
+      "Sličice so precej lažje, mapa, v kateri ste, pa se v vrstici bolje bere"
     ],
     "sv": [
-      "En fil som dras från Files laddas inte längre upp igen som kopia när du släpper den"
+      "Rutnätsvyn är ett galleri: bilder och videor i rader per dag, dokument som sidor",
+      "Ett filter i fältet visar bara bilder, videor eller dokument; platserna börjar som en kolumn med ikoner",
+      "Miniatyrerna är mycket lättare, och mappen du är i syns bättre i fältet"
     ],
     "uk": [
-      "Файл, перетягнутий із Files, більше не завантажується повторно як копія"
+      "Вигляд сіткою став галереєю: фото й відео рядами за днями, документи як сторінки",
+      "Фільтр на панелі показує лише фото, відео або документи; місця починаються стовпцем значків",
+      "Мініатюри набагато легші, а папку, у якій ви перебуваєте, краще видно на панелі"
     ]
   }
 }

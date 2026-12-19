@@ -1,5 +1,5 @@
 name = "files"
-version = "0.2.3"
+version = "0.2.4"
 min_host = "0.4.8"
 api_level = 1
 runtime = "process"
