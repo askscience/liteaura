@@ -733,6 +733,8 @@
   "ui.resize": "Zmeniť veľkosť",
   "ui.iconset.infinity.label": "Infinity (farebná)",
   "ui.iconset.infinity.hint": "Sada ikon Infinity: farebné priečinky a ikony aplikácií, automaticky svetlá/tmavá.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (sklo)",
+  "ui.iconset.frostedglass.hint": "Motív ikon FrostedGlass: ikony aplikácií z matného skla, farebné priečinky a typy súborov.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monochromatická)",
   "ui.iconset.slotBeauty.hint": "Lineárna sada ikon KDE Slot-Beauty, na ktorej bola aplikácia pôvodne postavená.",
   "artifact.theme.overview": "Cesta",
@@ -814,7 +816,7 @@
   "plugins.storeUpdatingBody": "Aplikácie počas aktualizácie fungujú ďalej.",
   "plugins.storeUpdatingMany": "Aktualizujú sa aplikácie: {count}",
   "plugins.storeUpdatingOne": "Aktualizuje sa {name}",
-  "plugins.storeVersion": "Verzia {version}",
+  "plugins.storeVersion": "Obchod {version}",
   "plugins.storeWaitingForConnection": "Čaká sa na pripojenie",
   "plugins.tabInstalled": "Nainštalované",
   "plugins.tabStore": "Aplikácie Craft",
@@ -2089,6 +2091,5 @@
   "settings.music.method": "Metóda",
   "settings.music.method.midpoint": "Midpoint (štandardná)",
   "settings.music.method.wasserstein": "Wasserstein (rýchlejšia)",
-  "plugins.storeVersion": "Obchod {version}",
   "plugins.storeVersionConfirm": "Nainštalovať {name} {version} z obchodu? Zmeny urobené v tomto počítači sa stratia."
 }

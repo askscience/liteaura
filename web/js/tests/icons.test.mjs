@@ -94,6 +94,7 @@ function validateSet(label, dir) {
 validateSet('base /ui/icons', baseRoot);
 validateSet('set infinity', join(setsRoot, 'infinity'));
 validateSet('set infinity-dark', join(setsRoot, 'infinity-dark'));
+validateSet('set frostedglass', join(setsRoot, 'frostedglass'));
 
 // ── The shared catalog must carry every name a plugin references ──────────
 console.log('icons — plugin name coverage');
@@ -152,7 +153,7 @@ console.log('icons — folder variants');
 const FOLDERS = ['folder-documents', 'folder-downloads', 'folder-desktop',
   'folder-music', 'folder-pictures', 'folder-public', 'folder-templates',
   'folder-videos'];
-for (const set of ['infinity', 'infinity-dark']) {
+for (const set of ['infinity', 'infinity-dark', 'frostedglass']) {
   const index = JSON.parse(readFileSync(join(setsRoot, set, 'index.json'), 'utf8'));
   const names = new Set(Object.values(index.names).flat());
   for (const folder of FOLDERS) {
@@ -180,6 +181,13 @@ check('iconset-loader defaults to native colours',
   loader.includes("localStorage.getItem(TINT_KEY) === '1'"));
 check('iconset-loader resolves light/dark', loader.includes("light: 'infinity'")
   && loader.includes("dark: 'infinity-dark'"));
+check('iconset-loader offers FrostedGlass for both modes',
+  loader.includes("light: 'frostedglass', dark: 'frostedglass'"));
+check('FrostedGlass ships its notice', existsSync(join(setsRoot, 'frostedglass', 'NOTICE.md')));
+check('plugin icons inline with scoped ids', pluginIconSrc.includes('setScopedSvg(span'));
+check('cloned icons get fresh ids', iconSrc.includes('export function rescopeIcons')
+  && readFileSync(join(root, 'web', 'js', 'launcher.js'), 'utf8').includes('rescopeIcons(tile.cloneNode(true))')
+  && readFileSync(join(root, 'web', 'js', 'hudWindowMenu.js'), 'utf8').includes('rescopeIcons(glyph.cloneNode(true))'));
 
 // ── Inlined ids ────────────────────────────────────────────────────────────
 // The Infinity folders name their gradients alike; inlined side by side they
@@ -187,18 +195,19 @@ check('iconset-loader resolves light/dark', loader.includes("light: 'infinity'")
 // own id suffix: every defined id and every reference to it must move.
 console.log('icons — inlined ids');
 const { scopeSvgIds } = await import(join(root, 'web', 'ui', 'icon.js'));
-for (const set of ['infinity', 'infinity-dark']) {
-  const dir = join(setsRoot, set, 'ui');
+for (const [set, group, only] of [['infinity', 'ui', 'folder'], ['infinity-dark', 'ui', 'folder'],
+  ['frostedglass', 'ui', ''], ['frostedglass', 'apps', '']]) {
+  const dir = join(setsRoot, set, group);
   if (!existsSync(dir)) continue;
   let bad = 0;
-  for (const f of readdirSync(dir).filter((n) => n.startsWith('folder'))) {
+  for (const f of readdirSync(dir).filter((n) => n.startsWith(only))) {
     const out = scopeSvgIds(readFileSync(join(dir, f), 'utf8'), '-i9');
     const ids = new Set([...out.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
     const refs = [...out.matchAll(/url\(#([^)]+)\)|href="#([^"]+)"/g)].map((m) => m[1] || m[2]);
     if ([...ids].some((id) => !id.endsWith('-i9'))) bad += 1;
     if (refs.some((r) => !r.endsWith('-i9') && [...ids].includes(`${r}-i9`))) bad += 1;
   }
-  check(`${set}: folder ids are scoped per element`, bad === 0, `${bad} file(s)`);
+  check(`${set}/${group}: ${only || 'all'} ids are scoped per element`, bad === 0, `${bad} file(s)`);
 }
 
 // ── Docs ───────────────────────────────────────────────────────────────────
@@ -207,6 +216,8 @@ check('web/ui/icons/README.md exists', existsSync(join(baseRoot, 'README.md')));
 check('web/ui/icons/INDEX.md exists', existsSync(join(baseRoot, 'INDEX.md')));
 check('docs mention the Infinity set',
   readFileSync(join(root, 'docs', 'core', 'themes-icons.md'), 'utf8').includes('Infinity'));
+check('docs mention the FrostedGlass set',
+  readFileSync(join(root, 'docs', 'core', 'themes-icons.md'), 'utf8').includes('FrostedGlass'));
 
 console.log(`\n${failures ? `${failures} failure(s)` : 'all ok'}`);
 process.exit(failures ? 1 : 0);

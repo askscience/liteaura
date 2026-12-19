@@ -733,6 +733,8 @@
   "ui.resize": "Keisti dydį",
   "ui.iconset.infinity.label": "Infinity (spalvota)",
   "ui.iconset.infinity.hint": "Infinity piktogramų tema: spalvoti aplankai ir programų piktogramos, automatinis šviesus/tamsus režimas.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (stiklas)",
+  "ui.iconset.frostedglass.hint": "Piktogramų tema FrostedGlass: programų piktogramos iš matinio stiklo, spalvoti aplankai ir failų tipai.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (vienspalvė)",
   "ui.iconset.slotBeauty.hint": "KDE Slot-Beauty linijinių piktogramų rinkinys, kuriuo programa buvo sukurta iš pradžių.",
   "artifact.theme.overview": "Kelionė",
@@ -814,7 +816,7 @@
   "plugins.storeUpdatingBody": "Atnaujinamos programos toliau veikia.",
   "plugins.storeUpdatingMany": "Atnaujinama programų: {count}",
   "plugins.storeUpdatingOne": "Atnaujinama {name}",
-  "plugins.storeVersion": "Versija {version}",
+  "plugins.storeVersion": "Parduotuvė {version}",
   "plugins.storeWaitingForConnection": "Laukiama ryšio",
   "plugins.tabInstalled": "Įdiegta",
   "plugins.tabStore": "Craft programos",
@@ -2089,6 +2091,5 @@
   "settings.music.method": "Metodas",
   "settings.music.method.midpoint": "Midpoint (standartinis)",
   "settings.music.method.wasserstein": "Wasserstein (greitesnis)",
-  "plugins.storeVersion": "Parduotuvė {version}",
   "plugins.storeVersionConfirm": "Įdiegti {name} {version} iš parduotuvės? Šiame kompiuteryje atlikti pakeitimai bus prarasti."
 }

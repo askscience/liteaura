@@ -733,6 +733,8 @@
   "ui.resize": "Изменить размер",
   "ui.iconset.infinity.label": "Infinity (цветной)",
   "ui.iconset.infinity.hint": "Тема значков Infinity: цветные папки и значки приложений, автоматический светлый и тёмный режим.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (стекло)",
+  "ui.iconset.frostedglass.hint": "Тема значков FrostedGlass: значки приложений из матового стекла, цветные папки и типы файлов.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (монохромный)",
   "ui.iconset.slotBeauty.hint": "Набор линейных значков KDE Slot-Beauty, на котором приложение изначально создавалось.",
   "artifact.theme.overview": "Путешествие",
@@ -814,7 +816,7 @@
   "plugins.storeUpdatingBody": "Приложения продолжают работать во время обновления.",
   "plugins.storeUpdatingMany": "Обновление приложений: {count}",
   "plugins.storeUpdatingOne": "Обновление {name}",
-  "plugins.storeVersion": "Версия {version}",
+  "plugins.storeVersion": "Магазин {version}",
   "plugins.storeWaitingForConnection": "Ожидание подключения",
   "plugins.tabInstalled": "Установленные",
   "plugins.tabStore": "Приложения Craft",
@@ -2089,6 +2091,5 @@
   "settings.music.method": "Метод",
   "settings.music.method.midpoint": "Midpoint (стандартный)",
   "settings.music.method.wasserstein": "Wasserstein (быстрее)",
-  "plugins.storeVersion": "Магазин {version}",
   "plugins.storeVersionConfirm": "Установить {name} {version} из магазина? Изменения, сделанные на этом компьютере, будут потеряны."
 }

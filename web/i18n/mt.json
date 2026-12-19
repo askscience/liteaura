@@ -747,6 +747,8 @@
   "ui.resize": "Ibdel id-daqs",
   "ui.iconset.infinity.label": "Infinity (bil-kulur)",
   "ui.iconset.infinity.hint": "It-tema tal-ikoni Infinity: kartelli u ikoni tal-apps bil-kulur, dawl/skuri awtomatiku.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (ħġieġ)",
+  "ui.iconset.frostedglass.hint": "It-tema tal-ikoni FrostedGlass: ikoni tal-apps tal-ħġieġ mċajpar, folders u tipi ta' fajls bil-kulur.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monokromu)",
   "ui.iconset.slotBeauty.hint": "Is-sett ta' ikoni bil-linji KDE Slot-Beauty li fuqu nbniet l-app oriġinarjament.",
   "artifact.theme.overview": "Vjaġġ",
@@ -828,7 +830,7 @@
   "plugins.storeUpdatingBody": "L-apps jibqgħu jaħdmu waqt li jiġu aġġornati.",
   "plugins.storeUpdatingMany": "Qed jiġu aġġornati {count} apps",
   "plugins.storeUpdatingOne": "Qed jiġi aġġornat {name}",
-  "plugins.storeVersion": "Verżjoni {version}",
+  "plugins.storeVersion": "Ħanut {version}",
   "plugins.storeWaitingForConnection": "Qed tistenna l-konnessjoni",
   "plugins.tabInstalled": "Installati",
   "plugins.tabStore": "Apps Craft",
@@ -2106,6 +2108,5 @@
   "settings.music.method": "Metodu",
   "settings.music.method.midpoint": "Midpoint (standard)",
   "settings.music.method.wasserstein": "Wasserstein (aktar mgħaġġel)",
-  "plugins.storeVersion": "Ħanut {version}",
   "plugins.storeVersionConfirm": "Tinstalla {name} {version} mill-ħanut? It-tibdiliet li saru fuq dan il-kompjuter jintilfu."
 }

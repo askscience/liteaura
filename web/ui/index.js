@@ -19,7 +19,7 @@ export {
   getFont, setFont, applyFont, fontStackFor, FONT_THEME,
   hexToRgb, rgba, contrastFor, cssVar,
 } from './appearance.js';
-export { icon, setIcon, clearIconCache, hydrateIcons, loadIconSvg, refreshIcons, refreshFolderIcons, colorizeFolder, tintSvg, decorateSvg } from './icon.js';
+export { icon, setIcon, clearIconCache, hydrateIcons, loadIconSvg, refreshIcons, refreshFolderIcons, colorizeFolder, tintSvg, decorateSvg, setScopedSvg, rescopeIcons } from './icon.js';
 export { reveal } from './reveal.js';
 export { transition, disposeMotion, revealRegion, enterSurface, reducedMotion, motionDuration } from './motion.js';
 export {

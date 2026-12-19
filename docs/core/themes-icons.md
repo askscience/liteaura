@@ -96,6 +96,12 @@ like the theme):
   [Infinity icon theme](https://github.com/rogts/infinity-icon-theme), a
   Breeze-derived KDE theme. Light/dark artwork follows the active theme's mode
   automatically.
+- **FrostedGlass** (glass) — curated from the GPL-3.0
+  [FrostedGlass icon theme](https://store.kde.org/p/2383782) by slawomir, a
+  GNOME theme of frosted-glass app tiles. It ships the plugin identity icons,
+  the folders, the file types and the trash; one artwork serves light and dark
+  themes, and every other name falls back to the base set. Its blur, shadow
+  and grain filters are the look, so they are kept.
 - **Slot-Beauty** (monochrome, the default) — the KDE
   [Slot-Beauty](https://github.com/L4ki/Slot-Plasma-Themes) line set the app
   was originally built on; this is the base `/ui/icons/` catalog.
@@ -123,7 +129,11 @@ same ids (every Infinity folder names its gradients alike), and a page with
 several of them painted each one with the first one's colours. `icon.js`
 therefore suffixes every id an icon defines, and the `url(#…)`/`href="#…"`
 references to it, per element (`scopeSvgIds`); the cached markup stays
-unscoped.
+unscoped. Plugin icons (`pluginIcon.js`) inline through the same
+`setScopedSvg`, and a cloned subtree (the window menu's row icon, the
+launcher's window preview) gets fresh ids with `rescopeIcons`: a copy that
+kept the original's ids would paint through the original's defs, which draw
+nothing while the original is hidden.
 
 Use it in JS:
 
@@ -166,11 +176,18 @@ Unknown folders use the generic `ui/folder`.
 The base catalog and the Infinity set are curated by
 [`scripts/kde-icons/`](../../scripts/kde-icons):
 
-- `convert.py` — sanitize + normalize SVGs (`--set base|infinity|infinity-dark`)
-  and emit each set's `index.json` / `INDEX.md`.
-- `mapping.json` / `mapping-infinity.json` — source name → Shiny name.
+- `convert.py` — sanitize + normalize SVGs
+  (`--set base|infinity|infinity-dark|frostedglass`) and emit each set's
+  `index.json` / `INDEX.md`.
+- `mapping.json` / `mapping-infinity.json` / `mapping-frostedglass.json` —
+  source name → Shiny name.
 - `build_infinity_mapping.py` + `fetch-infinity.py` — derive and download the
   Infinity sources into `assets/iconsets/` (git-ignored).
+- `fetch-frostedglass.py` — download the FrostedGlass release from the KDE
+  store, check its pinned SHA-256 and extract it into `assets/iconsets/`. For
+  this set the converter also drops definitions nothing draws and writes an
+  outline drawn several times once (`<use>`): 28% fewer bytes, the same
+  pixels.
 
 To pull in one more icon, follow `web/ui/icons/README.md`.
 

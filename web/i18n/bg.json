@@ -705,6 +705,8 @@
   "ui.resize": "Преоразмеряване",
   "ui.iconset.infinity.label": "Infinity (цветен)",
   "ui.iconset.infinity.hint": "Темата с икони Infinity: цветни папки и икони на приложения, автоматично светло/тъмно.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (стъкло)",
+  "ui.iconset.frostedglass.hint": "Темата с икони FrostedGlass: икони на приложения от матово стъкло, цветни папки и типове файлове.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (монохромен)",
   "ui.iconset.slotBeauty.hint": "Наборът линейни икони KDE Slot-Beauty, върху който приложението първоначално е изградено.",
   "artifact.theme.overview": "Пътешествие",
@@ -786,7 +788,7 @@
   "plugins.storeUpdatingBody": "Приложенията продължават да работят, докато се актуализират.",
   "plugins.storeUpdatingMany": "Актуализиране на {count} приложения",
   "plugins.storeUpdatingOne": "Актуализиране на {name}",
-  "plugins.storeVersion": "Версия {version}",
+  "plugins.storeVersion": "Магазин {version}",
   "plugins.storeWaitingForConnection": "Изчакване на връзка",
   "plugins.tabInstalled": "Инсталирани",
   "plugins.tabStore": "Приложения Craft",
@@ -2043,6 +2045,5 @@
   "settings.music.method": "Метод",
   "settings.music.method.midpoint": "Midpoint (стандартен)",
   "settings.music.method.wasserstein": "Wasserstein (по-бърз)",
-  "plugins.storeVersion": "Магазин {version}",
   "plugins.storeVersionConfirm": "Да се инсталира ли {name} {version} от магазина? Промените, направени на този компютър, ще бъдат загубени."
 }

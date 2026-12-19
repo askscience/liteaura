@@ -41,7 +41,7 @@ import { effectiveLauncher as getLauncher, getSearchSettings } from './preferenc
 import { openPluginWith } from './pluginNotify.js';
 import { pluginForFile, openWithPlugin } from './files.js';
 import { openCoreWindow } from './tiles.js';
-import { setIcon, emptyState, iconButton } from '../ui/index.js';
+import { setIcon, emptyState, iconButton, rescopeIcons } from '../ui/index.js';
 import { t } from './i18n.js';
 import { pluginName } from './pluginName.js';
 
@@ -557,7 +557,7 @@ function windowItem(tile, width) {
   if (W > 0 && H > 0) {
     const k = width / W;
     frame.style.height = `${Math.round(Math.min(H * k, width * 0.75))}px`;
-    const copy = tile.cloneNode(true);
+    const copy = rescopeIcons(tile.cloneNode(true));
     copy.classList.remove('hidden', 'tile--overview');
     copy.style.cssText = `position:absolute;left:0;top:0;margin:0;width:${W}px;height:${H}px;transform:scale(${k});transform-origin:0 0;pointer-events:none;`;
     copy.inert = true;

@@ -705,6 +705,8 @@
   "ui.resize": "Formaat wijzigen",
   "ui.iconset.infinity.label": "Infinity (gekleurd)",
   "ui.iconset.infinity.hint": "Het pictogramthema Infinity: gekleurde mappen en app-pictogrammen, automatisch licht/donker.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (glas)",
+  "ui.iconset.frostedglass.hint": "Het FrostedGlass-pictogramthema: app-pictogrammen van matglas, gekleurde mappen en bestandstypen.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monochroom)",
   "ui.iconset.slotBeauty.hint": "De lijnpictogrammenset Slot-Beauty van KDE waarop de app oorspronkelijk is gebouwd.",
   "artifact.theme.overview": "Reis",
@@ -786,7 +788,7 @@
   "plugins.storeUpdatingBody": "Apps blijven werken terwijl ze worden bijgewerkt.",
   "plugins.storeUpdatingMany": "{count} apps worden bijgewerkt",
   "plugins.storeUpdatingOne": "{name} wordt bijgewerkt",
-  "plugins.storeVersion": "Versie {version}",
+  "plugins.storeVersion": "Store {version}",
   "plugins.storeWaitingForConnection": "Wachten op verbinding",
   "plugins.tabInstalled": "Geïnstalleerd",
   "plugins.tabStore": "Craft-apps",
@@ -2043,6 +2045,5 @@
   "settings.music.method": "Methode",
   "settings.music.method.midpoint": "Midpoint (standaard)",
   "settings.music.method.wasserstein": "Wasserstein (sneller)",
-  "plugins.storeVersion": "Store {version}",
   "plugins.storeVersionConfirm": "{name} {version} uit de store installeren? De wijzigingen op deze computer gaan verloren."
 }

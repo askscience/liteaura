@@ -1,0 +1,314 @@
+{
+  "_comment": "FrostedGlass icon theme 6.0.53 (store.kde.org/p/2383782, by slawomir, GPL-3.0). Hand-curated: only the coloured artwork (plugin identity icons, folders, file types, trash); every other name falls back to the base set. `src` is relative to assets/iconsets/FrostedGlass/ (fetch-frostedglass.py). The artwork's blur, drop-shadow and grain filters are part of the look, so this set keeps them (`keep_filters`).",
+  "hud": [],
+  "ui": [
+    {
+      "name": "archive",
+      "dst": "ui/archive.svg",
+      "src": "scalable/mimetypes/package-x-generic.svg",
+      "color": true
+    },
+    {
+      "name": "calc",
+      "dst": "ui/calc.svg",
+      "src": "scalable/mimetypes/x-office-spreadsheet.svg",
+      "color": true
+    },
+    {
+      "name": "doc",
+      "dst": "ui/doc.svg",
+      "src": "scalable/mimetypes/x-office-document.svg",
+      "color": true
+    },
+    {
+      "name": "file",
+      "dst": "ui/file.svg",
+      "src": "scalable/mimetypes/text-x-generic.svg",
+      "color": true
+    },
+    {
+      "name": "folder",
+      "dst": "ui/folder.svg",
+      "src": "scalable/places/folder.svg",
+      "color": true
+    },
+    {
+      "name": "folder-desktop",
+      "dst": "ui/folder-desktop.svg",
+      "src": "scalable/places/user-desktop.svg",
+      "color": true
+    },
+    {
+      "name": "folder-documents",
+      "dst": "ui/folder-documents.svg",
+      "src": "scalable/places/folder-documents.svg",
+      "color": true
+    },
+    {
+      "name": "folder-downloads",
+      "dst": "ui/folder-downloads.svg",
+      "src": "scalable/places/folder-downloads.svg",
+      "color": true
+    },
+    {
+      "name": "folder-music",
+      "dst": "ui/folder-music.svg",
+      "src": "scalable/places/folder-music.svg",
+      "color": true
+    },
+    {
+      "name": "folder-open",
+      "dst": "ui/folder-open.svg",
+      "src": "scalable/places/folder-open.svg",
+      "color": true
+    },
+    {
+      "name": "folder-pictures",
+      "dst": "ui/folder-pictures.svg",
+      "src": "scalable/places/folder-pictures.svg",
+      "color": true
+    },
+    {
+      "name": "folder-public",
+      "dst": "ui/folder-public.svg",
+      "src": "scalable/places/folder-publicshare.svg",
+      "color": true
+    },
+    {
+      "name": "folder-templates",
+      "dst": "ui/folder-templates.svg",
+      "src": "scalable/places/folder-templates.svg",
+      "color": true
+    },
+    {
+      "name": "folder-videos",
+      "dst": "ui/folder-videos.svg",
+      "src": "scalable/places/folder-videos.svg",
+      "color": true
+    },
+    {
+      "name": "image",
+      "dst": "ui/image.svg",
+      "src": "scalable/mimetypes/image-x-generic.svg",
+      "color": true
+    },
+    {
+      "name": "music",
+      "dst": "ui/music.svg",
+      "src": "scalable/mimetypes/audio-x-generic.svg",
+      "color": true
+    },
+    {
+      "name": "trash",
+      "dst": "ui/trash.svg",
+      "src": "scalable/places/user-trash.svg",
+      "color": true
+    },
+    {
+      "name": "video",
+      "dst": "ui/video.svg",
+      "src": "scalable/mimetypes/video-x-generic.svg",
+      "color": true
+    }
+  ],
+  "apps": [
+    {
+      "name": "browser",
+      "dst": "apps/browser.svg",
+      "src": "scalable/apps/web-browser.svg",
+      "color": true
+    },
+    {
+      "name": "calc",
+      "dst": "apps/calc.svg",
+      "src": "scalable/apps/libreoffice-calc.svg",
+      "color": true
+    },
+    {
+      "name": "calculator",
+      "dst": "apps/calculator.svg",
+      "src": "scalable/apps/org.gnome.Calculator.svg",
+      "color": true
+    },
+    {
+      "name": "calendar",
+      "dst": "apps/calendar.svg",
+      "src": "scalable/apps/org.gnome.Calendar.svg",
+      "color": true
+    },
+    {
+      "name": "capture",
+      "dst": "apps/capture.svg",
+      "src": "scalable/apps/org.gnome.Snapshot.svg",
+      "color": true
+    },
+    {
+      "name": "clock",
+      "dst": "apps/clock.svg",
+      "src": "scalable/apps/org.gnome.clocks.svg",
+      "color": true
+    },
+    {
+      "name": "contacts",
+      "dst": "apps/contacts.svg",
+      "src": "scalable/apps/org.gnome.Contacts.svg",
+      "color": true
+    },
+    {
+      "name": "editor",
+      "dst": "apps/editor.svg",
+      "src": "scalable/apps/org.gnome.TextEditor.svg",
+      "color": true
+    },
+    {
+      "name": "feeds",
+      "dst": "apps/feeds.svg",
+      "src": "scalable/mimetypes/application-rss+xml.svg",
+      "color": true
+    },
+    {
+      "name": "files",
+      "dst": "apps/files.svg",
+      "src": "scalable/apps/org.gnome.Nautilus.svg",
+      "color": true
+    },
+    {
+      "name": "hello",
+      "dst": "apps/hello.svg",
+      "src": "scalable/apps/org.gnome.Tour.svg",
+      "color": true
+    },
+    {
+      "name": "image",
+      "dst": "apps/image.svg",
+      "src": "scalable/apps/org.gnome.Loupe.svg",
+      "color": true
+    },
+    {
+      "name": "impress",
+      "dst": "apps/impress.svg",
+      "src": "scalable/apps/libreoffice-impress.svg",
+      "color": true
+    },
+    {
+      "name": "installer",
+      "dst": "apps/installer.svg",
+      "src": "scalable/apps/org.gnome.DiskUtility.svg",
+      "color": true
+    },
+    {
+      "name": "keyboard",
+      "dst": "apps/keyboard.svg",
+      "src": "scalable/apps/accessories-character-map.svg",
+      "color": true
+    },
+    {
+      "name": "mail",
+      "dst": "apps/mail.svg",
+      "src": "scalable/apps/org.gnome.Geary.svg",
+      "color": true
+    },
+    {
+      "name": "monitor",
+      "dst": "apps/monitor.svg",
+      "src": "scalable/apps/org.gnome.SystemMonitor.svg",
+      "color": true
+    },
+    {
+      "name": "music",
+      "dst": "apps/music.svg",
+      "src": "scalable/apps/org.gnome.Music.svg",
+      "color": true
+    },
+    {
+      "name": "notes",
+      "dst": "apps/notes.svg",
+      "src": "scalable/apps/org.gnome.Notes.svg",
+      "color": true
+    },
+    {
+      "name": "pdf",
+      "dst": "apps/pdf.svg",
+      "src": "scalable/apps/org.gnome.Papers.svg",
+      "color": true
+    },
+    {
+      "name": "photos",
+      "dst": "apps/photos.svg",
+      "src": "scalable/apps/org.gnome.Photos.svg",
+      "color": true
+    },
+    {
+      "name": "plugins",
+      "dst": "apps/plugins.svg",
+      "src": "scalable/apps/org.gnome.Extensions.svg",
+      "color": true
+    },
+    {
+      "name": "radio",
+      "dst": "apps/radio.svg",
+      "src": "scalable/apps/org.gnome.Podcasts.svg",
+      "color": true
+    },
+    {
+      "name": "reader",
+      "dst": "apps/reader.svg",
+      "src": "scalable/apps/com.github.johnfactotum.Foliate.svg",
+      "color": true
+    },
+    {
+      "name": "recorder",
+      "dst": "apps/recorder.svg",
+      "src": "scalable/apps/org.gnome.SoundRecorder.svg",
+      "color": true
+    },
+    {
+      "name": "scanprint",
+      "dst": "apps/scanprint.svg",
+      "src": "scalable/apps/org.gnome.SimpleScan.svg",
+      "color": true
+    },
+    {
+      "name": "screenshot",
+      "dst": "apps/screenshot.svg",
+      "src": "scalable/apps/org.gnome.Screenshot.svg",
+      "color": true
+    },
+    {
+      "name": "studio",
+      "dst": "apps/studio.svg",
+      "src": "scalable/apps/lmms.svg",
+      "color": true
+    },
+    {
+      "name": "tasks",
+      "dst": "apps/tasks.svg",
+      "src": "scalable/apps/todolist.svg",
+      "color": true
+    },
+    {
+      "name": "terminal",
+      "dst": "apps/terminal.svg",
+      "src": "scalable/apps/org.gnome.Terminal.svg",
+      "color": true
+    },
+    {
+      "name": "traveler",
+      "dst": "apps/traveler.svg",
+      "src": "scalable/apps/org.gnome.Maps.svg",
+      "color": true
+    },
+    {
+      "name": "word",
+      "dst": "apps/word.svg",
+      "src": "scalable/apps/libreoffice-writer.svg",
+      "color": true
+    },
+    {
+      "name": "youtube",
+      "dst": "apps/youtube.svg",
+      "src": "scalable/apps/org.gnome.Showtime.svg",
+      "color": true
+    }
+  ]
+}

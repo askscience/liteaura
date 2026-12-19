@@ -719,6 +719,8 @@
   "ui.resize": "Mainīt izmēru",
   "ui.iconset.infinity.label": "Infinity (krāsaina)",
   "ui.iconset.infinity.hint": "Infinity ikonu tēma: krāsainas mapes un lietotņu ikonas, automātiski gaišs/tumšs.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (stikls)",
+  "ui.iconset.frostedglass.hint": "Ikonu tēma FrostedGlass: lietotņu ikonas no matēta stikla, krāsainas mapes un failu tipi.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (vienkrāsaina)",
   "ui.iconset.slotBeauty.hint": "KDE Slot-Beauty līniju ikonu kopa, uz kuras lietotne sākotnēji tika veidota.",
   "artifact.theme.overview": "Ceļojums",
@@ -800,7 +802,7 @@
   "plugins.storeUpdatingBody": "Lietotnes atjaunināšanas laikā turpina darboties.",
   "plugins.storeUpdatingMany": "Atjaunina lietotnes ({count})",
   "plugins.storeUpdatingOne": "Atjaunina {name}",
-  "plugins.storeVersion": "Versija {version}",
+  "plugins.storeVersion": "Veikals {version}",
   "plugins.storeWaitingForConnection": "Gaida savienojumu",
   "plugins.tabInstalled": "Instalētie",
   "plugins.tabStore": "Craft lietotnes",
@@ -2066,6 +2068,5 @@
   "settings.music.method": "Metode",
   "settings.music.method.midpoint": "Midpoint (standarta)",
   "settings.music.method.wasserstein": "Wasserstein (ātrāka)",
-  "plugins.storeVersion": "Veikals {version}",
   "plugins.storeVersionConfirm": "Instalēt {name} {version} no veikala? Šajā datorā veiktās izmaiņas tiks zaudētas."
 }

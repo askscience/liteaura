@@ -14,6 +14,12 @@
 - Files: the path reads better: 14px, the folder on screen in the text
   colour. In a narrow window and on a phone only that folder is named,
   whole; a tap on its name opens its parents and its actions.
+- Icons: a third icon set, FrostedGlass (by slawomir, GPL-3.0, from the KDE
+  store), in *Settings → Appearance → Icon set*: plugin icons as frosted-glass
+  tiles, coloured folders, file types and trash, one artwork for the light
+  and the dark theme. The converter keeps its blur, shadow and grain, drops
+  the definitions nothing draws and writes an outline drawn several times
+  once: 474 KB instead of 656 KB, pixel for pixel like the original.
 
 ### Changed
 
@@ -26,6 +32,10 @@
 
 ### Fixed
 
+- Icons: plugin icons painted with the gradients of another icon when the
+  set reuses gradient names (the dock showed FrostedGlass tiles in the wrong
+  colours); they now get ids of their own like every other icon, and so do
+  the icon copies in the window menu and the launcher's window previews.
 - Icons of a coloured set no longer take the colours of another icon on the
   same page: the ids inside each inlined SVG are made unique, so the
   Infinity folders show their own gradients side by side.

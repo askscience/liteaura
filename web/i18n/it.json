@@ -719,6 +719,8 @@
   "ui.resize": "Ridimensiona",
   "ui.iconset.infinity.label": "Infinity (a colori)",
   "ui.iconset.infinity.hint": "Il tema di icone Infinity: cartelle e icone delle app a colori, chiaro/scuro automatico.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (vetro)",
+  "ui.iconset.frostedglass.hint": "Il tema di icone FrostedGlass: icone delle app in vetro smerigliato, cartelle e tipi di file a colori.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monocromatico)",
   "ui.iconset.slotBeauty.hint": "Il set di icone a linee KDE Slot-Beauty su cui l'app è stata costruita in origine.",
   "artifact.theme.overview": "Itinerario",
@@ -800,7 +802,7 @@
   "plugins.storeUpdatingBody": "Le app continuano a funzionare durante l'aggiornamento.",
   "plugins.storeUpdatingMany": "Aggiornamento di {count} app",
   "plugins.storeUpdatingOne": "Aggiornamento di {name}",
-  "plugins.storeVersion": "Versione {version}",
+  "plugins.storeVersion": "Store {version}",
   "plugins.storeWaitingForConnection": "In attesa di connessione",
   "plugins.tabInstalled": "Installati",
   "plugins.tabStore": "App Craft",
@@ -2099,6 +2101,5 @@
   "settings.music.method": "Metodo",
   "settings.music.method.midpoint": "Midpoint (standard)",
   "settings.music.method.wasserstein": "Wasserstein (più veloce)",
-  "plugins.storeVersion": "Store {version}",
   "plugins.storeVersionConfirm": "Installare {name} {version} dallo store? Le modifiche fatte su questo computer andranno perse."
 }

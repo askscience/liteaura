@@ -8,6 +8,7 @@ Sets:
   base (default)   mapping.json → web/ui/icons/   (Slot-Beauty + in-house)
   infinity         mapping-infinity.json → web/ui/iconsets/infinity/
   infinity-dark    mapping-infinity.json → web/ui/iconsets/infinity-dark/
+  frostedglass     mapping-frostedglass.json → web/ui/iconsets/frostedglass/
 
 Why sanitize:
   * Symbolic KDE SVGs embed ``<defs><style>.ColorScheme-Text{color:#..}</style>``.
@@ -29,6 +30,7 @@ Usage:
   python3 scripts/kde-icons/convert.py --index               # catalog + index.json
   python3 scripts/kde-icons/convert.py --set infinity        # generate a set
   python3 scripts/kde-icons/convert.py --set infinity --check
+  python3 scripts/kde-icons/convert.py --set frostedglass
   python3 scripts/kde-icons/convert.py --variant light --out web/themes/light/icons
   python3 scripts/kde-icons/convert.py --export-sources      # copy curated sources
                                                              # into source/{dark,light}
@@ -69,6 +71,15 @@ INFINITY_SETS = {
     "infinity": {"out": ROOT / "web" / "ui" / "iconsets" / "infinity", "variant": "light"},
     "infinity-dark": {"out": ROOT / "web" / "ui" / "iconsets" / "infinity-dark", "variant": "dark"},
 }
+# FrostedGlass (store.kde.org/p/2383782, GPL-3.0) is curated by hand in
+# `mapping-frostedglass.json`; `fetch-frostedglass.py` extracts the release
+# under assets/iconsets/FrostedGlass/ (git-ignored). One variant for both theme
+# modes. Its glass look *is* the blur/drop-shadow/grain filters, so they are
+# kept, and the many defs each file carries but never uses are pruned.
+FROSTEDGLASS = SETS / "FrostedGlass"
+FROSTEDGLASS_MAPPING = SCRIPTS / "mapping-frostedglass.json"
+FROSTEDGLASS_OUT = ROOT / "web" / "ui" / "iconsets" / "frostedglass"
+
 # Base palette for the coloured folder (kept as a fallback when a set ships no
 # palette metadata).
 FOLDER_BLUES = ["#3a435f", "#2c5ba0", "#4077cb", "#4b7fcd", "#5294e2", "#739bd9"]
@@ -98,7 +109,8 @@ def _defs_has_paint(el: ET.Element) -> bool:
                for c in el.iter())
 
 
-def _strip_style_and_color(root: ET.Element, keep_color: bool) -> None:
+def _strip_style_and_color(root: ET.Element, keep_color: bool,
+                           keep_filters: bool = False) -> None:
     """Remove <style>, class attrs and hard-coded colors.
 
     For symbolic icons we rewrite fill/stroke to currentColor. For coloured
@@ -121,11 +133,11 @@ def _strip_style_and_color(root: ET.Element, keep_color: bool) -> None:
                 parent.remove(child)
     for parent in list(root.iter()):
         for child in list(parent):
-            if _localname(child.tag) == "filter":
+            if _localname(child.tag) == "filter" and not keep_filters:
                 parent.remove(child)
     for el in root.iter():
         style = el.attrib.get("style", "")
-        if style and "url(#filter" in style:
+        if style and "url(#filter" in style and not keep_filters:
             # Strip filter-image references, keep the rest of the declaration.
             decls = [d for d in style.split(";") if "url(#filter" not in d]
             if decls:
@@ -202,10 +214,134 @@ def _normalize_root(root: ET.Element, keep_color: bool) -> None:
         root.attrib.pop(attr, None)
 
 
-def convert(src: Path, dst: Path, keep_color: bool) -> None:
+_URL_REF = re.compile(r"url\(\s*['\"]?#([^'\")\s]+)")
+
+
+def _referenced_ids(el: ET.Element) -> set[str]:
+    """Ids an element points at through url(#…) or href="#…"."""
+    refs = set()
+    for key, value in el.attrib.items():
+        refs.update(_URL_REF.findall(value))
+        if _localname(key) == "href" and value.startswith("#"):
+            refs.add(value[1:])
+    return refs
+
+
+def _prune_unused_defs(root: ET.Element) -> int:
+    """Drop definitions nothing renders through, and empty <defs>.
+
+    A def counts as used when the drawn tree (outside <defs>) references it,
+    directly or through another used def (a gradient's href, a filter in a
+    mask). Returns how many elements were removed.
+    """
+    defs = [d for d in root.iter() if _localname(d.tag) == "defs"]
+    defined = {}
+    for d in defs:
+        for child in d:
+            if child.get("id"):
+                defined[child.get("id")] = child
+    in_defs = {id(el) for d in defs for el in d.iter()}
+    used: set[str] = set()
+    for el in root.iter():
+        if id(el) not in in_defs:
+            used |= _referenced_ids(el)
+    queue = list(used)
+    while queue:
+        node = defined.get(queue.pop())
+        if node is None:
+            continue
+        for el in node.iter():
+            for ref in _referenced_ids(el) - used:
+                used.add(ref)
+                queue.append(ref)
+    removed = 0
+    for d in defs:
+        for child in list(d):
+            if child.get("id") not in used:
+                d.remove(child)
+                removed += 1
+    for parent in list(root.iter()):
+        for child in list(parent):
+            if _localname(child.tag) == "defs" and len(child) == 0:
+                parent.remove(child)
+    return removed
+
+
+_NUMBER = re.compile(r"-?\d+\.\d+")
+
+
+def _round_paths(root: ET.Element, places: int = 3) -> None:
+    """Write path coordinates without padding zeros ("35.200" → "35.2").
+
+    Three decimals is what the sources carry: the output renders pixel for
+    pixel like them (two decimals moved a few edge pixels), only shorter.
+    """
+    def short(m: re.Match) -> str:
+        text = f"{round(float(m.group(0)), places):.{places}f}".rstrip("0").rstrip(".")
+        return "0" if text in ("-0", "") else text
+    for el in root.iter():
+        for key in ("d", "points"):
+            value = el.attrib.get(key)
+            if value:
+                el.set(key, _NUMBER.sub(short, value))
+
+
+def _dedupe_paths(root: ET.Element) -> int:
+    """Write an outline drawn more than once a single time, as a def + <use>.
+
+    FrostedGlass draws its squircle tile five to eight times per icon (shadow,
+    face, rim, gloss…), a third of the set's bytes. Every attribute but `d`
+    moves to the <use>: fill/stroke inherit into the copy, while filter,
+    opacity, transform and clip-path apply to the <use> exactly as they did
+    to the path (same bounding box). Paths inside a clipPath stay as they are.
+    """
+    parent_of = {c: p for p in root.iter() for c in p}
+    def inside_clip(el: ET.Element) -> bool:
+        while el in parent_of:
+            el = parent_of[el]
+            if _localname(el.tag) == "clipPath":
+                return True
+        return False
+    groups: dict[str, list[ET.Element]] = {}
+    for el in root.iter():
+        if _localname(el.tag) == "path" and el.get("d") and not inside_clip(el):
+            groups.setdefault(el.get("d"), []).append(el)
+    shared = [(d, els) for d, els in groups.items() if len(els) > 1 and len(d) > 80]
+    if not shared:
+        return 0
+    defs = next((c for c in root if _localname(c.tag) == "defs"), None)
+    if defs is None:
+        defs = ET.Element(f"{{{SVG_NS}}}defs")
+        root.insert(0, defs)
+    taken = {el.get("id") for el in root.iter() if el.get("id")}
+    replaced = 0
+    for n, (d, els) in enumerate(shared):
+        pid = f"o{n}"
+        while pid in taken:
+            pid += "_"
+        taken.add(pid)
+        ET.SubElement(defs, f"{{{SVG_NS}}}path", {"id": pid, "d": d})
+        for el in els:
+            parent = parent_of[el]
+            use = ET.Element(f"{{{SVG_NS}}}use",
+                             {k: v for k, v in el.attrib.items() if k != "d"})
+            use.set("href", f"#{pid}")
+            use.tail = el.tail
+            parent.insert(list(parent).index(el), use)
+            parent.remove(el)
+            replaced += 1
+    return replaced
+
+
+def convert(src: Path, dst: Path, keep_color: bool, keep_filters: bool = False,
+            prune_defs: bool = False) -> None:
     tree = ET.parse(src)
     root = tree.getroot()
-    _strip_style_and_color(root, keep_color)
+    _strip_style_and_color(root, keep_color, keep_filters)
+    if prune_defs:
+        _prune_unused_defs(root)
+        _round_paths(root)
+        _dedupe_paths(root)
     _normalize_root(root, keep_color)
     dst.parent.mkdir(parents=True, exist_ok=True)
     # Write a compact single-line SVG.
@@ -479,23 +615,47 @@ def infinity_source(entry: dict, variant: str) -> tuple[Path | None, str | None]
     return None, None
 
 
+def frostedglass_source(entry: dict, variant: str) -> tuple[Path | None, str | None]:
+    """Resolve a FrostedGlass entry, refusing links that leave the tree."""
+    rel = entry.get("src")
+    if not rel:
+        return None, None
+    path = FROSTEDGLASS / rel
+    real = path.resolve()
+    if not path.exists() or FROSTEDGLASS.resolve() not in real.parents:
+        return None, None
+    return real, rel
+
+
+# Every set beyond the base catalog: mapping, output, variant and how a
+# mapping entry finds its source.
+EXTRA_SETS = {
+    **{name: {**cfg, "mapping": INFINITY_MAPPING, "source": infinity_source}
+       for name, cfg in INFINITY_SETS.items()},
+    "frostedglass": {"out": FROSTEDGLASS_OUT, "variant": "light",
+                     "mapping": FROSTEDGLASS_MAPPING, "source": frostedglass_source,
+                     "keep_filters": True, "prune_defs": True},
+}
+
+
 def generate_infinity(set_name: str) -> int:
-    cfg = INFINITY_SETS[set_name]
+    cfg = EXTRA_SETS[set_name]
     variant = cfg["variant"]
     out_root = cfg["out"]
-    entries = json.loads(INFINITY_MAPPING.read_text(encoding="utf-8"))
+    entries = json.loads(cfg["mapping"].read_text(encoding="utf-8"))
     names: dict[str, list[str]] = {"hud": [], "ui": [], "apps": []}
     tint: dict[str, list] = {}
     n = 0
     for group in ("hud", "ui", "apps"):
         for entry in entries[group]:
-            src, rel = infinity_source(entry, variant)
+            src, rel = cfg["source"](entry, variant)
             if not src:
                 print(f"  ! no source for {entry['dst']} ({set_name})", file=sys.stderr)
                 continue
             dst = out_root / entry["dst"]
             keep_color = bool(entry.get("color"))
-            convert(src, dst, keep_color)
+            convert(src, dst, keep_color, cfg.get("keep_filters", False),
+                    cfg.get("prune_defs", False))
             n += 1
             name = entry["dst"][:-4]
             names[group].append(name)
@@ -511,9 +671,9 @@ def generate_infinity(set_name: str) -> int:
 
 
 def check_infinity(set_name: str) -> int:
-    cfg = INFINITY_SETS[set_name]
+    cfg = EXTRA_SETS[set_name]
     out_root = cfg["out"]
-    entries = json.loads(INFINITY_MAPPING.read_text(encoding="utf-8"))
+    entries = json.loads(cfg["mapping"].read_text(encoding="utf-8"))
     index_path = out_root / "index.json"
     problems = 0
     checked = 0
@@ -546,7 +706,8 @@ def check_infinity(set_name: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--set", dest="set_name",
-                    choices=("base", "infinity", "infinity-dark"), default="base",
+                    choices=("base", "infinity", "infinity-dark", "frostedglass"),
+                    default="base",
                     help="which set to generate (default: base /ui/icons)")
     ap.add_argument("--variant", choices=("dark", "light"), default="dark")
     ap.add_argument("--out", type=Path, default=None,
@@ -566,7 +727,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.check:
             return 1 if check_infinity(args.set_name) else 0
         if args.index:
-            return write_index(INFINITY_SETS[args.set_name]["out"])
+            return write_index(EXTRA_SETS[args.set_name]["out"])
         generate_infinity(args.set_name)
         return 0
 

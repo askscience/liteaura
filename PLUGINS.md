@@ -1076,9 +1076,9 @@ Before publishing a plugin:
 | `src/services/agent_tools.rs` | `execute_action`: registry first; core built-in = `web_search` only; traveler verbs refuse cleanly without the plugin. |
 | `data/plugins/install.log` | Audit trail — written on every install/uninstall/error. |
 | `web/ui/icons/` | The **base icon catalog**: every glyph the app and plugins resolve by name (`icon('ui/save')`, `<span data-icon="apps/files">`). Catalog in `web/ui/icons/INDEX.md`; prose in `web/ui/icons/README.md`. Resolution is active icon set → theme override (`web/themes/<theme>/icons/`) → this base. |
-| `web/ui/iconsets/` | Selectable sets (Infinity default, auto light/dark; Slot-Beauty is the base). Each set ships `index.json` (names + tint palettes) and only the glyphs it draws differently. |
-| `scripts/kde-icons/` | Curator for both sets: `convert.py --set base\|infinity\|infinity-dark` (sanitize + normalize + index), `mapping.json` / `mapping-infinity.json`, `fetch-infinity.py`, and `source/{dark,light}` (the committed Slot-Beauty curated SVGs). Raw sets live in `assets/iconsets/` (GPL-3.0, not committed). |
-| `assets/iconsets/` | Raw GPL-3.0 icon sets — Slot-Beauty and Infinity (Breeze-derived) — a large pool of extra app, mimetype, category, emblem and place glyphs. Source for new icons; see `web/ui/icons/README.md`. |
+| `web/ui/iconsets/` | Selectable sets (Infinity, auto light/dark; FrostedGlass; Slot-Beauty is the base and the default). Each set ships `index.json` (names + tint palettes) and only the glyphs it draws differently. |
+| `scripts/kde-icons/` | Curator for the sets: `convert.py --set base\|infinity\|infinity-dark\|frostedglass` (sanitize + normalize + index), `mapping.json` / `mapping-infinity.json` / `mapping-frostedglass.json`, `fetch-infinity.py`, `fetch-frostedglass.py`, and `source/{dark,light}` (the committed Slot-Beauty curated SVGs). Raw sets live in `assets/iconsets/` (GPL-3.0, not committed). |
+| `assets/iconsets/` | Raw GPL-3.0 icon sets — Slot-Beauty, Infinity (Breeze-derived) and FrostedGlass — a large pool of extra app, mimetype, category, emblem and place glyphs. Source for new icons; see `web/ui/icons/README.md`. |
 
 ---
 
@@ -1153,8 +1153,9 @@ well-known variants `ui/folder-documents`, `ui/folder-music`, …; `ui/file`,
 `hud/battery-charging`, `hud/clock`) and the app icons (`apps/<plugin>`).
 
 The icon sets are curated from GPL-3.0 KDE sources: **Infinity**
-(rogts/infinity-icon-theme, the default) and **Slot-Beauty**
-(L4ki/Slot-Plasma-Themes, the base catalog), with in-house line art mixed in.
+(rogts/infinity-icon-theme), **FrostedGlass** (store.kde.org/p/2383782, by
+slawomir) and **Slot-Beauty** (L4ki/Slot-Plasma-Themes, the base catalog and
+the default), with in-house line art mixed in.
 The raw sets live in `assets/iconsets/`, and `web/ui/icons/README.md` explains
 how to pull one more into a set.
 

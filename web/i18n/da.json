@@ -705,6 +705,8 @@
   "ui.resize": "Tilpas størrelse",
   "ui.iconset.infinity.label": "Infinity (farvet)",
   "ui.iconset.infinity.hint": "Infinity-ikontemaet: farvede mapper og appikoner, automatisk lyst/mørkt.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (glas)",
+  "ui.iconset.frostedglass.hint": "Ikontemaet FrostedGlass: app-ikoner i matteret glas, farvede mapper og filtyper.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monokrom)",
   "ui.iconset.slotBeauty.hint": "KDE-ikonsættet Slot-Beauty med stregikoner, som appen oprindeligt blev bygget på.",
   "artifact.theme.overview": "Rejse",
@@ -786,7 +788,7 @@
   "plugins.storeUpdatingBody": "Apps fortsætter med at virke, mens de opdateres.",
   "plugins.storeUpdatingMany": "Opdaterer {count} apps",
   "plugins.storeUpdatingOne": "Opdaterer {name}",
-  "plugins.storeVersion": "Version {version}",
+  "plugins.storeVersion": "Butik {version}",
   "plugins.storeWaitingForConnection": "Venter på forbindelse",
   "plugins.tabInstalled": "Installeret",
   "plugins.tabStore": "Craft-apps",
@@ -2043,6 +2045,5 @@
   "settings.music.method": "Metode",
   "settings.music.method.midpoint": "Midpoint (standard)",
   "settings.music.method.wasserstein": "Wasserstein (hurtigere)",
-  "plugins.storeVersion": "Butik {version}",
   "plugins.storeVersionConfirm": "Installér {name} {version} fra butikken? Ændringerne på denne computer går tabt."
 }

@@ -22,6 +22,7 @@ they draw differently:
 | Set | Default | Look | Source |
 |---|---|---|---|
 | `infinity` / `infinity-dark` | — | coloured folders, apps and file types | [rogts/infinity-icon-theme](https://github.com/rogts/infinity-icon-theme), GPL-3.0 |
+| `frostedglass` | — | frosted-glass app tiles, coloured folders and file types (one artwork for light and dark) | [FrostedGlass](https://store.kde.org/p/2383782) by slawomir, GPL-3.0 |
 | base (`/ui/icons/`) | **yes** | monochrome line icons | KDE **Slot-Beauty** ([L4ki/Slot-Plasma-Themes](https://github.com/L4ki/Slot-Plasma-Themes), GPL-3.0) + in-house art |
 
 ## How lookups resolve
@@ -63,10 +64,13 @@ The Slot-Beauty folder's six blues are the fallback palette (`FOLDER_BLUES`).
 ## Adding one more icon
 
 1. Find a glyph in the raw KDE sets under `assets/iconsets/` (not committed).
-   For Infinity, the tree is mirrored by `fetch-infinity.py`; for Slot-Beauty,
-   pull the file into `scripts/kde-icons/source/{dark,light}/`.
-2. Add an entry to the right group in `scripts/kde-icons/mapping.json` (base)
-   or `scripts/kde-icons/mapping-infinity.json` (Infinity):
+   For Infinity, the tree is mirrored by `fetch-infinity.py`; for FrostedGlass,
+   `fetch-frostedglass.py` extracts the release; for Slot-Beauty, pull the file
+   into `scripts/kde-icons/source/{dark,light}/`.
+2. Add an entry to the right group in `scripts/kde-icons/mapping.json` (base),
+   `scripts/kde-icons/mapping-infinity.json` (Infinity) or
+   `scripts/kde-icons/mapping-frostedglass.json` (FrostedGlass, coloured
+   entries only, `src` relative to the theme root):
 
    ```json
    { "name": "chart", "dst": "ui/chart.svg", "src": "actions/16/office-chart-line.svg" }
@@ -83,6 +87,9 @@ The Slot-Beauty folder's six blues are the fallback palette (`FOLDER_BLUES`).
    python3 scripts/kde-icons/convert.py --index            # catalog + index.json
    python3 scripts/kde-icons/convert.py --set infinity --check
    python3 scripts/kde-icons/convert.py --set infinity-dark --check
+   python3 scripts/kde-icons/fetch-frostedglass.py         # only for new FrostedGlass sources
+   python3 scripts/kde-icons/convert.py --set frostedglass
+   python3 scripts/kde-icons/convert.py --set frostedglass --check
    ```
 
 4. The icon is now available as `ui/chart` from every set that ships it; names a

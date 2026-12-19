@@ -15,7 +15,7 @@
  * Icons come through the unified resolver (`/ui/index.js`), so they follow the
  * active set, the theme, the accent tint and any theme overrides.
  */
-import { setIcon, loadIconSvg, decorateSvg, getActiveIconset } from '../ui/index.js';
+import { setIcon, loadIconSvg, decorateSvg, setScopedSvg, getActiveIconset } from '../ui/index.js';
 import { isCoreWindow, coreWindowIcon } from './coreWindows.js';
 
 /**
@@ -104,7 +104,9 @@ function paint(span, name) {
   const label = span.getAttribute('aria-label');
   loadSvg(name).then(async ({ svg, iconName }) => {
     if (svg) {
-      span.innerHTML = await decorateSvg(svg, iconName);
+      // Scoped ids: set glyphs reuse gradient ids (`face`, `spec`…), and one
+      // dock of them would otherwise paint with the first icon's gradients.
+      setScopedSvg(span, await decorateSvg(svg, iconName));
       return;
     }
     const themeIcon = isCoreWindow(name) ? coreWindowIcon(name) : fallback;

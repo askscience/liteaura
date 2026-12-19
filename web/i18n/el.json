@@ -705,6 +705,8 @@
   "ui.resize": "Αλλαγή μεγέθους",
   "ui.iconset.infinity.label": "Infinity (έγχρωμο)",
   "ui.iconset.infinity.hint": "Το θέμα εικονιδίων Infinity: έγχρωμοι φάκελοι και εικονίδια εφαρμογών, αυτόματο φωτεινό/σκούρο.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (γυαλί)",
+  "ui.iconset.frostedglass.hint": "Το θέμα εικονιδίων FrostedGlass: εικονίδια εφαρμογών από θαμπό γυαλί, έγχρωμοι φάκελοι και τύποι αρχείων.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (μονόχρωμο)",
   "ui.iconset.slotBeauty.hint": "Το μονόχρωμο σετ εικονιδίων KDE Slot-Beauty στο οποίο βασίστηκε αρχικά η εφαρμογή.",
   "artifact.theme.overview": "Ταξίδι",
@@ -786,7 +788,7 @@
   "plugins.storeUpdatingBody": "Οι εφαρμογές συνεχίζουν να λειτουργούν όσο ενημερώνονται.",
   "plugins.storeUpdatingMany": "Ενημέρωση {count} εφαρμογών",
   "plugins.storeUpdatingOne": "Ενημέρωση του {name}",
-  "plugins.storeVersion": "Έκδοση {version}",
+  "plugins.storeVersion": "Κατάστημα {version}",
   "plugins.storeWaitingForConnection": "Αναμονή για σύνδεση",
   "plugins.tabInstalled": "Εγκατεστημένα",
   "plugins.tabStore": "Εφαρμογές Craft",
@@ -2043,6 +2045,5 @@
   "settings.music.method": "Μέθοδος",
   "settings.music.method.midpoint": "Midpoint (τυπική)",
   "settings.music.method.wasserstein": "Wasserstein (ταχύτερη)",
-  "plugins.storeVersion": "Κατάστημα {version}",
   "plugins.storeVersionConfirm": "Εγκατάσταση του {name} {version} από το κατάστημα; Οι αλλαγές σε αυτόν τον υπολογιστή θα χαθούν."
 }

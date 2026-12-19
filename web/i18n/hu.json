@@ -705,6 +705,8 @@
   "ui.resize": "Átméretezés",
   "ui.iconset.infinity.label": "Infinity (színes)",
   "ui.iconset.infinity.hint": "Az Infinity ikontéma: színes mappák és alkalmazásikonok, automatikus világos/sötét.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (üveg)",
+  "ui.iconset.frostedglass.hint": "A FrostedGlass ikontéma: tejüveg alkalmazásikonok, színes mappák és fájltípusok.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monokróm)",
   "ui.iconset.slotBeauty.hint": "A KDE Slot-Beauty vonalas ikonkészlet, amelyre az alkalmazás eredetileg épült.",
   "artifact.theme.overview": "Utazás",
@@ -786,7 +788,7 @@
   "plugins.storeUpdatingBody": "Az alkalmazások frissítés közben is tovább működnek.",
   "plugins.storeUpdatingMany": "{count} alkalmazás frissítése",
   "plugins.storeUpdatingOne": "{name} frissítése",
-  "plugins.storeVersion": "{version} verzió",
+  "plugins.storeVersion": "Áruház {version}",
   "plugins.storeWaitingForConnection": "Várakozás kapcsolatra",
   "plugins.tabInstalled": "Telepítve",
   "plugins.tabStore": "Craft-alkalmazások",
@@ -2043,6 +2045,5 @@
   "settings.music.method": "Módszer",
   "settings.music.method.midpoint": "Midpoint (alapértelmezett)",
   "settings.music.method.wasserstein": "Wasserstein (gyorsabb)",
-  "plugins.storeVersion": "Áruház {version}",
   "plugins.storeVersionConfirm": "Telepíted a(z) {name} {version} verziót az áruházból? Az ezen a gépen végzett módosítások elvesznek."
 }

@@ -705,6 +705,8 @@
   "ui.resize": "Muuda suurust",
   "ui.iconset.infinity.label": "Infinity (värviline)",
   "ui.iconset.infinity.hint": "Infinity ikooniteema: värvilised kaustad ja rakenduste ikoonid, automaatselt hele või tume.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (klaas)",
+  "ui.iconset.frostedglass.hint": "Ikooniteema FrostedGlass: mattklaasist rakenduste ikoonid, värvilised kaustad ja failitüübid.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monokroomne)",
   "ui.iconset.slotBeauty.hint": "KDE Slot-Beauty joonikoonide kogum, millele rakendus algselt loodi.",
   "artifact.theme.overview": "Teekond",
@@ -786,7 +788,7 @@
   "plugins.storeUpdatingBody": "Rakendused töötavad uuendamise ajal edasi.",
   "plugins.storeUpdatingMany": "{count} rakenduse uuendamine",
   "plugins.storeUpdatingOne": "Rakenduse {name} uuendamine",
-  "plugins.storeVersion": "Versioon {version}",
+  "plugins.storeVersion": "Pood {version}",
   "plugins.storeWaitingForConnection": "Ühenduse ootamine",
   "plugins.tabInstalled": "Paigaldatud",
   "plugins.tabStore": "Crafti rakendused",
@@ -2043,6 +2045,5 @@
   "settings.music.method": "Meetod",
   "settings.music.method.midpoint": "Midpoint (tavaline)",
   "settings.music.method.wasserstein": "Wasserstein (kiirem)",
-  "plugins.storeVersion": "Pood {version}",
   "plugins.storeVersionConfirm": "Kas paigaldada {name} {version} poest? Selles arvutis tehtud muudatused lähevad kaotsi."
 }

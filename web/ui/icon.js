@@ -178,6 +178,24 @@ export function scopeSvgIds(markup, suffix) {
     .replace(/((?:xlink:)?href=")#([^"]+)"/g, (_, head, id) => `${head}#${scoped(id)}"`);
 }
 
+/** Inline SVG `markup` into `el` with the ids it defines made unique to `el`
+ *  (see `scopeSvgIds`). Every inlined set glyph goes through here. */
+export function setScopedSvg(el, markup) {
+  el.innerHTML = scopeSvgIds(markup, `-i${el._iconScope || (el._iconScope = ++scopeSeq)}`);
+}
+
+/** Give the inlined glyphs of a cloned subtree ids of their own. A copy keeps
+ *  the original's ids, and its url(#…) then resolves to the original's defs,
+ *  which paint nothing while the original is hidden (display:none). */
+export function rescopeIcons(root) {
+  const els = root.matches?.('.ui-icon') ? [root] : [];
+  els.push(...(root.querySelectorAll?.('.ui-icon') || []));
+  for (const el of els) {
+    if (el.innerHTML.includes(' id="')) setScopedSvg(el, el.innerHTML);
+  }
+  return root;
+}
+
 /** Render (and remember) an icon's painter so it can be re-run on changes. */
 function paint(el, name) {
   if (el.dataset.iconName !== name) el.dataset.iconName = name;
@@ -192,7 +210,7 @@ function paint(el, name) {
     const markup = palette ? tintSvg(svg, palette) : svg;
     // Skipped only when this exact markup is still what the element holds.
     if (el._iconMarkup !== markup || !el.firstChild || el.firstChild !== el._iconNode) {
-      el.innerHTML = scopeSvgIds(markup, `-i${el._iconScope || (el._iconScope = ++scopeSeq)}`);
+      setScopedSvg(el, markup);
       el._iconMarkup = markup;
       el._iconNode = el.firstChild;
     }

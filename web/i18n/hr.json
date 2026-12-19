@@ -719,6 +719,8 @@
   "ui.resize": "Promijeni veličinu",
   "ui.iconset.infinity.label": "Infinity (u boji)",
   "ui.iconset.infinity.hint": "Tema ikona Infinity: mape i ikone aplikacija u boji, automatski svijetla ili tamna.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (staklo)",
+  "ui.iconset.frostedglass.hint": "Tema ikona FrostedGlass: ikone aplikacija od mutnog stakla, mape i vrste datoteka u boji.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (jednobojno)",
   "ui.iconset.slotBeauty.hint": "KDE-ov linijski skup ikona Slot-Beauty na kojem je aplikacija izvorno izgrađena.",
   "artifact.theme.overview": "Putovanje",
@@ -800,7 +802,7 @@
   "plugins.storeUpdatingBody": "Aplikacije nastavljaju raditi dok se ažuriraju.",
   "plugins.storeUpdatingMany": "Ažuriranje aplikacija: {count}",
   "plugins.storeUpdatingOne": "Ažuriranje: {name}",
-  "plugins.storeVersion": "Verzija {version}",
+  "plugins.storeVersion": "Trgovina {version}",
   "plugins.storeWaitingForConnection": "Čeka se veza",
   "plugins.tabInstalled": "Instalirano",
   "plugins.tabStore": "Craft aplikacije",
@@ -2066,6 +2068,5 @@
   "settings.music.method": "Metoda",
   "settings.music.method.midpoint": "Midpoint (standardna)",
   "settings.music.method.wasserstein": "Wasserstein (brža)",
-  "plugins.storeVersion": "Trgovina {version}",
   "plugins.storeVersionConfirm": "Instalirati {name} {version} iz trgovine? Promjene napravljene na ovom računalu bit će izgubljene."
 }

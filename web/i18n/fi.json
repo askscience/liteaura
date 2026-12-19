@@ -705,6 +705,8 @@
   "ui.resize": "Muuta kokoa",
   "ui.iconset.infinity.label": "Infinity (värillinen)",
   "ui.iconset.infinity.hint": "Infinity-kuvaketeema: värilliset kansiot ja sovelluskuvakkeet, automaattinen vaalea/tumma.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (lasi)",
+  "ui.iconset.frostedglass.hint": "FrostedGlass-kuvaketeema: sovelluskuvakkeet huurrettua lasia, värikkäät kansiot ja tiedostotyypit.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (yksivärinen)",
   "ui.iconset.slotBeauty.hint": "KDE:n Slot-Beauty-viivakuvakkeet, joiden varaan sovellus alun perin rakennettiin.",
   "artifact.theme.overview": "Matka",
@@ -786,7 +788,7 @@
   "plugins.storeUpdatingBody": "Sovellukset toimivat edelleen päivityksen aikana.",
   "plugins.storeUpdatingMany": "Päivitetään {count} sovellusta",
   "plugins.storeUpdatingOne": "Päivitetään {name}",
-  "plugins.storeVersion": "Versio {version}",
+  "plugins.storeVersion": "Kauppa {version}",
   "plugins.storeWaitingForConnection": "Odotetaan yhteyttä",
   "plugins.tabInstalled": "Asennetut",
   "plugins.tabStore": "Craft-sovellukset",
@@ -2043,6 +2045,5 @@
   "settings.music.method": "Menetelmä",
   "settings.music.method.midpoint": "Midpoint (vakio)",
   "settings.music.method.wasserstein": "Wasserstein (nopeampi)",
-  "plugins.storeVersion": "Kauppa {version}",
   "plugins.storeVersionConfirm": "Asennetaanko {name} {version} kaupasta? Tällä tietokoneella tehdyt muutokset menetetään."
 }

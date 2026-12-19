@@ -705,6 +705,8 @@
   "ui.resize": "Ändra storlek",
   "ui.iconset.infinity.label": "Infinity (färgad)",
   "ui.iconset.infinity.hint": "Ikontemat Infinity: färgade mappar och appikoner, automatiskt ljust/mörkt.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (glas)",
+  "ui.iconset.frostedglass.hint": "Ikontemat FrostedGlass: appikoner i frostat glas, färgade mappar och filtyper.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monokrom)",
   "ui.iconset.slotBeauty.hint": "KDE-ikonsetet Slot-Beauty med linjeikoner som appen ursprungligen byggdes på.",
   "artifact.theme.overview": "Resa",
@@ -786,7 +788,7 @@
   "plugins.storeUpdatingBody": "Appar fortsätter att fungera medan de uppdateras.",
   "plugins.storeUpdatingMany": "Uppdaterar {count} appar",
   "plugins.storeUpdatingOne": "Uppdaterar {name}",
-  "plugins.storeVersion": "Version {version}",
+  "plugins.storeVersion": "Butik {version}",
   "plugins.storeWaitingForConnection": "Väntar på anslutning",
   "plugins.tabInstalled": "Installerade",
   "plugins.tabStore": "Craft-appar",
@@ -2043,6 +2045,5 @@
   "settings.music.method": "Metod",
   "settings.music.method.midpoint": "Midpoint (standard)",
   "settings.music.method.wasserstein": "Wasserstein (snabbare)",
-  "plugins.storeVersion": "Butik {version}",
   "plugins.storeVersionConfirm": "Installera {name} {version} från butiken? Ändringarna på den här datorn försvinner."
 }

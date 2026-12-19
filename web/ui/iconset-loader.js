@@ -28,6 +28,13 @@ const OPTIONS = [
     auto: { light: 'infinity', dark: 'infinity-dark' },
   },
   {
+    // One artwork for both modes: glass tiles read on light and dark alike.
+    value: 'frostedglass',
+    labelKey: 'ui.iconset.frostedglass.label',
+    hintKey: 'ui.iconset.frostedglass.hint',
+    auto: { light: 'frostedglass', dark: 'frostedglass' },
+  },
+  {
     value: 'base',
     labelKey: 'ui.iconset.slotBeauty.label',
     hintKey: 'ui.iconset.slotBeauty.hint',

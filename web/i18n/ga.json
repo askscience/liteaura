@@ -747,6 +747,8 @@
   "ui.resize": "Athraigh méid",
   "ui.iconset.infinity.label": "Infinity (daite)",
   "ui.iconset.infinity.hint": "Téama deilbhíní Infinity: fillteáin agus deilbhíní aipe daite, geal/dorcha go huathoibríoch.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (gloine)",
+  "ui.iconset.frostedglass.hint": "An téama deilbhíní FrostedGlass: deilbhíní aipeanna i ngloine shioctha, fillteáin agus cineálacha comhad daite.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (aondathach)",
   "ui.iconset.slotBeauty.hint": "Sraith deilbhíní líne KDE Slot-Beauty ar tógadh an aip uirthi ar dtús.",
   "artifact.theme.overview": "Aistear",
@@ -828,7 +830,7 @@
   "plugins.storeUpdatingBody": "Leanann aipeanna ag obair le linn an nuashonraithe.",
   "plugins.storeUpdatingMany": "{count} aip á nuashonrú",
   "plugins.storeUpdatingOne": "{name} á nuashonrú",
-  "plugins.storeVersion": "Leagan {version}",
+  "plugins.storeVersion": "Siopa {version}",
   "plugins.storeWaitingForConnection": "Ag fanacht le ceangal",
   "plugins.tabInstalled": "Suiteáilte",
   "plugins.tabStore": "Aipeanna Craft",
@@ -2106,6 +2108,5 @@
   "settings.music.method": "Modh",
   "settings.music.method.midpoint": "Midpoint (caighdeánach)",
   "settings.music.method.wasserstein": "Wasserstein (níos tapúla)",
-  "plugins.storeVersion": "Siopa {version}",
   "plugins.storeVersionConfirm": "{name} {version} a shuiteáil ón siopa? Caillfear na hathruithe a rinneadh ar an ríomhaire seo."
 }

@@ -719,6 +719,8 @@
   "ui.resize": "Redimensionează",
   "ui.iconset.infinity.label": "Infinity (color)",
   "ui.iconset.infinity.hint": "Tema de pictograme Infinity: dosare și pictograme de aplicații colorate, mod luminos/întunecat automat.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (sticlă)",
+  "ui.iconset.frostedglass.hint": "Tema de pictograme FrostedGlass: pictograme de aplicații din sticlă mată, dosare și tipuri de fișiere colorate.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monocrom)",
   "ui.iconset.slotBeauty.hint": "Setul de pictograme liniare KDE Slot-Beauty pe care a fost construită inițial aplicația.",
   "artifact.theme.overview": "Călătorie",
@@ -800,7 +802,7 @@
   "plugins.storeUpdatingBody": "Aplicațiile continuă să funcționeze în timp ce se actualizează.",
   "plugins.storeUpdatingMany": "Se actualizează {count} aplicații",
   "plugins.storeUpdatingOne": "Se actualizează {name}",
-  "plugins.storeVersion": "Versiunea {version}",
+  "plugins.storeVersion": "Magazin {version}",
   "plugins.storeWaitingForConnection": "Se așteaptă conexiunea",
   "plugins.tabInstalled": "Instalate",
   "plugins.tabStore": "Aplicații Craft",
@@ -2066,6 +2068,5 @@
   "settings.music.method": "Metodă",
   "settings.music.method.midpoint": "Midpoint (standard)",
   "settings.music.method.wasserstein": "Wasserstein (mai rapid)",
-  "plugins.storeVersion": "Magazin {version}",
   "plugins.storeVersionConfirm": "Instalezi {name} {version} din magazin? Modificările făcute pe acest computer se vor pierde."
 }

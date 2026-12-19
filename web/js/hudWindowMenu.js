@@ -36,7 +36,7 @@ import { anchorNextMenu } from './contextMenu.js';
 import { closeWindow, getFocus, getFullscreen, toggleFullscreen } from './desktop.js';
 import { coreWindowTitle, isCoreWindow } from './coreWindows.js';
 import { pluginIconEl } from './pluginIcon.js';
-import { controlButton, icon } from '../ui/index.js';
+import { controlButton, icon, rescopeIcons } from '../ui/index.js';
 import { t } from './i18n.js';
 import { pluginName } from './pluginName.js';
 
@@ -190,7 +190,7 @@ function activeBar(tile) {
 function leadFor(node) {
   const glyph = node.querySelector('.ui-icon');
   if (glyph) {
-    const copy = glyph.cloneNode(true);
+    const copy = rescopeIcons(glyph.cloneNode(true));
     copy.classList.add('hud-menu-icon');
     return copy;
   }

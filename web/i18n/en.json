@@ -706,6 +706,8 @@
   "ui.resize": "Resize",
   "ui.iconset.infinity.label": "Infinity (coloured)",
   "ui.iconset.infinity.hint": "The Infinity icon theme: coloured folders and app icons, auto light/dark.",
+  "ui.iconset.frostedglass.label": "FrostedGlass (glass)",
+  "ui.iconset.frostedglass.hint": "The FrostedGlass icon theme: app tiles in frosted glass, coloured folders and file types.",
   "ui.iconset.slotBeauty.label": "Slot-Beauty (monochrome)",
   "ui.iconset.slotBeauty.hint": "The KDE Slot-Beauty line-icon set the app was originally built on.",
   "artifact.theme.overview": "Journey",
@@ -787,7 +789,7 @@
   "plugins.storeUpdatingBody": "Apps keep working while they update.",
   "plugins.storeUpdatingMany": "Updating {count} apps",
   "plugins.storeUpdatingOne": "Updating {name}",
-  "plugins.storeVersion": "Version {version}",
+  "plugins.storeVersion": "Store {version}",
   "plugins.storeWaitingForConnection": "Waiting for connection",
   "plugins.tabInstalled": "Installed",
   "plugins.tabStore": "Craft apps",
@@ -2079,6 +2081,5 @@
   "settings.music.method": "Method",
   "settings.music.method.midpoint": "Midpoint (standard)",
   "settings.music.method.wasserstein": "Wasserstein (faster)",
-  "plugins.storeVersion": "Store {version}",
   "plugins.storeVersionConfirm": "Install {name} {version} from the store? The changes made on this computer will be lost."
 }
