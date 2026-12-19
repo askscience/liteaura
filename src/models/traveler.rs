@@ -88,6 +88,10 @@ pub struct RegisterRequest {
 pub struct LoginRequest {
     pub username: String,
     pub password: String,
+    /// Login screen only: the desktop to start (`GET /api/auth/sessions`),
+    /// LiteAura when absent.
+    #[serde(default)]
+    pub session: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

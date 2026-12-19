@@ -16,6 +16,14 @@
   older hosts; copying a screenshot goes through `wl-copy`.
 - `scripts/sway-headless.sh`: a headless sway for visual tests and the
   Capture end-to-end test, in place of Xvfb.
+- The login screen can start another desktop. When GNOME, KDE Plasma, Xfce
+  or any desktop with a session file is installed, a monitor icon in the top
+  right corner opens a menu of LiteAura and those desktops, remembered for
+  each account. `shiny-auth` checks the choice as root against the system's
+  session files and starts `shiny-desktop@<user>.service`, which runs the
+  desktop (Wayland directly, X11 under xinit); when it ends, the login screen
+  comes back. A child's account always signs into LiteAura. New crate
+  `liteaura-sessions`.
 - Files: the grid view is a gallery. Subfolders sit on top as large glyphs;
   the files follow newest first under a heading per day, photos and videos
   in justified rows at their own proportions (a video wears its duration),

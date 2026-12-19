@@ -1,0 +1,33 @@
+# Another desktop (GNOME, Plasma, Xfce…) picked on the login screen, for one
+# signed-in account. shiny-auth checked the choice as root and wrote it to
+# /run/shiny/sessions/%i.env; liteaura-desktop-session starts it. Starting it
+# stops the login screen; when the desktop ends, the login screen comes back.
+[Unit]
+Description=Desktop session for %i
+Documentation=file:/usr/share/doc/liteaura/README.md
+Conflicts=shiny-greeter.service getty@tty1.service shiny-kiosk@%i.service
+After=shiny-greeter.service systemd-user-sessions.service
+
+[Service]
+Type=simple
+User=%i
+Group=%i
+# PAMName=login sets HOME; do not add Environment=HOME=%h (not expanded here).
+PAMName=login
+Environment=XDG_RUNTIME_DIR=/run/user/%U
+# The desktop's id and XDG_SESSION_TYPE / XDG_CURRENT_DESKTOP. pam_systemd
+# reads XDG_SESSION_TYPE from here, so logind knows a Wayland or X11 session.
+EnvironmentFile=-/run/shiny/sessions/%i.env
+ExecStartPre=-/usr/bin/timeout 20 /usr/libexec/shiny/shiny-wait-drm.sh
+ExecStart=/usr/libexec/shiny/liteaura-desktop-session
+# Not restarted: a desktop that ends, cleanly or not, hands the seat back to
+# the login screen (shiny-seat-stop.sh desktop).
+Restart=no
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+ExecStopPost=+/usr/libexec/shiny/shiny-seat-stop.sh desktop %i

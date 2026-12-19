@@ -62,6 +62,7 @@ shiny/
 │   ├── liteaura/                     # Linux kiosk shell (Qt 6 + QtWebEngine)
 │   ├── liteaura-mac/                 # macOS shell (WKWebView + NSTouchBar)
 │   ├── shiny-wlcapture/           # screen pixels on sway (wlr-screencopy), for Capture and Screenshot
+│   ├── liteaura-sessions/         # other desktops for the login screen's picker, and their launcher
 │   ├── shiny-auth/                # root PAM verify helper
 │   ├── shiny-iroh-client/         # local proxy for remote access
 │   ├── shiny-iroh-proto/          # shared Iroh protocol types

@@ -26,6 +26,8 @@ mkdir -p "$PKG/DEBIAN" \
 install -m 0755 "$REPO/target/release/liteaura" "$PKG/usr/bin/liteaura"
 install -m 0755 "$REPO/target/release/shiny" "$PKG/usr/bin/shiny"
 install -m 0755 "$REPO/target/release/shiny-installer-helper" "$PKG/usr/libexec/shiny/shiny-installer-helper"
+# Starts another desktop picked on the login screen (shiny-desktop@.service).
+install -m 0755 "$REPO/target/release/liteaura-desktop-session" "$PKG/usr/libexec/shiny/liteaura-desktop-session"
 for bin in shiny-auth shiny-server-mode shiny-users-helper; do
     [ -x "$REPO/target/release/$bin" ] && install -m 0755 "$REPO/target/release/$bin" "$PKG/usr/bin/$bin"
 done
@@ -64,7 +66,7 @@ install -d "$UNITS" "$PKG/usr/lib/systemd/user" "$PKG/usr/lib/tmpfiles.d" \
     "$PKG/usr/sbin" "$PKG/etc/pam.d" "$PKG/etc/geoclue/conf.d"
 for unit in shiny-auth.socket shiny-auth.service shiny-users.socket shiny-users.service shiny-greeter.service \
     liteaura-family-lists.service liteaura-family-lists.timer \
-    shiny-kiosk@.service shiny-greeter-fallback.service shiny-kiosk-fallback.service; do
+    shiny-kiosk@.service shiny-desktop@.service shiny-greeter-fallback.service shiny-kiosk-fallback.service; do
     install -m 0644 "$SEAT/$unit" "$UNITS/$unit"
 done
 install -m 0644 "$SEAT/shiny-user.service" "$PKG/usr/lib/systemd/user/shiny.service"

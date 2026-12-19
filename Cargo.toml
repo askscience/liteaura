@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/shiny-plugin-sdk", "crates/shiny-plugin-protocol", "crates/shiny-osm", "crates/shiny-print", "crates/liteaura-core", "crates/shiny-filter", "crates/shiny-filter-core", "crates/shiny-installer-protocol", "crates/shiny-installer-helper", "crates/liteaura", "crates/liteaura-mac", "crates/shiny-auth", "crates/shiny-users-helper", "crates/shiny-iroh-client", "crates/shiny-iroh-proto", "crates/shiny-server-mode", "crates/shiny-dsp", "crates/shiny-vault", "crates/capture-render", "crates/shiny-wlcapture", "plugins/traveler", "plugins/hello", "plugins/word", "plugins/keyboard", "plugins/youtube", "plugins/calc", "plugins/impress", "plugins/mail", "plugins/calendar", "plugins/calculator", "plugins/studio", "plugins/pdf", "plugins/browser", "plugins/files", "plugins/terminal", "plugins/updates", "plugins/installer", "plugins/capture", "plugins/oorbit", "crates/oorbit-sim", "plugins/happywalk", "plugins/notes", "plugins/tasks", "plugins/contacts", "plugins/music", "plugins/videos", "plugins/photos", "plugins/reader", "plugins/feeds", "plugins/recorder", "plugins/screenshot", "plugins/monitor", "plugins/clock", "plugins/editor", "plugins/scanprint"]
+members = [".", "crates/shiny-plugin-sdk", "crates/shiny-plugin-protocol", "crates/shiny-osm", "crates/shiny-print", "crates/liteaura-core", "crates/shiny-filter", "crates/shiny-filter-core", "crates/shiny-installer-protocol", "crates/shiny-installer-helper", "crates/liteaura", "crates/liteaura-mac", "crates/shiny-auth", "crates/shiny-users-helper", "crates/shiny-iroh-client", "crates/shiny-iroh-proto", "crates/shiny-server-mode", "crates/shiny-dsp", "crates/shiny-vault", "crates/capture-render", "crates/shiny-wlcapture", "crates/liteaura-sessions", "plugins/traveler", "plugins/hello", "plugins/word", "plugins/keyboard", "plugins/youtube", "plugins/calc", "plugins/impress", "plugins/mail", "plugins/calendar", "plugins/calculator", "plugins/studio", "plugins/pdf", "plugins/browser", "plugins/files", "plugins/terminal", "plugins/updates", "plugins/installer", "plugins/capture", "plugins/oorbit", "crates/oorbit-sim", "plugins/happywalk", "plugins/notes", "plugins/tasks", "plugins/contacts", "plugins/music", "plugins/videos", "plugins/photos", "plugins/reader", "plugins/feeds", "plugins/recorder", "plugins/screenshot", "plugins/monitor", "plugins/clock", "plugins/editor", "plugins/scanprint"]
 resolver = "2"
 
 # Vendored libsqlite3-sys, patched to link the SYSTEM SQLite (one shared
@@ -53,6 +53,7 @@ edition = "2021"
 
 [dependencies]
 liteaura-core = { path = "crates/liteaura-core" }
+liteaura-sessions = { path = "crates/liteaura-sessions" }
 axum = { version = "0.7", features = ["macros", "multipart"] }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }

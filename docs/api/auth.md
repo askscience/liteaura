@@ -84,6 +84,39 @@ A denial is `401` (`Invalid username or password`); an unreachable helper is
 `500`. The login screen shows *"Starting Alice…"* and is then replaced by the
 new session. See [the Shiny greeter](../deployment/kiosk-greeter.md).
 
+The body may name another desktop: `{ "username", "password", "session":
+"wayland/gnome" }`, an id from `GET /api/auth/sessions`. The helper checks it
+as root against the system's session files and starts
+`shiny-desktop@<user>.service` instead of the kiosk; no `session`, or
+`"liteaura"`, is LiteAura. A child's account always gets LiteAura. A desktop
+that is no longer installed answers `400` with `"code": "invalid_session"`.
+
+---
+
+## `GET /api/auth/sessions`
+
+**Loopback only.** The desktops the login screen can start:
+
+```json
+{ "sessions": [
+  { "id": "liteaura", "name": "LiteAura" },
+  { "id": "wayland/gnome", "kind": "wayland", "name": "GNOME", "names": {} },
+  { "id": "x11/xfce", "kind": "x11", "name": "Xfce Session", "names": { "it": "Sessione Xfce" } }
+] }
+```
+
+LiteAura always comes first. The others are the `.desktop` files in
+`/usr/local/share/wayland-sessions`, `/usr/share/wayland-sessions`,
+`/usr/local/share/xsessions` and `/usr/share/xsessions`
+([`crates/liteaura-sessions`](../../crates/liteaura-sessions)), without hidden
+entries, entries whose `TryExec` is missing, sway's own entry (sway is
+LiteAura's compositor, not a desktop the user picked) and LiteAura's LightDM
+entry. X11 desktops are listed only when `xinit` and an X server are
+installed. `names` holds the file's `Name[<locale>]` values. Only the greeter
+lists other desktops; any other server answers with LiteAura alone.
+`LITEAURA_SESSION_DIRS` (colon separated) replaces the directories for tests;
+`shiny-auth` never reads it.
+
 ---
 
 ## `POST /api/auth/logout`
@@ -138,6 +171,10 @@ when a PAM account's helper is unreachable.
 ```json
 { "enabled": true, "greeter": false, "users": [ { "name": "alice", "display_name": "Alice", "uid": 1000, "look": null, "avatar": null } ] }
 ```
+
+On the greeter each account also says whether it is a child's (`child`, from
+the family rules in `/etc/liteaura/family`): the login screen hides the
+desktop picker for a child.
 
 On the greeter each account carries the `look` its session published
 (`{ "theme", "accent", "gradient": { "id", "angle", "stops" }, "motion",

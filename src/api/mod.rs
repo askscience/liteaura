@@ -788,6 +788,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/auth/register", post(auth::register))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/unix-users", get(auth::unix_users))
+        .route("/api/auth/sessions", get(auth::sessions))
         .route("/api/auth/session", get(auth::session_bootstrap))
         .route("/api/voice/languages", get(voice::voice_languages))
         .nest_service(

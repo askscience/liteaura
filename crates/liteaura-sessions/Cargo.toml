@@ -1,0 +1,15 @@
+[package]
+name = "liteaura-sessions"
+version.workspace = true
+edition.workspace = true
+description = "The desktop sessions installed on the machine, for the login screen's session picker, and the launcher that starts one"
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "liteaura-desktop-session"
+path = "src/bin/liteaura-desktop-session.rs"
+
+[dependencies]

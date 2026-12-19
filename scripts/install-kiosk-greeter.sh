@@ -9,6 +9,8 @@
 #                 └─ shiny-auth (root, op `login-session`): PAM check, then
 #                      systemctl start shiny-kiosk@<user>.service
 #                        └─ /usr/local/bin/shiny-session (sway + the shell)
+#                      (or shiny-desktop@<user>.service when the login screen
+#                       picked another installed desktop: GNOME, Plasma…)
 #                             └─ that user's own server + kiosk (auto-login
 #                                with the loopback boot token)
 #
@@ -22,8 +24,10 @@
 #   /usr/local/bin/shiny-greeter-start             (handover wrapper)
 #   /usr/local/bin/shiny-wait-drm.sh               (GPU race guard)
 #   /usr/local/bin/shiny-seat-stop.sh              (seat handover/fallback logic)
+#   /usr/local/bin/liteaura-desktop-session        (starts another desktop)
 #   /etc/systemd/system/shiny-greeter.service      (the login screen)
 #   /etc/systemd/system/shiny-kiosk@.service       (per-user session template)
+#   /etc/systemd/system/shiny-desktop@.service     (another desktop, per user)
 # and, through the two companion installers it invokes:
 #   the PAM helper + socket + Linux-user mode      (install-linux-auth.sh)
 #   the per-user server unit + session launcher    (install-linux-session.sh)
@@ -58,6 +62,8 @@ LITEAURA_BIN=${LITEAURA_BIN:-}
 
 GREETER_UNIT=/etc/systemd/system/shiny-greeter.service
 KIOSK_UNIT=/etc/systemd/system/shiny-kiosk@.service
+DESKTOP_UNIT=/etc/systemd/system/shiny-desktop@.service
+DESKTOP_BIN=/usr/local/bin/liteaura-desktop-session
 GREETER_FALLBACK_UNIT=/etc/systemd/system/shiny-greeter-fallback.service
 KIOSK_FALLBACK_UNIT=/etc/systemd/system/shiny-kiosk-fallback.service
 GREETER_BIN=/usr/local/bin/shiny-greeter
@@ -88,9 +94,10 @@ if [ "${1:-}" = "--uninstall" ]; then
     echo "Removing the Shiny greeter…"
     systemctl disable --now shiny-greeter.service 2>/dev/null || true
     # Any live kiosk instance too — the template has no single name.
-    systemctl stop 'shiny-kiosk@*' 2>/dev/null || true
-    rm -f "$GREETER_UNIT" "$KIOSK_UNIT" "$GREETER_FALLBACK_UNIT" "$KIOSK_FALLBACK_UNIT" \
-        "$GREETER_BIN" "$GREETER_START_BIN" "$WAIT_DRM_BIN" "$SEAT_STOP_BIN" "$AUTH_DROPIN"
+    systemctl stop 'shiny-kiosk@*' 'shiny-desktop@*' 2>/dev/null || true
+    rm -f "$GREETER_UNIT" "$KIOSK_UNIT" "$DESKTOP_UNIT" "$GREETER_FALLBACK_UNIT" "$KIOSK_FALLBACK_UNIT" \
+        "$GREETER_BIN" "$GREETER_START_BIN" "$WAIT_DRM_BIN" "$SEAT_STOP_BIN" "$DESKTOP_BIN" "$AUTH_DROPIN"
+    rm -rf /run/shiny/sessions
     rmdir /etc/systemd/system/shiny-auth.service.d 2>/dev/null || true
     rm -f /run/shiny/handover
     if id "$GREETER_USER" >/dev/null 2>&1; then
@@ -130,6 +137,10 @@ if [ "${SKIP_BUILD:-0}" != "1" ]; then
     if [ ! -x "$SHINY_REPO/target/release/shiny-auth" ]; then
         echo "Building shiny-auth (release)…"
         build_as_user "--release -p shiny-auth"
+    fi
+    if [ ! -x "$SHINY_REPO/target/release/liteaura-desktop-session" ]; then
+        echo "Building liteaura-desktop-session (release)…"
+        build_as_user "--release -p liteaura-sessions"
     fi
     if [ ! -x "$SHINY_REPO/target/debug/liteaura" ] && [ ! -x /usr/local/bin/liteaura ]; then
         echo "Building liteaura…"
@@ -267,6 +278,13 @@ sed -e "s|@SHINY_REPO@|$SHINY_REPO|g" \
     "$REPO_DIR/scripts/shiny-greeter" > "$GREETER_BIN"
 chmod 0755 "$GREETER_BIN"
 install -m 0755 "$REPO_DIR/scripts/shiny-greeter-start" "$GREETER_START_BIN"
+# Another desktop picked on the login screen (shiny-desktop@.service). Without
+# it the picker still lists desktops, and a pick comes back to the login screen.
+if [ -x "$SHINY_REPO/target/release/liteaura-desktop-session" ]; then
+    install -m 0755 "$SHINY_REPO/target/release/liteaura-desktop-session" "$DESKTOP_BIN"
+else
+    echo "note: target/release/liteaura-desktop-session missing; other desktops cannot start" >&2
+fi
 
 # ── 4. Seat units ───────────────────────────────────────────────────────────
 cat > "$GREETER_UNIT" <<EOF
@@ -404,6 +422,39 @@ StandardError=journal
 # Clears the handover marker and restarts the greeter, except during a crash
 # retry or a shutdown.
 ExecStopPost=+$SEAT_STOP_BIN kiosk
+EOF
+
+# Another desktop picked on the login screen. Same seat handling as the
+# kiosk; never restarted, and its stop always brings the login screen back.
+cat > "$DESKTOP_UNIT" <<EOF
+[Unit]
+Description=Desktop session for %i
+Documentation=file:$SHINY_REPO/README.md
+# Started by shiny-auth instead of the kiosk when the login screen picked
+# another desktop; the checked choice is in /run/shiny/sessions/%i.env.
+Conflicts=shiny-greeter.service getty@tty1.service shiny-kiosk@%i.service
+After=shiny-greeter.service systemd-user-sessions.service
+
+[Service]
+Type=simple
+User=%i
+Group=%i
+PAMName=login
+Environment=XDG_RUNTIME_DIR=/run/user/%U
+# LITEAURA_SESSION and XDG_SESSION_TYPE / XDG_CURRENT_DESKTOP; pam_systemd
+# reads XDG_SESSION_TYPE from here for the logind session's type.
+EnvironmentFile=-/run/shiny/sessions/%i.env
+ExecStartPre=-/usr/bin/timeout 20 $WAIT_DRM_BIN
+ExecStart=$DESKTOP_BIN
+Restart=no
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+ExecStopPost=+$SEAT_STOP_BIN desktop %i
 EOF
 
 # OnFailure targets. `failed` is passed explicitly: these units run outside the

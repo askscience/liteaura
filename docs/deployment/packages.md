@@ -87,6 +87,7 @@ installs with `scripts/install-kiosk-greeter.sh`, at system paths:
 | Child accounts' web lists (weekly, idle without a child) | `liteaura-family-lists.{service,timer}`, `/var/lib/liteaura/family-lists/` |
 | Social media age laws by country | `/usr/share/shiny/family-rules.json` |
 | One account's session (started after a login) | `shiny-kiosk@.service` → `/usr/libexec/shiny/shiny-session` (starts sway with `/usr/libexec/shiny/liteaura-compositor.sh`) |
+| Another desktop picked on the login screen | `shiny-desktop@.service` → `/usr/libexec/shiny/liteaura-desktop-session` |
 | That account's server | `/usr/lib/systemd/user/shiny.service` (`systemctl --user`) |
 | Directories (also fixed at every boot) | `/usr/lib/tmpfiles.d/liteaura.conf` |
 | Switch | `/usr/sbin/liteaura-seat enable\|disable\|status` |

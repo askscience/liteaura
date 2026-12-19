@@ -32,6 +32,21 @@
 /* While locked the virtual keyboard still has to reach the password. */
 body.lock-active #keyboard-bar { z-index: 9600; }
 
+/* ── The desktop picker (js/sessionPicker.js): the login screen's top right
+   corner, only when other desktops are installed. ── */
+.gate-session {
+  position: absolute;
+  top: max(clamp(14px, 2.6vw, 36px), env(safe-area-inset-top));
+  right: max(clamp(14px, 3vw, 48px), env(safe-area-inset-right));
+  z-index: 2;
+  color: var(--text-secondary);
+}
+.gate-session[hidden] { display: none; }
+.gate-session[aria-expanded="true"] { color: var(--text); }
+/* Over the gate (z-index 100), whatever the HUD layer is. */
+.gate-session-menu { z-index: 10050; min-width: 200px; }
+.gate-session-item.is-active { font-weight: 600; }
+
 /* ── Aside: brand on top, the time at the foot ── */
 .gate-aside {
   display: flex;

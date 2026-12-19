@@ -29,6 +29,12 @@
 //!   * a child's account (family rules in `/etc/liteaura/family`) is refused
 //!     at bedtime (`bedtime`) and once the day's time is used (`time_up`);
 //!     this only reads the rules and counters `shiny-users-helper` keeps.
+//!   * `login-session` may name another desktop (`session`, an id such as
+//!     `wayland/gnome`, never a command). It must be one of the system's
+//!     session files (`crates/liteaura-sessions`); the choice goes to
+//!     `/run/shiny/sessions/<user>.env` and `shiny-desktop@<user>.service`
+//!     starts it. A child always gets LiteAura, whose filters the other
+//!     desktops do not have.
 //!
 //! Build/install with `scripts/install-linux-auth.sh`. Run by hand for a test:
 //!   SHINY_AUTH_SOCK=/tmp/auth.sock SHINY_AUTH_ALLOW_UID=$(id -u) \
@@ -135,6 +141,10 @@ struct Config {
     allow_uids: Vec<u32>,
     /// systemd unit started by `login-session`, `%s` = the verified account.
     kiosk_unit: String,
+    /// The unit that starts another desktop picked on the login screen.
+    desktop_unit: String,
+    /// Where the picked desktop is written for that unit (`<user>.env`).
+    session_env_dir: String,
     systemctl: String,
     /// Marker written before a session unit starts. The greeter's stop script
     /// checks it: a stop with the marker present is a handover (leave the seat
@@ -164,6 +174,14 @@ impl Config {
                 .ok()
                 .filter(|v| !v.trim().is_empty())
                 .unwrap_or_else(|| "shiny-kiosk@%s.service".into()),
+            desktop_unit: std::env::var("SHINY_AUTH_DESKTOP_UNIT")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .unwrap_or_else(|| "shiny-desktop@%s.service".into()),
+            session_env_dir: std::env::var("SHINY_AUTH_SESSION_ENV_DIR")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .unwrap_or_else(|| "/run/shiny/sessions".into()),
             systemctl: std::env::var("SHINY_AUTH_SYSTEMCTL")
                 .ok()
                 .filter(|v| !v.trim().is_empty())
@@ -497,10 +515,10 @@ fn login_session(req: &Request, cfg: &Config, who: &Caller) -> Response {
         log(format!("refused session for non-human account: {}", shown(&user)));
         return Response::denied("not a login account");
     }
-    let Some(unit) = kiosk_unit_for(&cfg.kiosk_unit, &user) else {
+    if kiosk_unit_for(&cfg.kiosk_unit, &user).is_none() {
         log(format!("refused session for unusable user name: {}", shown(&user)));
         return Response::denied("not a valid account name");
-    };
+    }
     if let Some((code, why)) = family::login_block(std::path::Path::new("/"), &user, family::now()) {
         log(format!("refused session for {}: {why}", shown(&user)));
         if code == "bedtime" && !cfg.dry_run {
@@ -509,9 +527,36 @@ fn login_session(req: &Request, cfg: &Config, who: &Caller) -> Response {
         return Response::error(code, why);
     }
 
+    // LiteAura, or the other desktop the login screen picked.
+    let child = family::read_rules(Path::new("/"), &user).is_some();
+    let desktop = match session_choice(req.session.as_deref(), child, |id| {
+        liteaura_sessions::find(&liteaura_sessions::system_dirs(), liteaura_sessions::x_available(), id)
+    }) {
+        Ok(desktop) => desktop,
+        Err(id) => {
+            log(format!("refused session {} for {}: not installed", shown(&id), shown(&user)));
+            return Response::error("invalid_session", "that desktop is not installed");
+        }
+    };
+    if child && req.session.as_deref().is_some_and(|s| !s.trim().is_empty() && s.trim() != liteaura_sessions::LITEAURA) {
+        log(format!("{} is a child's account: starting LiteAura instead of another desktop", shown(&user)));
+    }
+    let template = if desktop.is_some() { &cfg.desktop_unit } else { &cfg.kiosk_unit };
+    let Some(unit) = kiosk_unit_for(template, &user) else {
+        return Response::denied("not a valid account name");
+    };
+
     if cfg.dry_run {
         log(format!("dry run: would start {unit}"));
         return Response::ok_with(format!("would start {unit}"));
+    }
+
+    if let Some(desktop) = &desktop {
+        let path = Path::new(&cfg.session_env_dir).join(format!("{user}.env"));
+        if let Err(e) = write_session_env(&path, desktop) {
+            log(format!("could not write {}: {e}", path.display()));
+            return Response::error("session_start", "could not start the session");
+        }
     }
 
     // Tell the greeter's stop script that the seat is being handed over (it
@@ -541,6 +586,38 @@ fn login_session(req: &Request, cfg: &Config, who: &Caller) -> Response {
             Response::error("session_start", "could not start the session")
         }
     }
+}
+
+/// The desktop a login asked for: `Ok(None)` for LiteAura (no choice, the
+/// `liteaura` id, or a child's account), `Ok(Some)` for an installed desktop,
+/// `Err(id)` for anything else.
+fn session_choice(
+    choice: Option<&str>,
+    child: bool,
+    find: impl Fn(&str) -> Option<liteaura_sessions::Session>,
+) -> Result<Option<liteaura_sessions::Session>, String> {
+    let id = choice.map(str::trim).unwrap_or("");
+    if id.is_empty() || id == liteaura_sessions::LITEAURA || child {
+        return Ok(None);
+    }
+    find(id).map(Some).ok_or_else(|| id.to_string())
+}
+
+/// The environment file of `shiny-desktop@<user>.service`: root-owned and
+/// world-readable (it names a desktop, nothing secret). Values are plain
+/// names, checked by `liteaura-sessions`.
+fn write_session_env(path: &Path, desktop: &liteaura_sessions::Session) -> std::io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let dir = path.parent().ok_or_else(|| std::io::Error::other("no directory"))?;
+    std::fs::create_dir_all(dir)?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755))?;
+    let body: String = desktop.environment().iter().map(|(k, v)| format!("{k}={v}\n")).collect();
+    let tmp = path.with_extension("env.tmp");
+    let _ = std::fs::remove_file(&tmp);
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o644).open(&tmp)?;
+    f.write_all(body.as_bytes())?;
+    drop(f);
+    std::fs::rename(&tmp, path)
 }
 
 /// Build the kiosk unit name for a validated account. The username becomes the
@@ -691,6 +768,43 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn gnome() -> liteaura_sessions::Session {
+        liteaura_sessions::parse(
+            "[Desktop Entry]\nName=GNOME\nExec=gnome-session\nDesktopNames=GNOME\n",
+            liteaura_sessions::Kind::Wayland,
+            "gnome",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn session_choice_is_liteaura_unless_a_known_desktop() {
+        let find = |id: &str| (id == "wayland/gnome").then(gnome);
+        assert_eq!(session_choice(None, false, find), Ok(None));
+        assert_eq!(session_choice(Some(""), false, find), Ok(None));
+        assert_eq!(session_choice(Some("liteaura"), false, find), Ok(None));
+        assert_eq!(session_choice(Some("wayland/gnome"), false, find), Ok(Some(gnome())));
+        // A child always gets LiteAura and its filters.
+        assert_eq!(session_choice(Some("wayland/gnome"), true, find), Ok(None));
+        assert_eq!(session_choice(Some("wayland/kde"), false, find), Err("wayland/kde".into()));
+        assert_eq!(session_choice(Some("/bin/sh -c id"), false, find), Err("/bin/sh -c id".into()));
+    }
+
+    #[test]
+    fn session_env_names_the_desktop() {
+        let dir = std::env::temp_dir().join(format!("shiny-auth-env-{}", std::process::id()));
+        let path = dir.join("alice.env");
+        write_session_env(&path, &gnome()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("LITEAURA_SESSION=wayland/gnome\n"));
+        assert!(text.contains("XDG_SESSION_TYPE=wayland\n"));
+        assert!(text.contains("XDG_CURRENT_DESKTOP=GNOME\n"));
+        // Written again over the old one.
+        write_session_env(&path, &gnome()).unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o644);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn limiter_blocks_one_user_after_the_cap() {

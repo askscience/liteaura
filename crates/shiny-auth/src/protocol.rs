@@ -15,6 +15,11 @@ pub struct Request {
     pub user: Option<String>,
     #[serde(default)]
     pub password: Option<String>,
+    /// `login-session` only: the desktop picked on the login screen, an id
+    /// such as `wayland/gnome` (see `liteaura-sessions`). None or `liteaura`
+    /// is LiteAura.
+    #[serde(default)]
+    pub session: Option<String>,
 }
 
 /// Response to the server. Never carries the password back.

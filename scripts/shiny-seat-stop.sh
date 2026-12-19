@@ -15,6 +15,11 @@
 #       the machine is going down, or this stop is a crash that systemd's
 #       Restart=on-failure is about to retry (SERVICE_RESULT=exit-code).
 #
+#   shiny-seat-stop.sh desktop <account>   after another desktop picked on
+#       the login screen stops (shiny-desktop@.service, never restarted):
+#       clear the marker and that account's desktop choice, then bring the
+#       login screen back whatever the result.
+#
 # A second argument overrides `$SERVICE_RESULT` for the `OnFailure=` path,
 # which runs outside the failed unit's own stop context.
 #
@@ -53,6 +58,14 @@ case "$role" in
                 /usr/bin/systemctl --no-block start shiny-greeter.service
                 ;;
         esac
+        ;;
+    desktop)
+        rm -f "$marker"
+        case "${2:-}" in
+            ''|*[!A-Za-z0-9._-]*|.*) ;;
+            *) rm -f "/run/shiny/sessions/$2.env" ;;
+        esac
+        /usr/bin/systemctl --no-block start shiny-greeter.service
         ;;
 esac
 exit 0

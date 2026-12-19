@@ -106,7 +106,7 @@ case "$action" in
         [ "$(id -u)" -eq 0 ] || die "run as root"
         systemctl_ disable shiny-greeter.service >/dev/null 2>&1 || true
         if [ "$NOW" = 1 ] && [ -z "$ROOT" ]; then
-            systemctl stop shiny-greeter.service 'shiny-kiosk@*.service' 2>/dev/null || true
+            systemctl stop shiny-greeter.service 'shiny-kiosk@*.service' 'shiny-desktop@*.service' 2>/dev/null || true
             systemctl start getty@tty1.service 2>/dev/null || true
         fi
         echo "liteaura-seat: the login screen is disabled; re-enable a display manager with"

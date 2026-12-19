@@ -13,3 +13,4 @@ path = "src/main.rs"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 libc = "0.2"
+liteaura-sessions = { path = "../liteaura-sessions" }

@@ -35,7 +35,7 @@ Replace `sudo scripts/…` with the path under `scripts/` in the repo.
 |---|---|---|---|
 | `scripts/install-linux-auth.sh` | `shiny-auth` PAM helper, `shiny-auth.socket/.service`, `/etc/pam.d/shiny`, `/etc/tmpfiles.d/shiny-auth.conf`, and a `shiny.service` drop-in enabling Linux users + real-home + PAM | always; needs the server user | [`multi-user-linux.md`](multi-user-linux.md) |
 | `scripts/install-linux-session.sh` | `/etc/systemd/user/shiny.service`, `/usr/local/bin/shiny-session`; migrates the shared DB; disables the old single-user units | always; needs `SHINY_USER` | [`kiosk-greeter.md`](kiosk-greeter.md) |
-| `scripts/install-kiosk-greeter.sh` | The Shiny greeter (default seat): greeter account, `/usr/local/bin/shiny-greeter`, `shiny-greeter-start`, `shiny-wait-drm.sh`, `shiny-seat-stop.sh`, `shiny-greeter.service`, `shiny-kiosk@.service`; removes LightDM when present | root; runs the two above | [`kiosk-greeter.md`](kiosk-greeter.md) |
+| `scripts/install-kiosk-greeter.sh` | The Shiny greeter (default seat): greeter account, `/usr/local/bin/shiny-greeter`, `shiny-greeter-start`, `shiny-wait-drm.sh`, `shiny-seat-stop.sh`, `liteaura-desktop-session`, `shiny-greeter.service`, `shiny-kiosk@.service`, `shiny-desktop@.service`; removes LightDM when present | root; runs the two above | [`kiosk-greeter.md`](kiosk-greeter.md) |
 | `scripts/install-greeter.sh` | **Optional LightDM seat**: `lightdm` + `lightdm-gtk-greeter`, the `Shiny` GTK theme + artwork, `/usr/local/bin/shiny-xserver`, the session entry, `/etc/lightdm/lightdm.conf.d/50-shiny.conf`, `lightdm-gtk-greeter.conf` | root + apt | [`multi-user-linux.md`](multi-user-linux.md) |
 | `scripts/install-touchpad-gestures.sh` | `/etc/udev/rules.d/70-liteaura-touchpad.rules` (logind `uaccess` tag on the internal trackpad) | always (no-op without the device) | [`kiosk-shell.md`](kiosk-shell.md) |
 | `scripts/install-fonts.sh` | `fonts-roboto`, `fonts-inter` and Google's DM Sans / Space Grotesk / Instrument Serif into `/usr/local/share/fonts/shiny` | root | — (UI fonts) |
@@ -81,7 +81,8 @@ codes live in `crates/liteaura/src/main.rs` and `crates/shiny-server-mode/src/ma
 | `/etc/systemd/user/shiny.service` | `install-linux-session.sh` | Per-user server unit. |
 | `/etc/systemd/user/shiny-t2-audio-watchdog.service`, `/usr/local/bin/shiny-t2-audio-watchdog` | `install-t2-audio-watchdog.sh` | Per-user T2 stuck-card watchdog. |
 | `/usr/local/bin/shiny-session` | `install-linux-session.sh` | Session supervisor (placeholders substituted). |
-| `/etc/systemd/system/shiny-greeter.service`, `shiny-kiosk@.service` | `install-kiosk-greeter.sh` | Login screen + per-user session template. |
+| `/etc/systemd/system/shiny-greeter.service`, `shiny-kiosk@.service`, `shiny-desktop@.service` | `install-kiosk-greeter.sh` | Login screen, per-user session template, and another desktop picked on the login screen. |
+| `/usr/local/bin/liteaura-desktop-session` | `install-kiosk-greeter.sh` | Starts the desktop picked on the login screen (GNOME, Plasma…). |
 | `/usr/local/bin/shiny-greeter`, `shiny-greeter-start`, `shiny-wait-drm.sh`, `shiny-seat-stop.sh` | `install-kiosk-greeter.sh` | Greeter launcher, handover wrapper, DRM wait, seat handover logic. |
 | `/etc/systemd/system/ollama.service.d/override.conf`, `/usr/local/bin/ollama-wait-for-amd.sh` | `install-ollama-gpu.sh` | Ollama GPU backend env; AMD also waits for the render node before start. |
 | `/run/shiny/handover` | `shiny-auth` | Handover marker while a kiosk takes the seat. |

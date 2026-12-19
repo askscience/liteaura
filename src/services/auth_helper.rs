@@ -71,16 +71,19 @@ pub enum LoginSessionOutcome {
     /// The password was right but a child's family rules say not now:
     /// `bedtime` or `time_up`.
     Family(&'static str),
+    /// The desktop picked on the login screen is not installed (any more).
+    BadSession,
 }
 
 /// Verify `user`'s Linux password and start their kiosk session through the
 /// helper at `sock`. The helper owns the whole decision: it runs the PAM check
 /// and then starts `shiny-kiosk@<user>.service` for the account it verified.
-pub async fn login_session(sock: &str, user: &str, password: &str) -> LoginSessionOutcome {
+pub async fn login_session(sock: &str, user: &str, password: &str, session: Option<&str>) -> LoginSessionOutcome {
     let request = serde_json::json!({
         "op": "login-session",
         "user": user,
         "password": password,
+        "session": session,
     })
     .to_string();
 
@@ -91,6 +94,7 @@ pub async fn login_session(sock: &str, user: &str, password: &str) -> LoginSessi
                 Some("unavailable") => LoginSessionOutcome::Unavailable,
                 Some("bedtime") => LoginSessionOutcome::Family("bedtime"),
                 Some("time_up") => LoginSessionOutcome::Family("time_up"),
+                Some("invalid_session") => LoginSessionOutcome::BadSession,
                 _ => LoginSessionOutcome::Denied,
             },
             None => LoginSessionOutcome::Unavailable,

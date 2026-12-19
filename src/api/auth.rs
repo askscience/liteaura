@@ -273,6 +273,30 @@ fn limiter_source(remote: &SocketAddr, headers: &HeaderMap) -> String {
     }
 }
 
+/// `GET /api/auth/sessions` — the desktops the login screen can start:
+/// LiteAura first, then every other desktop installed on the machine
+/// (`crates/liteaura-sessions`). Only the greeter offers a choice; any other
+/// server answers with LiteAura alone.
+pub async fn sessions(
+    State(state): State<AppState>,
+    ConnectInfo(remote): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    require_local(&remote, &headers)?;
+    let mut list = vec![serde_json::json!({ "id": liteaura_sessions::LITEAURA, "name": "LiteAura" })];
+    if state.config.greeter_mode {
+        let found = tokio::task::spawn_blocking(|| {
+            liteaura_sessions::list(&liteaura_sessions::dirs_from_env(), liteaura_sessions::x_available())
+        })
+        .await
+        .unwrap_or_default();
+        list.extend(found.into_iter().map(|s| {
+            serde_json::json!({ "id": s.id, "name": s.name, "names": s.names, "kind": s.kind.as_str() })
+        }));
+    }
+    Ok(Json(serde_json::json!({ "sessions": list })).into_response())
+}
+
 /// `GET /api/auth/unix-users` — the real Linux accounts the login picker can
 /// offer. Empty (and `enabled: false`) unless Linux-user mode is on, so the
 /// frontend can fall back to its stored profiles.
@@ -307,6 +331,10 @@ pub async fn unix_users(
                 } else {
                     None
                 };
+                // A child always signs into LiteAura (shiny-auth enforces
+                // it); the login screen hides the desktop picker for them.
+                let child = state.config.greeter_mode
+                    && crate::services::family::rules::rules_path(std::path::Path::new("/"), &u.name).exists();
                 serde_json::json!({
                     "name": u.name,
                     "display_name": u.display_name(),
@@ -314,6 +342,7 @@ pub async fn unix_users(
                     "look": look,
                     "avatar": avatar,
                     "note": note,
+                    "child": child,
                 })
             })
             .collect()
@@ -741,6 +770,7 @@ pub async fn login(
             &state.config.auth_sock,
             &user.name,
             &req.password,
+            req.session.as_deref(),
         )
         .await
         {
@@ -756,6 +786,18 @@ pub async fn login(
             LoginSessionOutcome::Unavailable => Err(AppError::Internal(
                 "the sign-in helper is not available".into(),
             )),
+            // The desktop picked on the login screen is gone (uninstalled
+            // since the list was read): the screen says so by `code`.
+            LoginSessionOutcome::BadSession => Ok((
+                axum::http::StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({
+                    "success": false,
+                    "data": null,
+                    "error": "That desktop is not installed",
+                    "code": "invalid_session",
+                })),
+            )
+                .into_response()),
             // A child's family rules: the login screen shows why by `code`.
             LoginSessionOutcome::Family(code) => Ok((
                 axum::http::StatusCode::FORBIDDEN,

@@ -77,7 +77,7 @@ into a header by core so a plugin's own axum can read them.
 
 | Area | Routes |
 |---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/unix-users`, `GET /api/auth/session` |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/unix-users`, `GET /api/auth/sessions`, `GET /api/auth/session` |
 | Profile | `GET`/`PUT /api/travelers/me` |
 | Preferences | `GET`/`PUT /api/preferences` |
 | Background | `GET`/`POST`/`DELETE /api/background` |

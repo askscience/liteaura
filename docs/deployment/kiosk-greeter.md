@@ -69,12 +69,52 @@ sign out (Alt+Q, or Log out → `liteaura:logout`, exit 43)
 - Sign-out is a *session* boundary: the app's own sign-in overlay is never the
   machine's login. `liteaura:logout` (exit 43) and Alt+Q both end the session.
 
+## Other desktops
+
+When another desktop is installed (GNOME, KDE Plasma, Xfce: anything that
+puts a session file in `wayland-sessions/` or `xsessions/`), the login screen
+shows a monitor icon in its top right corner. It opens a menu of LiteAura and
+those desktops; the choice is remembered for each account on the login
+screen and sent with the password (`GET /api/auth/sessions`,
+`POST /api/auth/login` in [the auth API](../api/auth.md)).
+
+```
+login screen → POST /api/auth/login {user, password, session: "wayland/gnome"}
+   └─ shiny-auth `login-session`                    (root)
+        ├─ PAM verify, family rules (a child always gets LiteAura)
+        ├─ the id must be one of the system's session files (crates/liteaura-sessions)
+        ├─ write /run/shiny/sessions/<user>.env      LITEAURA_SESSION, XDG_SESSION_TYPE,
+        │                                            XDG_SESSION_DESKTOP, XDG_CURRENT_DESKTOP
+        └─ systemctl --no-block start shiny-desktop@<user>.service
+
+shiny-desktop@<user>.service               User=%i, PAMName=login, vt1, EnvironmentFile=that file
+   └─ liteaura-desktop-session            looks the id up again, sets the XDG variables
+        ├─ Wayland: $SHELL -l -c 'exec <Exec>'
+        └─ X11:     xinit /etc/X11/Xsession '<Exec>' -- :N vtN -keeptty -nolisten tcp
+
+the desktop ends (its own log out)
+   └─ ExecStopPost → shiny-seat-stop.sh desktop <user> → the login screen
+```
+
+- The request carries an id, never a command, and the program the desktop
+  runs comes from its root-owned session file, read again by the account
+  itself. The environment file is root-written and holds plain names only.
+- pam_systemd reads `XDG_SESSION_TYPE` from the unit's environment, so the
+  logind session has the right type (`wayland` or `x11`) for the desktop.
+- The unit is never restarted: a desktop that ends, cleanly or not, gives the
+  seat back to the login screen.
+- A child's account always signs into LiteAura, whose web filters and time
+  limits the other desktops do not have; the picker is hidden for it.
+- sway's own session file is never offered: LiteAura depends on sway, so
+  every install has it.
+
 ## Units
 
 | Unit | Role |
 |---|---|
 | `shiny-greeter.service` | The login screen. `User=shiny-greeter`, `PAMName=login`, `TTYPath=/dev/tty1`, `Restart=on-failure`. Enabled (`multi-user.target`). |
 | `shiny-kiosk@.service` | One user session per account. `User=%i`, `PAMName=login`, `HOME=%h`, `XDG_RUNTIME_DIR=/run/user/%U`. Started by the broker — never enabled. |
+| `shiny-desktop@.service` | Another desktop picked on the login screen, per account. Same seat settings as the kiosk plus `EnvironmentFile=-/run/shiny/sessions/%i.env`; `Restart=no`. Started by the broker — never enabled. |
 
 Both run `ExecStartPre=-/usr/bin/timeout 20 /usr/local/bin/shiny-wait-drm.sh`
 (the T2 dual-GPU race guard, bounded and failure-tolerant — it must never be

@@ -10,6 +10,7 @@ import {
 import { resetUserSession } from './session.js';
 import { hideBootScreen } from './bootScreen.js';
 import { t } from './i18n.js';
+import { sessionPicker } from './sessionPicker.js';
 import {
   gateChrome, gateEnter, gateExit, gateReveal, gateShake, gateLookFor, applyGateLook, latestLook,
 } from './gate.js';
@@ -50,6 +51,9 @@ let linuxMode = false;
 // starts that account's own session (see the login handler).
 let greeterMode = false;
 let linuxUsers = [];
+// Greeter mode: the desktop picker in the corner (sessionPicker.js), when the
+// machine has other desktops besides LiteAura.
+let desktopPicker = null;
 
 /** Fetch the host's Linux accounts (loopback-only). Silently no-ops otherwise. */
 async function loadUnixUsers() {
@@ -75,6 +79,7 @@ function pickerUsers() {
       avatar: u.avatar || null,
       look: u.look || null,
       note: u.note || null,
+      child: !!u.child,
     }));
   }
   return getKnownUsers();
@@ -125,6 +130,7 @@ function showStep(step) {
   stepPassword?.classList.toggle('hidden', step !== 'password');
   stepRegister?.classList.toggle('hidden', step !== 'register');
   hideError();
+  desktopPicker?.setUser(step === 'password' ? selectedUser : null);
   const el = { pick: stepPick, password: stepPassword, register: stepRegister }[step];
   if (wasHidden && !entering) void gateReveal(el);
 }
@@ -142,7 +148,10 @@ export function showLogin() {
   entering = true;
   // Resolve the host's Linux accounts first, then render. On a stock install
   // the request returns `enabled:false` and the picker uses saved profiles.
-  loadUnixUsers().finally(() => {
+  loadUnixUsers().then(async () => {
+    desktopPicker?.destroy();
+    desktopPicker = greeterMode ? await sessionPicker(overlay) : null;
+  }).finally(() => {
     // The machine's login screen opens in the look of whoever used it last.
     const last = greeterMode ? latestLook(linuxUsers) : null;
     if (last) applyGateLook(last);
@@ -163,6 +172,8 @@ export function showLogin() {
 
 export function hideLogin() {
   overlay.querySelector('[data-gate-aside]')?.__gate?.destroy();
+  desktopPicker?.destroy();
+  desktopPicker = null;
   overlay.classList.add('hidden');
 }
 
@@ -384,11 +395,13 @@ loginBtn?.addEventListener('click', async () => {
       body: JSON.stringify({
         username,
         password: passwordInput.value,
+        session: greeterMode ? desktopPicker?.choice() || undefined : undefined,
       }),
     });
     // Greeter mode: no token comes back — the server verified the password and
     // started that account's own session.
     if (data?.session_starting) {
+      desktopPicker?.remember(data.user || username);
       showStarting(data.display_name || data.user || username);
       return;
     }
@@ -399,6 +412,7 @@ loginBtn?.addEventListener('click', async () => {
     // A child's family rules: the password was right, but not now.
     if (e.code === 'bedtime') showError(t('auth.family.bedtime', null, 'It is bedtime. You can sign in again in the morning.'));
     else if (e.code === 'time_up') showError(t('auth.family.timeUp', null, 'No time left today. A parent can give more time.'));
+    else if (e.code === 'invalid_session') showError(t('auth.desktopMissing', null, 'That desktop is no longer installed. Pick another one.'));
     else showError(e.message);
   }
 });

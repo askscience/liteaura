@@ -3881,6 +3881,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "liteaura-sessions"
+version = "0.6.1"
+
+[[package]]
 name = "litemap"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6955,6 +6959,7 @@ dependencies = [
  "libloading",
  "libsqlite3-sys",
  "liteaura-core",
+ "liteaura-sessions",
  "nmrs",
  "parking_lot",
  "qrcode",
@@ -6991,6 +6996,7 @@ name = "shiny-auth"
 version = "0.6.1"
 dependencies = [
  "libc",
+ "liteaura-sessions",
  "serde",
  "serde_json",
 ]
