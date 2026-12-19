@@ -87,12 +87,17 @@ EOF
     chmod 700 "$dir/ready"
     compositor_config "$dir" > "$dir/sway.conf"
 
-    local devices
+    local devices nvidia=""
     devices=$(compositor_drm_devices)
+    # NVIDIA's own driver: sway refuses to start on it unless told
+    # (--unsupported-gpu, a no-op on every other driver), and its hardware
+    # cursor planes misdraw the pointer.
+    [ -d /sys/module/nvidia_drm ] && nvidia=1
     # A client's variables from an earlier session must not leak into sway.
     env -u DISPLAY -u WAYLAND_DISPLAY -u SWAYSOCK \
         ${devices:+WLR_DRM_DEVICES="$devices"} \
-        sway -c "$dir/sway.conf" >>"$log" 2>&1 </dev/null &
+        ${nvidia:+WLR_NO_HARDWARE_CURSORS=1} \
+        sway --unsupported-gpu -c "$dir/sway.conf" >>"$log" 2>&1 </dev/null &
     COMPOSITOR_PID=$!
 
     local _

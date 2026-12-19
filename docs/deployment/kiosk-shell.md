@@ -40,6 +40,9 @@ starts the compositor first, through
 sway as a kiosk (no bar, no borders, no key bindings, no Xwayland, every
 output at scale 1, `liteaura` full screen by rule, the keyboard layout of
 `/etc/default/keyboard`; on a T2 Mac in iGPU mode only the boot GPU's card).
+sway always gets `--unsupported-gpu`: on NVIDIA's own driver it refuses to
+start without it (on every other driver the flag changes nothing), and there
+`WLR_NO_HARDWARE_CURSORS=1` keeps the pointer drawn right.
 It exports `WAYLAND_DISPLAY`, `SWAYSOCK`, `QT_QPA_PLATFORM=wayland` and
 imports them into the user manager, so the server and its plugins find the
 compositor. Then it runs `liteaura` under a supervisor that tells a

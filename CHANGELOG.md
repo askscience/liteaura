@@ -9,7 +9,8 @@
   every output at scale 1 (the interface scale stays the shell's own zoom),
   no Xwayland, the keyboard from `/etc/default/keyboard`. The login screen,
   every account's session and the live session start it; there is no X
-  server and no window manager any more.
+  server and no window manager any more. sway starts on NVIDIA's own driver
+  too (`--unsupported-gpu`, with software cursors there).
 - Screen capture on Wayland: a new crate, `shiny-wlcapture`, reads the
   screen with `wlr-screencopy` (pure Rust, shared memory, damage tracking).
   Screenshot and Capture use it on the LiteAura session and keep X11 for
