@@ -1,109 +1,83 @@
 {
-  "version": "0.1.3",
+  "version": "0.1.4",
   "changes": {
-    "en": [
-      "Tap a screenshot notification to edit it",
-      "Capture the screen, a region or a window from a widget"
-    ],
     "bg": [
-      "Докоснете известие за екранна снимка, за да я редактирате",
-      "Снимка на екрана, област или прозорец от джаджа"
+      "Екранните снимки работят и под Wayland"
     ],
     "cs": [
-      "Klepnutím na oznámení o snímku obrazovky ho upravíte",
-      "Snímek obrazovky, oblasti nebo okna z widgetu"
+      "Snímky obrazovky fungují i na Waylandu"
     ],
     "da": [
-      "Tryk på en notifikation om et skærmbillede for at redigere det",
-      "Tag et billede af skærmen, et område eller et vindue fra en widget"
+      "Skærmbilleder virker også på Wayland"
     ],
     "de": [
-      "Ein Tipp auf die Mitteilung öffnet den Screenshot zum Bearbeiten",
-      "Bildschirm, Bereich oder Fenster per Widget aufnehmen"
+      "Bildschirmfotos funktionieren auch unter Wayland"
     ],
     "el": [
-      "Πατήστε την ειδοποίηση στιγμιότυπου για να το επεξεργαστείτε",
-      "Στιγμιότυπο οθόνης, περιοχής ή παραθύρου από γραφικό στοιχείο"
+      "Τα στιγμιότυπα οθόνης λειτουργούν και σε Wayland"
+    ],
+    "en": [
+      "Screenshots work on Wayland too"
     ],
     "es": [
-      "Toca el aviso de una captura para editarla",
-      "Captura la pantalla, una zona o una ventana desde un widget"
+      "Las capturas de pantalla también funcionan en Wayland"
     ],
     "et": [
-      "Puuduta ekraanipildi teadet, et seda muuta",
-      "Pildista ekraani, ala või akent vidinast"
+      "Ekraanipildid töötavad ka Waylandis"
     ],
     "fi": [
-      "Napauta kuvakaappauksen ilmoitusta muokataksesi sitä",
-      "Kaappaa näyttö, alue tai ikkuna pienoisohjelmasta"
+      "Kuvakaappaukset toimivat myös Waylandissa"
     ],
     "fr": [
-      "Touchez la notification d'une capture pour la modifier",
-      "Capturez l'écran, une zone ou une fenêtre depuis un widget"
+      "Les captures d'écran fonctionnent aussi sous Wayland"
     ],
     "ga": [
-      "Tapáil fógra gabháil scáileáin chun é a chur in eagar",
-      "Gabh an scáileán, réigiún nó fuinneog ó ghiuirléid"
+      "Oibríonn gabhálacha scáileáin ar Wayland freisin"
     ],
     "hr": [
-      "Dodirnite obavijest o snimci zaslona da je uredite",
-      "Snimite zaslon, područje ili prozor iz widgeta"
+      "Snimke zaslona rade i na Waylandu"
     ],
     "hu": [
-      "Koppints a képernyőkép értesítésére a szerkesztéshez",
-      "A képernyő, egy terület vagy egy ablak rögzítése widgetből"
+      "A képernyőképek Waylanden is működnek"
     ],
     "it": [
-      "Tocca la notifica di uno screenshot per modificarlo",
-      "Cattura lo schermo, un'area o una finestra da un widget"
+      "Gli screenshot funzionano anche su Wayland"
     ],
     "lt": [
-      "Bakstelėkite ekrano kopijos pranešimą, kad ją redaguotumėte",
-      "Užfiksuokite ekraną, sritį ar langą iš valdiklio"
+      "Ekrano nuotraukos veikia ir su Wayland"
     ],
     "lv": [
-      "Pieskarieties ekrānuzņēmuma paziņojumam, lai to rediģētu",
-      "Uzņemiet ekrānu, apgabalu vai logu no logrīka"
+      "Ekrānuzņēmumi darbojas arī Wayland vidē"
     ],
     "mt": [
-      "Agħfas notifika ta' screenshot biex teditjah",
-      "Ħu stampa tal-iskrin, ta' parti jew ta' tieqa minn widget"
+      "Ir-ritratti tal-iskrin jaħdmu wkoll fuq Wayland"
     ],
     "nl": [
-      "Tik op de melding van een schermafbeelding om die te bewerken",
-      "Leg het scherm, een gebied of een venster vast vanuit een widget"
+      "Schermafbeeldingen werken ook onder Wayland"
     ],
     "pl": [
-      "Stuknij powiadomienie o zrzucie ekranu, aby go edytować",
-      "Zrzut ekranu, obszaru lub okna z widżetu"
+      "Zrzuty ekranu działają też w Wayland"
     ],
     "pt": [
-      "Toque no aviso de uma captura de tela para editá-la",
-      "Capture a tela, uma área ou uma janela por um widget"
+      "As capturas de ecrã também funcionam no Wayland"
     ],
     "ro": [
-      "Atinge notificarea unei capturi de ecran pentru a o edita",
-      "Capturează ecranul, o zonă sau o fereastră dintr-un widget"
+      "Capturile de ecran funcționează și pe Wayland"
     ],
     "ru": [
-      "Нажмите на уведомление о снимке экрана, чтобы изменить его",
-      "Снимок экрана, области или окна из виджета"
+      "Снимки экрана работают и в Wayland"
     ],
     "sk": [
-      "Ťuknutím na upozornenie o snímke obrazovky ju upravíte",
-      "Snímka obrazovky, oblasti alebo okna z widgetu"
+      "Snímky obrazovky fungujú aj na Waylande"
     ],
     "sl": [
-      "Tapnite obvestilo o posnetku zaslona, da ga uredite",
-      "Zajemite zaslon, območje ali okno iz gradnika"
+      "Posnetki zaslona delujejo tudi v Waylandu"
     ],
     "sv": [
-      "Tryck på aviseringen om en skärmbild för att redigera den",
-      "Ta en bild av skärmen, ett område eller ett fönster från en widget"
+      "Skärmbilder fungerar även på Wayland"
     ],
     "uk": [
-      "Торкніться сповіщення про знімок екрана, щоб змінити його",
-      "Знімок екрана, області чи вікна з віджета"
+      "Знімки екрана працюють і у Wayland"
     ]
   }
 }

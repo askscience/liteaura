@@ -1,83 +1,109 @@
 {
-  "version": "0.2.6",
+  "version": "0.2.7",
   "changes": {
     "bg": [
-      "Менюто на клипа остава на екрана: ако под курсора няма място, се отваря над него, далеч от дока"
+      "Записва екрана и под Wayland",
+      "Записите на почти неподвижен екран запазват цялата си продължителност"
     ],
     "cs": [
-      "Nabídka klipu zůstává na obrazovce: když pod ukazatelem není místo, otevře se nad ním, mimo dok"
+      "Nahrává obrazovku i na Waylandu",
+      "Záznamy téměř nehybné obrazovky si zachovají celou délku"
     ],
     "da": [
-      "Klipmenuen bliver på skærmen: er der ikke plads under markøren, åbner den over den, fri af docken"
+      "Optager skærmen også på Wayland",
+      "Optagelser af en næsten stillestående skærm beholder hele deres længde"
     ],
     "de": [
-      "Das Clip-Menü bleibt auf dem Bildschirm: Ist unter dem Zeiger kein Platz, öffnet es sich darüber, frei vom Dock"
+      "Nimmt den Bildschirm auch unter Wayland auf",
+      "Aufnahmen eines fast unbewegten Bildschirms behalten ihre volle Länge"
     ],
     "el": [
-      "Το μενού του κλιπ μένει στην οθόνη: αν δεν υπάρχει χώρος κάτω από τον δείκτη, ανοίγει από πάνω, μακριά από το dock"
+      "Καταγράφει την οθόνη και σε Wayland",
+      "Οι εγγραφές μιας σχεδόν ακίνητης οθόνης διατηρούν όλη τη διάρκειά τους"
     ],
     "en": [
-      "The clip menu stays on screen: with no room under the pointer it opens above it, clear of the dock"
+      "Records the screen on Wayland too",
+      "Recordings of a mostly still screen keep their full length"
     ],
     "es": [
-      "El menú del clip se queda en pantalla: si no cabe bajo el puntero se abre encima, lejos del dock"
+      "Graba la pantalla también en Wayland",
+      "Las grabaciones de una pantalla casi quieta conservan toda su duración"
     ],
     "et": [
-      "Klipi menüü jääb ekraanile: kui kursori all pole ruumi, avaneb see selle kohal, dokist eemal"
+      "Salvestab ekraani ka Waylandis",
+      "Peaaegu liikumatu ekraani salvestused säilitavad kogu oma pikkuse"
     ],
     "fi": [
-      "Leikkeen valikko pysyy näytöllä: jos osoittimen alla ei ole tilaa, se aukeaa sen yläpuolelle, irti telakasta"
+      "Tallentaa näytön myös Waylandissa",
+      "Lähes liikkumattoman näytön tallenteet säilyttävät koko pituutensa"
     ],
     "fr": [
-      "Le menu du clip reste à l’écran : sans place sous le pointeur, il s’ouvre au-dessus, loin du dock"
+      "Enregistre l'écran aussi sous Wayland",
+      "Les enregistrements d'un écran presque immobile gardent toute leur durée"
     ],
     "ga": [
-      "Fanann roghchlár an ghearrthóg ar an scáileán: mura bhfuil spás faoin bpointeoir, osclaíonn sé os a chionn, glan ón duga"
+      "Taifeadann sé an scáileán ar Wayland freisin",
+      "Coinníonn taifeadtaí de scáileán atá beagnach socair a bhfad iomlán"
     ],
     "hr": [
-      "Izbornik isječka ostaje na zaslonu: ako ispod pokazivača nema mjesta, otvara se iznad njega, dalje od doka"
+      "Snima zaslon i na Waylandu",
+      "Snimke gotovo nepomičnog zaslona zadržavaju cijelo trajanje"
     ],
     "hu": [
-      "A klip menüje a képernyőn marad: ha a mutató alatt nincs hely, fölötte nyílik meg, távol a dokktól"
+      "Waylanden is rögzíti a képernyőt",
+      "A szinte mozdulatlan képernyőről készült felvételek megtartják teljes hosszukat"
     ],
     "it": [
-      "Il menu delle clip resta sullo schermo: se sotto il puntatore non c'è spazio si apre sopra, lontano dal dock"
+      "Registra lo schermo anche su Wayland",
+      "Le registrazioni di uno schermo quasi fermo mantengono tutta la loro durata"
     ],
     "lt": [
-      "Klipo meniu lieka ekrane: jei po žymekliu nėra vietos, jis atsidaro virš jo, toliau nuo doko"
+      "Įrašo ekraną ir su Wayland",
+      "Beveik nejudančio ekrano įrašai išlaiko visą savo trukmę"
     ],
     "lv": [
-      "Klipa izvēlne paliek ekrānā: ja zem rādītāja nav vietas, tā atveras virs tā, prom no doka"
+      "Ieraksta ekrānu arī Wayland vidē",
+      "Gandrīz nekustīga ekrāna ieraksti saglabā visu savu garumu"
     ],
     "mt": [
-      "Il-menu tal-klip jibqa’ fuq l-iskrin: jekk ma jkunx hemm spazju taħt il-pointer, jinfetaħ fuqu, ’il bogħod mid-dock"
+      "Jirreġistra l-iskrin anke fuq Wayland",
+      "Ir-reġistrazzjonijiet ta' skrin kważi wieqaf iżommu t-tul kollu tagħhom"
     ],
     "nl": [
-      "Het clipmenu blijft op het scherm: is er onder de aanwijzer geen ruimte, dan opent het erboven, vrij van het dock"
+      "Neemt het scherm ook op onder Wayland",
+      "Opnamen van een bijna stilstaand scherm behouden hun volledige lengte"
     ],
     "pl": [
-      "Menu klipu zostaje na ekranie: gdy pod wskaźnikiem brakuje miejsca, otwiera się nad nim, z dala od doku"
+      "Nagrywa ekran także w Wayland",
+      "Nagrania prawie nieruchomego ekranu zachowują pełną długość"
     ],
     "pt": [
-      "O menu do clipe fica no ecrã: sem espaço sob o ponteiro, abre-se por cima, longe da doca"
+      "Grava o ecrã também no Wayland",
+      "As gravações de um ecrã quase parado mantêm toda a sua duração"
     ],
     "ro": [
-      "Meniul clipului rămâne pe ecran: dacă sub cursor nu e loc, se deschide deasupra, departe de dock"
+      "Înregistrează ecranul și pe Wayland",
+      "Înregistrările unui ecran aproape nemișcat își păstrează toată durata"
     ],
     "ru": [
-      "Меню клипа остаётся на экране: если под указателем нет места, оно открывается над ним, в стороне от дока"
+      "Записывает экран и в Wayland",
+      "Записи почти неподвижного экрана сохраняют полную длительность"
     ],
     "sk": [
-      "Ponuka klipu zostáva na obrazovke: keď pod ukazovateľom nie je miesto, otvorí sa nad ním, mimo doku"
+      "Nahráva obrazovku aj na Waylande",
+      "Záznamy takmer nehybnej obrazovky si zachovajú celú dĺžku"
     ],
     "sl": [
-      "Meni posnetka ostane na zaslonu: če pod kazalcem ni prostora, se odpre nad njim, stran od doka"
+      "Snema zaslon tudi v Waylandu",
+      "Posnetki skoraj mirujočega zaslona ohranijo vso dolžino"
     ],
     "sv": [
-      "Klippmenyn stannar på skärmen: finns det ingen plats under pekaren öppnas den ovanför, fri från dockan"
+      "Spelar in skärmen även på Wayland",
+      "Inspelningar av en nästan stillastående skärm behåller hela sin längd"
     ],
     "uk": [
-      "Меню кліпу лишається на екрані: якщо під вказівником немає місця, воно відкривається над ним, осторонь доку"
+      "Записує екран і у Wayland",
+      "Записи майже нерухомого екрана зберігають повну тривалість"
     ]
   }
 }

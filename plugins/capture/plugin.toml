@@ -1,5 +1,5 @@
 name = "capture"
-version = "0.2.6"
+version = "0.2.7"
 min_host = "0.5.4"
 api_level = 1
 runtime = "process"
