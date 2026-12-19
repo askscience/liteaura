@@ -79,6 +79,11 @@
 
 ### Fixed
 
+- Capture: a recording of a mostly still screen lasts as long as it ran.
+  The finished MP4 got decode timestamps spaced at a guessed frame rate
+  (a 4 s recording came out 0.8 s long), and frames a few ms apart could
+  share a timestamp; the join now takes them from the presentation
+  timestamps, which stay at least 1 ms apart in the encoder's own clock.
 - The login screen and every session are registered with logind as Wayland
   sessions of LiteAura (`XDG_SESSION_TYPE=wayland`, `XDG_SESSION_DESKTOP=liteaura`
   in their units); `loginctl` showed them as `tty`.

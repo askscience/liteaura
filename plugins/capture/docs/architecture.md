@@ -108,7 +108,11 @@ reports, draw the bubble and the cursor again, send the frame if anything
 changed.
 
 - **One clock for every track.** Video timestamps are wall-clock
-  microseconds minus an origin taken just before ffmpeg starts. PulseAudio
+  microseconds minus an origin taken just before ffmpeg starts, at least
+  1 ms apart (`Encoder::write`): the segments are Matroska files, which
+  count in milliseconds. ffmpeg encodes in that same microsecond clock
+  (`-enc_time_base -1`); left alone it picks 1/(a frame rate guessed from
+  the first frames) and merges frames a few ms apart. PulseAudio
   stamps audio with the wall clock too (`-wallclock 1`), so each audio input
   gets `-itsoffset -origin` under `-copyts`: microphone, desktop sound and
   picture share one time base without any measuring.
@@ -117,6 +121,12 @@ changed.
   (what players play) and each source after it, untouched, for the editor.
 - **Pause** closes the current file segment and resume opens the next; stop
   joins them (`concat`, stream copy). A paused session costs nothing.
+- **Decode timestamps.** Matroska keeps none, and the encoders make no
+  B-frames (x264 `zerolatency`, VA-API `-bf 0`), so the MP4 written at stop
+  takes them from the presentation ones (`-bsf:v setts=ts=PTS:dts=PTS`).
+  Without it ffmpeg spaced them evenly at a guessed frame rate, and a
+  recording of a mostly still screen came out a fraction of its length.
+  The end-to-end test checks the file lasts as long as the recording ran.
 - **Clean stop.** Audio inputs never end, so ffmpeg is stopped with SIGINT,
   but only once its own frame counter (`-progress`) shows every frame sent
   was encoded: SIGINT drops frames still in the encoder. The last frame goes

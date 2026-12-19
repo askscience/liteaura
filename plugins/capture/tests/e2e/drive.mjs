@@ -1,6 +1,7 @@
 // Drive the Capture window in a private server under a headless sway (or Xvfb).
 import { createRequire } from 'node:module';
 import { writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 // Under a headless sway (scripts/sway-headless.sh) Chromium is a Wayland client.
 const WAYLAND = process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : [];
 const { chromium } = createRequire(process.env.SHINY_PLAYWRIGHT_MODULE || import.meta.url)('playwright');
@@ -68,6 +69,7 @@ await page.evaluate(() => {
   void s;
 });
 await page.waitForTimeout(800);
+const recStart = Date.now();
 await page.click('section.capture-tile .capture-rec');
 await page.waitForTimeout(1500);
 const st1 = await api('/api/capture/status', {}, token);
@@ -76,6 +78,7 @@ check('hud chip visible', await page.$('#hud-capture:not([hidden])') !== null);
 await page.waitForTimeout(2500);
 await page.screenshot({ path: OUT + 'recording.png' });
 await api('/api/capture/marker', { method: 'POST', body: JSON.stringify({ label: 'test marker' }) }, token);
+const recSecs = (Date.now() - recStart) / 1000;
 await page.click('section.capture-tile .capture-bar .ui-tool[title="Stop"]').catch(async () => { await api('/api/capture/stop', { method: 'POST', body: '{}' }, token); });
 let st2;
 for (let i = 0; i < 40; i++) {
@@ -84,6 +87,14 @@ for (let i = 0; i < 40; i++) {
   if (st2.body?.data?.state === 'done' || st2.body?.data?.state === 'failed') break;
 }
 check('recording saved', st2.body?.data?.state === 'done' && !!st2.body?.data?.output_id, JSON.stringify(st2.body?.data).slice(0, 400));
+// A mostly still screen sends few, irregular frames: the file must still
+// last as long as the recording did.
+const recFile = st2.body?.data?.output;
+let recDur = 0;
+try {
+  recDur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', recFile]).toString().trim());
+} catch { /* checked below */ }
+check('recording lasts as long as it ran', recDur > recSecs - 1 && recDur < recSecs + 2, `file ${recDur}s, recorded ${recSecs.toFixed(1)}s`);
 const recs = await api('/api/capture/recordings', {}, token);
 const rec = recs.body?.data?.[0];
 check('library lists it with a marker', !!rec && rec.meta?.markers?.length === 1, JSON.stringify(rec || {}).slice(0, 300));

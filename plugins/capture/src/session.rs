@@ -953,6 +953,11 @@ fn finish_recording(segs: &Segments, n_audio: usize) -> Result<PathBuf> {
         }
     }
     a.extend(["-c:v", "copy"].map(String::from));
+    // Matroska keeps no decode timestamps; without B-frames they equal the
+    // presentation ones. Left to guess them, ffmpeg spaces them evenly from
+    // a frame rate it estimates, and a recording of a mostly still screen
+    // ended up a fraction of its real length.
+    a.extend(["-bsf:v", "setts=ts=PTS:dts=PTS"].map(String::from));
     if n_audio > 1 {
         a.extend(["-c:a:0", "aac", "-b:a:0", "192k"].map(String::from));
         for i in 1..=n_audio {

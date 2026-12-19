@@ -183,6 +183,10 @@ pub fn args(s: &Settings) -> Vec<String> {
     }
     if s.vfr {
         a.extend(["-fps_mode", "passthrough"].map(String::from));
+        // Keep the input's microsecond clock. Left alone, ffmpeg encodes in
+        // 1/(frame rate it guessed from the first frames), which merges
+        // frames a few ms apart into one timestamp.
+        a.extend(["-enc_time_base", "-1"].map(String::from));
     } else {
         a.extend([
             "-fps_mode".into(),
@@ -220,7 +224,11 @@ pub fn args(s: &Settings) -> Vec<String> {
             a.extend(["-g", &g, "-pix_fmt", "nv12"].map(String::from));
         }
         Backend::Vaapi { .. } => {
-            a.extend(["-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi"].map(String::from));
+            // No B-frames, as with x264's zerolatency: decode order is
+            // display order, so the recording's join can set dts = pts.
+            a.extend(
+                ["-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi", "-bf", "0"].map(String::from),
+            );
             match s.rate {
                 Rate::Quality(q) => {
                     a.extend(["-rc_mode".into(), "CQP".into(), "-qp".into(), q.to_string()])
@@ -324,6 +332,8 @@ pub struct Encoder {
     pub health: SharedHealth,
     sent: u64,
     vfr: bool,
+    /// The last timestamp sent: frames stay at least 1 ms apart.
+    last_pts: Option<u64>,
 }
 
 fn spawn_readers(child: &mut Child, health: &SharedHealth) {
@@ -399,6 +409,7 @@ impl Encoder {
             health,
             sent: 0,
             vfr: s.vfr,
+            last_pts: None,
         })
     }
 
@@ -416,7 +427,13 @@ impl Encoder {
     /// The pixels are not copied: `vmsplice` hands their pages to the pipe
     /// and ffmpeg reads them from there. So the caller must not modify
     /// `frame` until [`Encoder::wait_drained`] returns.
+    ///
+    /// A frame less than 1 ms after the previous one is moved to 1 ms after
+    /// it: the recording's Matroska files count in milliseconds, and two
+    /// frames with one timestamp break the timing of the finished MP4.
     pub fn write(&mut self, pts_us: u64, frame: &[u8]) -> Result<()> {
+        let pts_us = next_pts(self.last_pts, pts_us);
+        self.last_pts = Some(pts_us);
         let stdin = self.stdin.as_mut().ok_or("encoder closed")?;
         stdin.write_all(&crate::mkv::frame_head(pts_us, frame.len()))?;
         splice_all(stdin, frame)?;
@@ -613,6 +630,15 @@ pub fn choose(nodes: &[VaNode], purpose: Purpose) -> Backend {
     }
 }
 
+/// `pts` moved to at least 1 ms after `last`. Shifting by a whole millisecond
+/// keeps two frames apart after rounding to milliseconds.
+fn next_pts(last: Option<u64>, pts: u64) -> u64 {
+    match last {
+        Some(l) if pts < l + 1000 => l + 1000,
+        _ => pts,
+    }
+}
+
 /// Probe and choose in one step.
 pub fn auto(ffmpeg: &Path, purpose: Purpose) -> Backend {
     choose(&probe_vaapi(ffmpeg), purpose)
@@ -638,6 +664,23 @@ mod tests {
             live: Vec::new(),
             ts_base_us: 0,
         }
+    }
+
+    #[test]
+    fn frames_stay_a_millisecond_apart() {
+        assert_eq!(next_pts(None, 0), 0);
+        assert_eq!(next_pts(Some(0), 63), 1000);
+        assert_eq!(next_pts(Some(3_923_400), 3_923_900), 3_924_400);
+        assert_eq!(next_pts(Some(1000), 1_269_000), 1_269_000);
+    }
+
+    #[test]
+    fn a_recording_keeps_the_input_clock() {
+        let a = args(&base(Backend::X264 {
+            preset: "veryfast".into(),
+        }))
+        .join(" ");
+        assert!(a.contains("-fps_mode passthrough -enc_time_base -1"));
     }
 
     #[test]
@@ -668,7 +711,9 @@ mod tests {
         }))
         .join(" ");
         assert!(a.starts_with("-hide_banner -loglevel error -nostats -y -vaapi_device /dev/dri/renderD128 -thread_queue_size 64 -f matroska"));
-        assert!(a.contains("-vf format=nv12,hwupload -c:v h264_vaapi -rc_mode CQP -qp 23 -g 60"));
+        assert!(a.contains(
+            "-vf format=nv12,hwupload -c:v h264_vaapi -bf 0 -rc_mode CQP -qp 23 -g 60"
+        ));
     }
 
     #[test]
