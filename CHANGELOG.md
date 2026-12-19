@@ -29,6 +29,8 @@
 - Icons of a coloured set no longer take the colours of another icon on the
   same page: the ids inside each inlined SVG are made unique, so the
   Infinity folders show their own gradients side by side.
+- The plugin builder's instructions in a Python chat no longer name the Rust
+  build command (the line about store plugins mentioned it in every chat).
 - A plugin library the server refuses (built for another host) is no longer
   tried again every ten seconds, with the same warnings each time, while its
   files stay the same.
