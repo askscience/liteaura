@@ -88,7 +88,9 @@ sudo scripts/install-greeter.sh         # LightDM + the Noir greeter (optional s
 - [`/usr/local/bin/shiny-session`](../../scripts/shiny-session) writes the
   per-user `SERVER_PORT`, starts the user's server and the speech sidecars,
   waits for the server to answer, auto-logs-in the kiosk with the loopback
-  session token, then runs matchbox + `liteaura`. It is started by
+  session token, then starts sway (the kiosk compositor,
+  [`liteaura-compositor.sh`](../../scripts/liteaura-compositor.sh)) and runs
+  `liteaura` as its Wayland client. It is started by
   `shiny-kiosk@<user>.service` in the greeter install (or by the DM's session
   entry). Quitting the shell (`Alt`+`Q`) or the app's **Log out** (exit 43)
   ends the session cleanly and the login screen comes back. When Server mode is
@@ -97,7 +99,7 @@ sudo scripts/install-greeter.sh         # LightDM + the Noir greeter (optional s
 - The **Shiny greeter** (default) shows the app's own login screen on the seat
   and starts the chosen account's session; there is no display manager. The
   **LightDM** path (`install-greeter.sh`) is optional and starts
-  `/usr/share/xsessions/shiny.desktop` with the theme in
+  `/usr/share/wayland-sessions/shiny.desktop` with the theme in
   [`greeter/`](../../greeter) (installed to `/usr/share/themes/Shiny`).
   Autologin is off in both — the login screen is shown on every boot.
 - A user session's server accepts **only its own OS account**: every plugin

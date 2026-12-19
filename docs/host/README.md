@@ -10,7 +10,7 @@ routes are the contract.
 The panels exist because the state belongs to the *machine*, not to a traveler
 account: the default sink, the connected headphones, the charge level and the
 Wi-Fi link are the same for everyone at the kiosk. They also have to work in the
-bare matchbox kiosk with no desktop environment, which is why several are
+bare sway kiosk with no desktop environment, which is why several are
 deliberately daemon-free (battery and the backlights are plain sysfs).
 
 ## The common contract

@@ -78,9 +78,11 @@ install -m 0755 "$SEAT/liteaura-seat" "$PKG/usr/sbin/liteaura-seat"
 install -m 0755 "$REPO/scripts/shiny-wait-drm.sh" "$PKG/usr/libexec/shiny/shiny-wait-drm.sh"
 install -m 0755 "$REPO/scripts/shiny-seat-stop.sh" "$PKG/usr/libexec/shiny/shiny-seat-stop.sh"
 install -m 0755 "$REPO/scripts/shiny-greeter-start" "$PKG/usr/libexec/shiny/shiny-greeter-start"
+install -m 0644 "$REPO/scripts/liteaura-compositor.sh" "$PKG/usr/libexec/shiny/liteaura-compositor.sh"
 sed -e 's|@SHINY_REPO@|/usr/share/shiny|g' \
     -e 's|@SHINY_BIN@|/usr/bin/shiny|g' \
     -e 's|@LITEAURA_BIN@|/usr/bin/liteaura|g' \
+    -e 's|@COMPOSITOR_LIB@|/usr/libexec/shiny/liteaura-compositor.sh|g' \
     "$REPO/scripts/shiny-greeter" > "$PKG/usr/libexec/shiny/shiny-greeter"
 # The first human uid is a property of the machine, not of the build: the
 # packaged session reads it when it starts.
@@ -89,6 +91,7 @@ sed -e 's|@PORT_BASE@|8080|g' \
     -e 's|@SHINY_REPO@|/usr/share/shiny|g' \
     -e 's|@LITEAURA_BIN@|/usr/bin/liteaura|g' \
     -e 's|@SERVER_MODE_BIN@|/usr/bin/shiny-server-mode|g' \
+    -e 's|@COMPOSITOR_LIB@|/usr/libexec/shiny/liteaura-compositor.sh|g' \
     "$REPO/scripts/shiny-session" > "$PKG/usr/libexec/shiny/shiny-session"
 chmod 0755 "$PKG/usr/libexec/shiny/shiny-greeter" "$PKG/usr/libexec/shiny/shiny-session"
 if grep -n '@[A-Z_]*@' "$PKG/usr/libexec/shiny/shiny-greeter" "$PKG/usr/libexec/shiny/shiny-session"; then
@@ -221,8 +224,8 @@ Section: misc
 Priority: optional
 Architecture: amd64
 Maintainer: LiteAura <noreply@localhost>
-Depends: libc6, libgcc-s1, libstdc++6, libsqlite3-0, libbz2-1.0, libgtk-3-0t64, libqt6core6t64, libqt6gui6, libqt6widgets6, libqt6quick6, libqt6quickwidgets6, libqt6webenginecore6, libqt6webenginecore6-bin, libqt6webenginequick6, libqt6webengine6-data, libqt6webchannel6, libqt6webchannelquick6, libqt6network6, libqt6qml6, libqt6qmlmodels6, libqt6qmlworkerscript6, libqt6quickcontrols2-6, libqt6quicktemplates2-6, libqt6opengl6, libqt6positioning6, libqt6positioning6-plugins, libqt6svg6, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-effects, qml6-module-qtwebengine, qml6-module-qtwebchannel, libnss3, libnspr4, libasound2t64, libx11-6, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxrandr2, libxtst6, libdbus-1-3, libfontconfig1, libfreetype6, libexpat1, libpng16-16t64, libwebp7, libwebpdemux2, libharfbuzz0b, libdrm2, libxkbcommon0, x11-xkb-utils, x11-xserver-utils, libxcb1, libsnappy1v5, libminizip1t64, libgbm1, libevent-2.1-7t64, libopus0, libjpeg62-turbo, libzstd1, zlib1g, libpam0g, passwd, fonts-roboto-unhinted, ca-certificates, curl, gpgv, parted, e2fsprogs, dosfstools, python3-venv
-Recommends: plymouth, xinit, xserver-xorg, matchbox-window-manager, x11-xserver-utils, udisks2, gcc, libc6-dev, cups, cups-client, cups-filters, ipp-usb, avahi-daemon, libnss-mdns, libsane1, sane-utils, sane-airscan
+Depends: libc6, libgcc-s1, libstdc++6, libsqlite3-0, libbz2-1.0, libgtk-3-0t64, libqt6core6t64, libqt6gui6, libqt6widgets6, libqt6quick6, libqt6quickwidgets6, libqt6webenginecore6, libqt6webenginecore6-bin, libqt6webenginequick6, libqt6webengine6-data, libqt6webchannel6, libqt6webchannelquick6, libqt6network6, libqt6qml6, libqt6qmlmodels6, libqt6qmlworkerscript6, libqt6quickcontrols2-6, libqt6quicktemplates2-6, libqt6opengl6, libqt6positioning6, libqt6positioning6-plugins, libqt6svg6, qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-effects, qml6-module-qtwebengine, qml6-module-qtwebchannel, libnss3, libnspr4, libasound2t64, libx11-6, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxrandr2, libxtst6, libdbus-1-3, libfontconfig1, libfreetype6, libexpat1, libpng16-16t64, libwebp7, libwebpdemux2, libharfbuzz0b, libdrm2, libxkbcommon0, libxcb1, sway, qt6-wayland, wl-clipboard, libsnappy1v5, libminizip1t64, libgbm1, libevent-2.1-7t64, libopus0, libjpeg62-turbo, libzstd1, zlib1g, libpam0g, passwd, fonts-roboto-unhinted, ca-certificates, curl, gpgv, parted, e2fsprogs, dosfstools, python3-venv
+Recommends: plymouth, udisks2, gcc, libc6-dev, cups, cups-client, cups-filters, ipp-usb, avahi-daemon, libnss-mdns, libsane1, sane-utils, sane-airscan
 Suggests: geoclue-2.0
 Description: LiteAura AI desktop shell and server
  The LiteAura kiosk shell, the Shiny local server, the baseline plugins and the

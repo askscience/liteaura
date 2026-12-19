@@ -8,7 +8,7 @@
 #            └─ POST /api/auth/login
 #                 └─ shiny-auth (root, op `login-session`): PAM check, then
 #                      systemctl start shiny-kiosk@<user>.service
-#                        └─ xinit → /usr/local/bin/shiny-session
+#                        └─ /usr/local/bin/shiny-session (sway + the shell)
 #                             └─ that user's own server + kiosk (auto-login
 #                                with the loopback boot token)
 #
@@ -19,8 +19,8 @@
 # Installs:
 #   a `shiny-greeter` system account               (uid < 1000: never in the picker)
 #   /usr/local/bin/shiny-greeter                   (greeter session launcher)
-#   /usr/local/bin/shiny-greeter-start             (xinit handover wrapper)
-#   /usr/local/bin/shiny-wait-drm.sh               (X/GPU race guard)
+#   /usr/local/bin/shiny-greeter-start             (handover wrapper)
+#   /usr/local/bin/shiny-wait-drm.sh               (GPU race guard)
 #   /usr/local/bin/shiny-seat-stop.sh              (seat handover/fallback logic)
 #   /etc/systemd/system/shiny-greeter.service      (the login screen)
 #   /etc/systemd/system/shiny-kiosk@.service       (per-user session template)
@@ -181,7 +181,7 @@ echo "  backup     : $BACKUP"
 # The greeter runs as its own system account, but the binaries and the web dir
 # live in the desktop user's repo. If that user's home is not traversable
 # (0700 is common), the greeter's server cannot exec at all: the seat comes up,
-# Xorg starts, and all you get is a mouse cursor on a black screen — which is
+# the compositor starts, and all you get is a black screen — which is
 # exactly how this fails, and it fails *after* install, at the seat.
 # Verify as the greeter user, before anything is installed.
 if ! runuser -u "$GREETER_USER" -- test -x "$SHINY_BIN" 2>/dev/null ||
@@ -241,8 +241,8 @@ if ! id "$GREETER_USER" >/dev/null 2>&1; then
 fi
 install -d -o "$GREETER_USER" -g "$GREETER_USER" -m 0755 "$GREETER_HOME"
 # `install -d` only chowns the *leaf* directory — intermediate parents stay
-# root-owned — and the greeter (and a non-root Xorg, writing its log under
-# ~/.local/share/xorg) must own everything under its home.
+# root-owned — and the greeter (and the compositor, writing its log under
+# ~/.local/share/shiny) must own everything under its home.
 mkdir -p "$GREETER_HOME/.local/share/shiny/plugins"
 chown -R "$GREETER_USER":"$GREETER_USER" "$GREETER_HOME/.local"
 
@@ -263,6 +263,7 @@ install -m 0755 "$REPO_DIR/scripts/shiny-seat-stop.sh" "$SEAT_STOP_BIN"
 sed -e "s|@SHINY_REPO@|$SHINY_REPO|g" \
     -e "s|@SHINY_BIN@|$SHINY_BIN|g" \
     -e "s|@LITEAURA_BIN@|$LITEAURA_BIN|g" \
+    -e "s|@COMPOSITOR_LIB@|/usr/local/lib/liteaura/liteaura-compositor.sh|g" \
     "$REPO_DIR/scripts/shiny-greeter" > "$GREETER_BIN"
 chmod 0755 "$GREETER_BIN"
 install -m 0755 "$REPO_DIR/scripts/shiny-greeter-start" "$GREETER_START_BIN"
@@ -272,7 +273,7 @@ cat > "$GREETER_UNIT" <<EOF
 [Unit]
 Description=Shiny greeter — the machine's login screen
 Documentation=file:$SHINY_REPO/README.md
-After=shiny-auth.socket
+After=shiny-auth.socket plymouth-start.service
 # Requires, not Wants: a login screen that cannot verify a password is worse
 # than no login screen, and this unit is the whole machine's fallback. With
 # Wants= the greeter happily came up against a dead helper socket and every
@@ -292,13 +293,13 @@ Type=simple
 User=$GREETER_USER
 Group=$GREETER_USER
 # A real login session: pam_systemd registers the seat, which is what lets an
-# unprivileged Xorg take the DRM/input devices and reach /run/user/<uid>. No
+# unprivileged compositor take the DRM/input devices (through logind) and reach
+# /run/user/<uid>. No
 # PAM password is involved — this session is systemd's own, not a login.
 PAMName=login
 Environment=HOME=$GREETER_HOME
-# The seat's VT must be the *active* one before Xorg starts, or logind grants
-# no uaccess ACLs and a non-root Xorg cannot open the DRM nodes ("open
-# /dev/dri/card0: Permission denied" → "no screens found").
+# The seat's VT must be the *active* one before the compositor starts, or
+# logind grants no uaccess ACLs and refuses it the DRM nodes.
 #
 # This is NOT done with an ExecStartPre=+chvt 1 (there was one here). It
 # deadlocks: once TTYPath=/dev/tty1 and StandardInput=tty have made tty1 this
@@ -310,13 +311,17 @@ Environment=HOME=$GREETER_HOME
 # activates the VT as it opens the session and grants the uaccess ACLs with it
 # — which is exactly why getty@.service works with no chvt either. The VT*
 # options below mirror getty@.service. Do not reinstate the chvt line.
-# Dual-GPU machines (T2 Macs) need the DRM card to exist before Xorg starts.
+# Dual-GPU machines (T2 Macs) need the DRM card to exist before the compositor
+# starts.
 # Bounded and failure-tolerant on purpose: this is a race guard, not a
 # precondition, so it must never be what stops the seat from coming up. The
 # leading "-" makes a timeout or a failure non-fatal, and `timeout` caps it
 # well below the 90s default TimeoutStartSec — an unbounded udevadm settle
 # here once held the whole seat in start-pre until systemd killed it.
 ExecStartPre=-/usr/bin/timeout 20 $WAIT_DRM_BIN
+# Plymouth hands the screen over with its last frame still showing, so the
+# boot splash is followed by the compositor with no text console between.
+ExecStartPre=-+/bin/sh -c 'command -v plymouth >/dev/null && plymouth --ping && plymouth quit --retain-splash; exit 0'
 ExecStart=$GREETER_START_BIN
 # The login screen is the machine's fallback: if it dies, bring it back.
 Restart=on-failure
@@ -348,8 +353,8 @@ Conflicts=shiny-greeter.service getty@tty1.service
 # ...and the handover must be *ordered*. Conflicts= alone only says the two may
 # not run at the same time; it does not say the greeter's session is gone
 # before this one opens. Without this the stop and the start happen in parallel,
-# so the greeter still owns the VT and the :0 display (and /tmp/.X0-lock) when
-# this session's Xorg comes up — which is why the first handover died
+# so the greeter still owns the VT and the DRM devices when this session's
+# compositor comes up — which is why the first handover (under Xorg) died
 # instantly, five times in a row, and bounced straight back to the login
 # screen. Conflicts= together with After= is the documented "replaces that
 # unit" idiom.
@@ -373,17 +378,17 @@ PAMName=login
 # $HOME-relative path in the launcher (/root/.config/shiny, the per-user liteaura
 # profile, the ADFilter cache) resolved somewhere the account cannot write.
 # shiny-session then died before its first log line — silently, because xinit
-# swallows the client's stderr — and the handover bounced straight back to the
+# (the session's starter then) swallowed its stderr — and the handover bounced straight back to the
 # login screen with nothing to explain it. PAMName=login already sets HOME
 # correctly, so the line was not only useless, it was actively harmful.
 Environment=XDG_RUNTIME_DIR=/run/user/%U
-# Back to the seat's VT before Xorg starts (see the greeter unit): the session
-# on an inactive VT gets no uaccess ACLs and Xorg dies on the DRM nodes. logind
+# Back to the seat's VT before the compositor starts (see the greeter unit): a
+# session on an inactive VT gets no DRM devices from logind. logind
 # does this when the PAMName=login session opens, the same as for getty@; an
 # ExecStartPre=chvt 1 here would deadlock against TTYPath=. The DRM race guard
 # is bounded and best-effort for the same reason (see the greeter unit).
 ExecStartPre=-/usr/bin/timeout 20 $WAIT_DRM_BIN
-ExecStart=/usr/bin/xinit /usr/local/bin/shiny-session -- :0 -nolisten tcp vt1 -keeptty
+ExecStart=/usr/local/bin/shiny-session
 # A crash restarts; a sign-out (status 0 after the app's Log out / Alt+Q) ends
 # the session and the login screen comes back.
 Restart=on-failure
@@ -426,7 +431,7 @@ ExecStart=$SEAT_STOP_BIN kiosk failed
 EOF
 
 # ── 5. Retire the old single-user units ─────────────────────────────────────
-# They are the pre-greeter way to run the kiosk (xinit as one fixed user) and
+# They are the pre-greeter way to run the kiosk (Xorg as one fixed user) and
 # would fight this install for tty1 if anything re-enabled them.
 systemctl disable --now shiny.service 2>/dev/null || true
 systemctl disable --now liteaura.service 2>/dev/null || true

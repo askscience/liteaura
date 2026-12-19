@@ -1,7 +1,8 @@
 //! Every page's `<select>` opens an in-page list instead of the platform popup.
 //!
-//! QtWebEngine 6.8 on X11 crashes the whole shell when a native `<select>`
-//! dropdown opens (QTBUG-135036, fixed upstream in Qt 6.9.2). The shell's own
+//! QtWebEngine 6.8 crashes the whole shell when a native `<select>` dropdown
+//! opens: on X11 (QTBUG-135036, fixed upstream in Qt 6.9.2) and on Wayland too
+//! (a segfault in QtWaylandClient 6.8.2 when the popup opens). The shell's own
 //! controls already avoid the popup (web/ui `useSelectMenu()`); this script,
 //! injected at document creation into every frame of every view, does the
 //! same for web pages in the Browser. See `js/select-menu.js`.

@@ -43,6 +43,8 @@ UID_BASE=${UID_BASE:-$(getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 { print
 
 USER_UNIT=/etc/systemd/user/shiny.service
 SESSION_BIN=/usr/local/bin/shiny-session
+# Sourced by the session and the login screen: starts sway under the seat.
+COMPOSITOR_LIB=/usr/local/lib/liteaura/liteaura-compositor.sh
 GEOCLUE_RULE=/etc/geoclue/conf.d/50-liteaura.conf
 # The T2 MacBook installers are copied here and re-run in part 4; the
 # uninstall branch references their installed paths too, so they are defined
@@ -71,7 +73,7 @@ esac
 if [ "${1:-}" = "--uninstall" ]; then
     need_root
     echo "Removing the per-user Shiny session…"
-    rm -f "$USER_UNIT" "$SESSION_BIN" "$GEOCLUE_RULE"
+    rm -f "$USER_UNIT" "$SESSION_BIN" "$COMPOSITOR_LIB" "$GEOCLUE_RULE"
     # The log directory holds the only record of why a handover failed, so it
     # is left in place on uninstall; only the rotate rule goes.
     rm -f /etc/logrotate.d/shiny-session
@@ -151,8 +153,8 @@ WantedBy=default.target
 EOF
 
 # ── 2. Session launcher + xsessions entry ───────────────────────────────────
-# The session log directory. xinit swallows the launcher's stdout/stderr, so
-# this is the only record of why a handover failed, and it has to be readable
+# The session log directory. It is the first record of why a handover failed,
+# and it has to be readable
 # when the seat is back on the login screen and no shell exists anywhere. One
 # file per account, in a setgid and sticky directory owned by the `shiny` group
 # so every account (and the greeter) can write its own and only its own.
@@ -212,8 +214,10 @@ if [ ! -x "$LITEAURA_BIN" ]; then
         ( cd "$SHINY_REPO" && cargo build -p liteaura ) || true
     fi
 fi
+install -D -m 0644 "$SHINY_REPO/scripts/liteaura-compositor.sh" "$COMPOSITOR_LIB"
 sed -e "s|@PORT_BASE@|$PORT_BASE|g" \
     -e "s|@UID_BASE@|$UID_BASE|g" \
+    -e "s|@COMPOSITOR_LIB@|$COMPOSITOR_LIB|g" \
     -e "s|@SHINY_REPO@|$SHINY_REPO|g" \
     -e "s|@LITEAURA_BIN@|$LITEAURA_BIN|g" \
     -e "s|@SERVER_MODE_BIN@|$SERVER_MODE_BIN|g" \

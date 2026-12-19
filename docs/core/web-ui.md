@@ -151,10 +151,10 @@ CSS may arrange domain content; shared styling and motion remain in core:
 See [themes & icons](themes-icons.md) for theming and icon resolution, and
 [plugin authoring](../plugins/authoring.md) for the window-surface contract.
 
-`field.js`'s `select()` deliberately never opens the platform popup. On X11,
-QtWebEngine 6.8 crashes the whole shell (SIGSEGV in `QXcbWindow::handleNativeEvent`,
-mid-teardown of the popup's native window) as soon as a native `<select>` dropdown
-opens — which is what made choosing a theme or an icon set in Settings → Appearance
+`field.js`'s `select()` deliberately never opens the platform popup. QtWebEngine 6.8
+crashes the whole shell as soon as a native `<select>` dropdown opens: on X11 a SIGSEGV
+in `QXcbWindow::handleNativeEvent` mid-teardown of the popup's native window, on Wayland
+a segfault in QtWaylandClient 6.8.2 as the popup opens — which is what made choosing a theme or an icon set in Settings → Appearance
 restart the kiosk. The component keeps the styled `<select>` as the closed field
 and draws the open list itself (`.ui-select-menu`, an in-page popover). `selectControl()` returns the same shared control without a wrapper for
 compact toolbars. Legacy raw selects can be armed with `useSelectMenu(el)`, but

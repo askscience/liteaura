@@ -17,12 +17,10 @@
 # the login screen.
 set -u
 
-# xinit dup2's the X connection over the client's stdout/stderr, so everything
-# this launcher prints on those streams is swallowed by the X server socket and
-# never reaches the journal. A handover failure therefore looked exactly like a
-# wrong password: xinit exits 1, the unit restarts, the seat-stop script brings
-# the login screen back, and the reason is gone. Log to a file as well, from the
-# very first line, so the next failure is diagnosable after the fact.
+# Log to a file as well as the journal, from the very first line. Under Xorg,
+# xinit swallowed everything this launcher printed, so a failed handover looked
+# exactly like a wrong password and left no reason behind; the file stays,
+# because a session that dies early is still read best after the fact.
 #
 # The log lives outside $HOME on purpose: this file has to be readable after a
 # failed handover, when the seat is back on the login screen and there is no
@@ -55,11 +53,9 @@ log() {
     echo "$line" >> "$SESSION_LOG" 2>/dev/null || true
 }
 
-export XDG_SESSION_TYPE=x11
-# Pin Qt to X11: the shell is liteaura (QtWebEngine, xcb platform plugin), and
-# the session's X-specific parts (matchbox, the evdev gesture reader) assume
-# Xorg.
-export QT_QPA_PLATFORM=xcb
+# The seat runs Wayland: sway as a kiosk compositor, the shell and the
+# server-mode window as its clients (see liteaura-compositor.sh).
+. @COMPOSITOR_LIB@
 
 PORT_BASE=@PORT_BASE@
 SHINY_REPO=@SHINY_REPO@
@@ -129,7 +125,7 @@ case "${LITEAURA_AI_TIER:-}" in
 esac
 
 log "launcher up: user=$(id -un) uid=$(id -u) port=$PORT repo=$SHINY_REPO"
-log "env: DISPLAY=${DISPLAY:-<unset>} XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<unset>} HOME=$HOME"
+log "env: XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<unset>} HOME=$HOME"
 
 # Ollama, when this machine has it and the assistant is on: the server's
 # Settings switch keeps $LITEAURA_DATA_DIR/ai-state in step ("on"/"off"); the
@@ -144,9 +140,20 @@ if [ "$ai_on" = 1 ] && [ -x /usr/local/bin/liteaura-ollama-start ]; then
     /usr/local/bin/liteaura-ollama-start >/dev/null 2>&1 &
 fi
 
-# The server is a systemd user service and does not inherit this X session's
-# environment: hand it the display first, or Capture cannot see the screen.
-systemctl --user import-environment DISPLAY XAUTHORITY 2>/dev/null || true
+# The compositor first: the server is a systemd user service and does not
+# inherit this session's environment, so it is handed the Wayland socket and
+# sway's IPC socket before it starts (Capture and Screenshot read the screen
+# through the first, Settings > Mouse and Keyboard talk to the second). An X
+# display left in the user manager by an older session would only mislead it.
+COMPOSITOR_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/liteaura-session"
+if ! compositor_start "$COMPOSITOR_DIR" "$SESSION_LOG"; then
+    log "the compositor (sway) did not start — see the lines above"
+    exit 1
+fi
+trap 'compositor_stop' EXIT
+log "compositor up: WAYLAND_DISPLAY=$WAYLAND_DISPLAY (sway pid $COMPOSITOR_PID)"
+systemctl --user unset-environment DISPLAY XAUTHORITY 2>/dev/null || true
+systemctl --user import-environment WAYLAND_DISPLAY SWAYSOCK XDG_SESSION_TYPE 2>/dev/null || true
 
 # Bring up this user's Shiny server (idempotent; a no-op if already running).
 systemctl --user start shiny.service 2>/dev/null || true
@@ -220,13 +227,8 @@ load_boot_token() {
     fi
 }
 
-# A kiosk does not blank or sleep the panel.
-xset s off     >/dev/null 2>&1 || true
-xset s noblank >/dev/null 2>&1 || true
-xset -dpms     >/dev/null 2>&1 || true
-
-# matchbox maximises the single window and adds no chrome.
-matchbox-window-manager -use_titlebar no &
+# Nothing blanks or sleeps the panel: sway has no idle timeout unless one is
+# configured, and the window is full screen by the compositor's own rule.
 
 # GeoClue agent for the kiosk session.
 #
@@ -250,8 +252,8 @@ read_state() {
 # one line of output, which made a broken handover indistinguishable from a
 # wrong password: the unit restarted, the seat-stop script brought the login
 # screen back, and the cause was never logged anywhere. Everything the session
-# needs must be reachable *as this user* before Xorg takes the seat, and the
-# reason has to be in the journal when it is not.
+# needs must be reachable *as this user* before the shell opens, and the
+# reason has to be in the log when it is not.
 missing=""
 [ -x "$liteaura" ] || missing="$missing liteaura($liteaura)"
 [ -x "$server_mode" ] || missing="$missing server-mode($server_mode)"
@@ -267,8 +269,8 @@ log "session starting for $(id -un) on port $PORT"
 
 # A HOME that is not this account's home is always a misconfiguration, and it
 # used to be fatal in the quietest way possible: every $HOME-relative path below
-# resolves somewhere unwritable, the launcher dies before liteaura, and xinit eats
-# the error. Catch it here, where it can still be reported.
+# resolves somewhere unwritable and the launcher dies before liteaura. Catch it
+# here, where it can still be reported.
 if [ ! -w "$HOME" ] 2>/dev/null || [ "$(id -u)" -eq 0 ]; then
     log "HOME=$HOME is not this account's home (uid $(id -u)) — refusing to start"
     log "expected something like $(getent passwd "$(id -u)" | cut -d: -f6)"
@@ -278,7 +280,7 @@ fi
 # Whatever ends this script, record how and where. Without this an exit on an
 # unexpected path leaves nothing at all in the log and the next handover is
 # just as blind as the last one.
-trap 'log "exiting with status $? at line $LINENO (cmd: $BASH_COMMAND)"' EXIT
+trap 'rc=$?; log "exiting with status $rc at line $LINENO (cmd: $BASH_COMMAND)"; compositor_stop; exit $rc' EXIT
 
 # A crash should leave a core for the next investigation: `core_pattern` is
 # `core`, and the limit is inherited by liteaura (and by the server-mode window).
@@ -299,9 +301,8 @@ while true; do
     else
         load_boot_token
         log "launching the kiosk on $APP_URL"
-        # liteaura's own stderr is swallowed by xinit too, and liteaura dying is the
-        # most likely reason this session ends. Tee it into the log so the next
-        # handover says why instead of just exiting 1.
+        # liteaura dying is the most likely reason this session ends: its
+        # stderr goes into the log so the next handover says why.
         "$liteaura" --url "$APP_URL" 2>> "$SESSION_LOG"
         code=$?
         log "liteaura exited with $code"

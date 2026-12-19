@@ -2,7 +2,7 @@
 Description=LiteAura live account seed
 ConditionPathExists=/run/live/medium
 After=live-config.service
-Before=display-manager.service
+Before=liteaura-live-kiosk.service
 
 [Service]
 Type=oneshot

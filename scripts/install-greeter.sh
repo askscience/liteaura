@@ -15,7 +15,9 @@
 #   /usr/share/shiny/greeter/background.png  (greeter/background.png, committed)
 #   /usr/share/shiny/greeter/default-user.png (greeter/default-user.png, committed)
 #   /usr/local/bin/shiny-xserver             (waits for the display GPU, see below)
-#   /usr/share/xsessions/shiny.desktop       (the session LightDM starts)
+#   /usr/share/wayland-sessions/shiny.desktop (the session LightDM starts:
+#                                            a Wayland one, shiny-session
+#                                            brings its own sway)
 #   /etc/lightdm/lightdm.conf.d/50-shiny.conf
 #   /etc/lightdm/lightdm-gtk-greeter.conf
 #
@@ -31,7 +33,9 @@ THEME_DIR=/usr/share/themes/Shiny
 GREETER_ASSETS=/usr/share/shiny/greeter
 LIGHTDM_CONF=/etc/lightdm/lightdm.conf.d/50-shiny.conf
 GREETER_CONF=/etc/lightdm/lightdm-gtk-greeter.conf
-XSESSION=/usr/share/xsessions/shiny.desktop
+SESSION_ENTRY=/usr/share/wayland-sessions/shiny.desktop
+# Where the entry lived while the session was an X one.
+OLD_XSESSION=/usr/share/xsessions/shiny.desktop
 
 usage() {
     awk 'NR > 1 { if ($0 !~ /^#/) exit; sub(/^# ?/, ""); print }' "$0"
@@ -52,7 +56,7 @@ esac
 if [ "${1:-}" = "--uninstall" ]; then
     need_root
     echo "Removing the Shiny greeter configuration…"
-    rm -f "$LIGHTDM_CONF" "$GREETER_CONF" "$XSESSION" /usr/local/bin/shiny-xserver
+    rm -f "$LIGHTDM_CONF" "$GREETER_CONF" "$SESSION_ENTRY" "$OLD_XSESSION" /usr/local/bin/shiny-xserver
     rm -rf "$THEME_DIR" "$GREETER_ASSETS"
     systemctl disable lightdm 2>/dev/null || true
     echo "Done (packages left installed)."
@@ -135,8 +139,10 @@ install -m 0755 "$REPO_DIR/scripts/shiny-xserver" /usr/local/bin/shiny-xserver
 
 # ── 4b. The session LightDM starts ──────────────────────────────────────────
 # /usr/local/bin/shiny-session itself comes from install-linux-session.sh; this
-# entry is what the greeter hands the seat to.
-install -D -m 0644 "$REPO_DIR/scripts/shiny.desktop" "$XSESSION"
+# entry is what the greeter hands the seat to. A Wayland session: LightDM
+# starts it on its own VT with no X server, and shiny-session starts sway.
+install -D -m 0644 "$REPO_DIR/scripts/shiny.desktop" "$SESSION_ENTRY"
+rm -f "$OLD_XSESSION"
 
 # ── 5. LightDM configuration ────────────────────────────────────────────────
 install -d -m 0755 /etc/lightdm/lightdm.conf.d

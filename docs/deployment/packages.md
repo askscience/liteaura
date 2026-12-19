@@ -86,7 +86,7 @@ installs with `scripts/install-kiosk-greeter.sh`, at system paths:
 | Account helper (Settings › Users, root, socket-activated) | `/usr/bin/shiny-users-helper`, `shiny-users.{socket,service}` |
 | Child accounts' web lists (weekly, idle without a child) | `liteaura-family-lists.{service,timer}`, `/var/lib/liteaura/family-lists/` |
 | Social media age laws by country | `/usr/share/shiny/family-rules.json` |
-| One account's session (started after a login) | `shiny-kiosk@.service` → `xinit /usr/libexec/shiny/shiny-session` |
+| One account's session (started after a login) | `shiny-kiosk@.service` → `/usr/libexec/shiny/shiny-session` (starts sway with `/usr/libexec/shiny/liteaura-compositor.sh`) |
 | That account's server | `/usr/lib/systemd/user/shiny.service` (`systemctl --user`) |
 | Directories (also fixed at every boot) | `/usr/lib/tmpfiles.d/liteaura.conf` |
 | Switch | `/usr/sbin/liteaura-seat enable\|disable\|status` |
@@ -110,8 +110,8 @@ sudo liteaura-seat enable --now      # switch right away (ends the running graph
 new system (`enable_seat` in `crates/shiny-installer-helper/src/engine.rs`)
 and writes the AI tier the user chose to `/etc/default/liteaura`, which every
 account's session and server read. LightDM is no longer recommended by the
-package; the live image still uses its own LightDM autologin for the live
-session only.
+package. The seat is Wayland only: the package depends on `sway`,
+`qt6-wayland` and `wl-clipboard`, and on no X server.
 
 A development install (`/etc/systemd/system/shiny-*.service`,
 `/etc/systemd/user/shiny.service`) takes precedence over the packaged units
@@ -123,8 +123,8 @@ nothing that runs.
 `scripts/build-live-iso.sh` starts from a **minimal Debian 13**, made with
 `mmdebstrap --variant=minbase` (no desktop and no apps), and adds only what
 the live session and its installer need (`BASE_PACKAGES` in the script):
-live-boot and live-config, Debian's generic kernel, X and LightDM for the
-live autologin, Mesa, PulseAudio and PipeWire, NetworkManager and BlueZ,
+live-boot and live-config, Debian's generic kernel, sway (the live session
+runs as `liteaura-live-kiosk.service` on tty1, with no display manager), Mesa, PulseAudio and PipeWire, NetworkManager and BlueZ,
 udisks2/upower/accountsservice, Noto fonts for the interface languages,
 firmware for common Wi-Fi, GPU and sound chips, and the installer's tools.
 `EXTRA_PACKAGES` adds printing and scanning (CUPS, SANE, drivers for older HP,

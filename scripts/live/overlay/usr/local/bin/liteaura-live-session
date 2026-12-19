@@ -1,6 +1,7 @@
 #!/bin/bash
-# Live installer session: start the loopback-only LiteAura server as the live
-# user, mint the session token, then open the kiosk. No root, no installation.
+# Live installer session (liteaura-live-kiosk.service on tty1): start the
+# compositor (sway), the loopback-only LiteAura server as the live user, mint
+# the session token, then open the kiosk. No root, no installation.
 set -u
 
 LOG_DIR="$HOME/.local/share/shiny"
@@ -9,8 +10,6 @@ LOG="$LOG_DIR/live-session.log"
 exec >>"$LOG" 2>&1
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] liteaura-live-session start user=$(id -un) uid=$(id -u)"
 
-export XDG_SESSION_TYPE=x11
-export QT_QPA_PLATFORM=xcb
 export XDG_CURRENT_DESKTOP=LITEAURA
 export DESKTOP_SESSION=liteaura
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -80,7 +79,7 @@ is_t2() {
 }
 
 start_t2_audio_units() {
-    # The boot service normally does this before LightDM. Keep a session-side
+    # The boot service normally does this before the session. Keep a session-side
     # fallback so a slow or interrupted setup still cannot leave native
     # PulseAudio owning the socket and showing only "Dummy Output".
     systemctl --user mask --runtime pulseaudio.socket pulseaudio.service >/dev/null 2>&1 || true
@@ -137,6 +136,17 @@ start_audio() {
     systemctl --user --no-pager --full status pipewire pipewire-pulse wireplumber \
         shiny-t2-audio-watchdog >>"$LOG_DIR/audio.log" 2>&1 || true
 }
+
+# The compositor first: the server's settings (keyboard, pointer) and the
+# capture plugins talk to it. The library exports WAYLAND_DISPLAY, SWAYSOCK,
+# QT_QPA_PLATFORM=wayland and the rest for everything started below.
+. /usr/libexec/shiny/liteaura-compositor.sh
+if ! compositor_start "$XDG_RUNTIME_DIR/liteaura-session" "$LOG_DIR/sway.log"; then
+    echo "the compositor (sway) did not start: see $LOG_DIR/sway.log"
+    exit 1
+fi
+trap 'compositor_stop' EXIT
+systemctl --user import-environment WAYLAND_DISPLAY SWAYSOCK XDG_SESSION_TYPE >/dev/null 2>&1 || true
 
 start_ollama
 start_audio
@@ -201,13 +211,7 @@ if [ -s "$SHINY_SESSION_TOKEN_FILE" ]; then
     export SHINY_BOOT_TOKEN="$(cat "$SHINY_SESSION_TOKEN_FILE")"
 fi
 
-# No XFCE session: this is the product kiosk. Matchbox only supplies a minimal
-# window manager; liteaura is the only visible application.
-if command -v matchbox-window-manager >/dev/null 2>&1; then
-    matchbox-window-manager -use_titlebar no >/dev/null 2>&1 &
-    sleep 0.5
-fi
-
+# The product kiosk: sway shows liteaura full screen, nothing else.
 cd /usr/share/shiny || cd /
 while :; do
     /usr/bin/liteaura --app-mode

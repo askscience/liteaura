@@ -1,19 +1,20 @@
 #!/bin/sh
-# shiny-wait-drm — let the GPUs finish probing before Xorg starts.
+# shiny-wait-drm — let the GPUs finish probing before the compositor starts.
 #
-# ExecStartPre for both seat units (shiny-greeter.service and
-# shiny-kiosk@.service). On this dual-GPU T2 Mac (i915 + amdgpu + appletbdrm)
-# Xorg sometimes wins the race against the DRM probe and dies with:
+# ExecStartPre for the seat units (shiny-greeter.service, shiny-kiosk@.service
+# and the live USB's liteaura-live-kiosk.service). On this dual-GPU T2 Mac
+# (i915 + amdgpu + appletbdrm) the display server of the time (Xorg) sometimes
+# won the race against the DRM probe and died with:
 #
 #   (EE) Cannot run in framebuffer mode. Please specify busIDs ...
 #
-# which leaves the text console on screen for ~5s until systemd's Restart=
-# brings the session back. It happened on the first start of every boot. Wait
+# which left the text console on screen for ~5s until systemd's Restart=
+# brought the session back. sway needs the card nodes just the same. It happened on the first start of every boot. Wait
 # (bounded) for udev to settle and a card node to exist first.
 #
 # The wait is for *any* /dev/dri/card*, not for a fixed card number: the card
 # numbering depends on probe order, and on this machine card1 is created and
-# then removed again (Xorg's own log shows "removing GPU device .../drm/card1")
+# then removed again (Xorg's log showed "removing GPU device .../drm/card1")
 # — only card0 and card2 ever persist. Waiting for card1 specifically meant
 # every seat start sat out the full timeout before giving up.
 #
@@ -39,6 +40,6 @@ while [ "$i" -lt 40 ]; do
     sleep 0.25
 done
 
-# Never block the kiosk forever: if a GPU really is missing, let Xorg try and
-# fail the normal way (and let Restart= handle it).
+# Never block the kiosk forever: if a GPU really is missing, let the
+# compositor try and fail the normal way (and let Restart= handle it).
 exit 0

@@ -1,7 +1,7 @@
 [Unit]
 Description=LiteAura T2 hardware and audio setup
 After=local-fs.target shiny-live-seed.service
-Before=display-manager.service
+Before=liteaura-live-kiosk.service
 
 [Service]
 Type=oneshot

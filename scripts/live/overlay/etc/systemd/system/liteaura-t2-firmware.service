@@ -2,7 +2,7 @@
 Description=LiteAura Wi-Fi and Bluetooth firmware from this Mac's macOS (T2)
 Documentation=file:///usr/local/lib/shiny/t2-firmware.sh
 After=local-fs.target systemd-udev-settle.service
-Before=NetworkManager.service bluetooth.service display-manager.service
+Before=NetworkManager.service bluetooth.service liteaura-live-kiosk.service
 ConditionPathExists=/usr/libexec/get-apple-firmware
 
 [Service]

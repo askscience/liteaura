@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shiny greeter — the machine's login screen. Started inside X by
+# Shiny greeter — the machine's login screen. Started on the seat by
 # shiny-greeter.service (User=shiny-greeter, PAMName=login) via
 # scripts/install-kiosk-greeter.sh, which substitutes the @…@ placeholders and
 # installs this file to /usr/local/bin/shiny-greeter.
@@ -14,9 +14,9 @@
 # whole machine returns to.
 set -u
 
-export XDG_SESSION_TYPE=x11
-# Pin Qt to X11, like the kiosk session: matchbox and the shell assume Xorg.
-export QT_QPA_PLATFORM=xcb
+# The seat runs Wayland, like the kiosk session: sway as a kiosk compositor,
+# the shell as its client (see liteaura-compositor.sh).
+. @COMPOSITOR_LIB@
 
 SHINY_REPO=@SHINY_REPO@
 SHINY_BIN=@SHINY_BIN@
@@ -24,7 +24,7 @@ LITEAURA_BIN=@LITEAURA_BIN@
 PORT="${SHINY_GREETER_PORT:-8079}"
 
 # pam_systemd sets the runtime dir for the login session; the fallback keeps a
-# manual `xinit /usr/local/bin/shiny-greeter` run working during development.
+# manual run from a console working during development.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 # Everything the greeter writes lives in its own home. It has no accounts, no
@@ -47,9 +47,9 @@ export RUST_LOG=info
 export LITEAURA_DATA_DIR="${LITEAURA_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/shiny/liteaura}"
 mkdir -p "$LITEAURA_DATA_DIR"
 export LITEAURA_APP_ORIGIN="http://127.0.0.1:$PORT"
-# The internal panel is 3072x1920, but Xorg reports 96 DPI, so liteaura's automatic
-# scale comes out at 100% and the login card is unreadably small. Use the same
-# 150% the desktop session uses (the account's saved display choice).
+# The login card uses the same 150% the desktop session uses on the internal
+# panel (3072x1920; the account's saved display choice), rather than the
+# automatic scale, which follows whatever DPI the output reports.
 export LITEAURA_UI_SCALE="${LITEAURA_UI_SCALE:-1.5}"
 
 # The greeter *is* the login: it lists Linux accounts and verifies passwords
@@ -67,6 +67,13 @@ APP_URL="http://127.0.0.1:$PORT/"
 # The server is this session's child. systemd stops the whole cgroup on a
 # handover, so it dies with the greeter — nothing to clean up here.
 server=""
+
+# The compositor first, so the server inherits its sockets (the login screen's
+# keyboard and pointer settings go to sway over IPC).
+if ! compositor_start "$XDG_RUNTIME_DIR/liteaura-greeter" "$HOME/.local/share/shiny/sway.log"; then
+    echo "shiny-greeter: the compositor (sway) did not start — see $HOME/.local/share/shiny/sway.log" >&2
+    exit 1
+fi
 
 # Preflight: everything this launcher needs must be reachable *as this user*.
 # The greeter is a system account, not the desktop user, so anything under a
@@ -163,14 +170,6 @@ if ! verify_server; then
     echo "shiny-greeter: port $PORT is answered by another process, not the login server — refusing to show it" >&2
     exit 1
 fi
-
-# A kiosk does not blank or sleep the panel.
-xset s off     >/dev/null 2>&1 || true
-xset s noblank >/dev/null 2>&1 || true
-xset -dpms     >/dev/null 2>&1 || true
-
-# matchbox maximises the single window and adds no chrome.
-matchbox-window-manager -use_titlebar no &
 
 # The login screen must always be on screen: whatever liteaura exits with, bring it
 # back, and if the server behind it died, bring that back too — a login screen

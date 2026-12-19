@@ -17,7 +17,7 @@ Group=%i
 PAMName=login
 Environment=XDG_RUNTIME_DIR=/run/user/%U
 ExecStartPre=-/usr/bin/timeout 20 /usr/libexec/shiny/shiny-wait-drm.sh
-ExecStart=/usr/bin/xinit /usr/libexec/shiny/shiny-session -- :0 -nolisten tcp vt1 -keeptty
+ExecStart=/usr/libexec/shiny/shiny-session
 Restart=on-failure
 RestartSec=5
 TTYPath=/dev/tty1

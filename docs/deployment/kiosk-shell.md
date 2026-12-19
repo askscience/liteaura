@@ -7,14 +7,15 @@ macOS Touch Bar and a kiosk that survives crashes.
 Source: [`crates/liteaura/`](../../crates/liteaura),
 [`crates/liteaura-mac/`](../../crates/liteaura-mac),
 [`crates/shiny-server-mode/`](../../crates/shiny-server-mode),
-[`scripts/liteaura-kiosk.sh`](../../scripts/liteaura-kiosk.sh),
-[`scripts/shiny-session`](../../scripts/shiny-session).
+[`scripts/shiny-session`](../../scripts/shiny-session),
+[`scripts/liteaura-compositor.sh`](../../scripts/liteaura-compositor.sh).
 
 ---
 
 ## `liteaura` (Linux)
 
-A Qt 6 + QtWebEngine window (`QT_QPA_PLATFORM=xcb`). It renders the app and owns
+A Qt 6 + QtWebEngine window, a Wayland client of the session's compositor
+(sway, `QT_QPA_PLATFORM=wayland`). It renders the app and owns
 the **Browser** plugin's tabs as real child web views at the page's true origin.
 
 | Module | Role |
@@ -33,13 +34,22 @@ the **Browser** plugin's tabs as real child web views at the page's true origin.
 
 ### Startup
 
-[`scripts/liteaura-kiosk.sh`](../../scripts/liteaura-kiosk.sh) is the X11 session:
-pins Qt to X11, sets `LITEAURA_APP_ORIGIN` and `LITEAURA_ADFILTER_DIR`, disables X
-blanking (`xset s off`, `-dpms`), starts matchbox (no titlebar), then runs
-`liteaura` under a supervisor. The supervisor distinguishes a deliberate quit
-(status 0) from a crash (non-zero → restart) because `xinit` does not propagate
-the client's status. Status `42` is the **server-mode switch** (see
-[remote access](remote-access.md)).
+[`scripts/shiny-session`](../../scripts/shiny-session) is the session. It
+starts the compositor first, through
+[`scripts/liteaura-compositor.sh`](../../scripts/liteaura-compositor.sh):
+sway as a kiosk (no bar, no borders, no key bindings, no Xwayland, every
+output at scale 1, `liteaura` full screen by rule, the keyboard layout of
+`/etc/default/keyboard`; on a T2 Mac in iGPU mode only the boot GPU's card).
+It exports `WAYLAND_DISPLAY`, `SWAYSOCK`, `QT_QPA_PLATFORM=wayland` and
+imports them into the user manager, so the server and its plugins find the
+compositor. Then it runs `liteaura` under a supervisor that tells a
+deliberate quit (status 0) from a crash (non-zero → restart). Status `42` is
+the **server-mode switch** (see [remote access](remote-access.md)). sway
+stops with the session.
+
+The interface scale stays the shell's own page zoom (Settings › Display), as
+it was under Xorg: a fractional compositor scale would make Qt draw at 1x and
+sway stretch the picture, which blurs.
 
 The shell resolves `liteaura` via `LITEAURA_BIN`, then `/usr/local/bin/liteaura` /
 `/usr/bin/liteaura`, then `PATH`.
@@ -53,7 +63,8 @@ The shell resolves `liteaura` via `LITEAURA_BIN`, then `/usr/local/bin/liteaura`
 | `LITEAURA_DATA_DIR` | QtWebEngine profile root. Sessions use `~/.local/share/shiny/liteaura` (per user; two accounts must not share cookies). |
 | `LITEAURA_TOUCHPAD` | Override the touchpad device (`/dev/input/eventN`). |
 | `LITEAURA_BIN` | Path to the shell binary. |
-| `QT_QPA_PLATFORM` | Pinned to `xcb`. |
+| `QT_QPA_PLATFORM` | `wayland` (set by the compositor library). |
+| `WAYLAND_DISPLAY`, `SWAYSOCK` | The session's sway, for the shell, the server and the plugins. |
 
 ### Browser child web views
 
@@ -73,8 +84,9 @@ Linux-shell only.
 
 A second document-start script, `crates/liteaura/js/select-menu.js`, keeps
 every page's `<select>` popup closed and draws the options in the page
-instead: QtWebEngine 6.8 on X11 crashes the whole shell when a native
-`<select>` dropdown opens (QTBUG-135036, fixed in Qt 6.9.2), so one click on
+instead: QtWebEngine 6.8 crashes the whole shell when a native `<select>`
+dropdown opens, on X11 (QTBUG-135036, fixed in Qt 6.9.2) and on Wayland
+(QtWaylandClient 6.8.2) alike, so one click on
 a sign-up form's country list restarted LiteAura. It takes the gestures that
 open the popup (a primary mousedown; Space, Enter, F4, Alt+Up/Down), shows a
 list in a closed shadow root with keyboard and type-ahead, and fires `input`
@@ -205,14 +217,16 @@ swap.
 launcher (installed by
 [`scripts/install-linux-session.sh`](../../scripts/install-linux-session.sh);
 started by `shiny-kiosk@<user>.service` in the default [greeter](kiosk-greeter.md)
-install, or by LightDM's session entry):
+install, or by LightDM's Wayland session entry):
 
-1. Writes `SERVER_PORT` (`8080 + uid − 1000`) to `~/.config/shiny/env`.
-2. Starts the per-user `shiny.service` and the speech sidecars.
-3. Waits (up to ~30 s) for `/api/voice/languages` to answer.
-4. Auto-logs-in the kiosk with the loopback session token (or opens the plain
+1. Starts the compositor (sway, see Startup above) and exports its socket.
+2. Writes `SERVER_PORT` (`8080 + uid − 1000`) to `~/.config/shiny/env`.
+3. Starts the per-user `shiny.service` and the speech sidecars.
+4. Waits (up to ~30 s) for `/api/voice/languages` to answer.
+5. Auto-logs-in the kiosk with the loopback session token (or opens the plain
    URL if the token file is missing).
-5. Starts matchbox and loops between `liteaura` and the server-mode window.
+6. Loops between `liteaura` and the server-mode window; sway stops when the
+   session ends.
 
 Exit codes in that loop: `42` is the server-mode switch, `43` is a **sign-out**
 (the app posts `liteaura:logout`; the supervisor exits 0 so the seat returns to

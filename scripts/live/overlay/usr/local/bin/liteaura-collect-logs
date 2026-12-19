@@ -91,7 +91,7 @@ snapshot() {
     dmesg --time-format iso 2>/dev/null | tail -n 3000 | gzip -9 > "$tmp/dmesg.txt.gz"
     journalctl -b --no-pager -o short-iso 2>/dev/null | tail -n 5000 | gzip -9 > "$tmp/journal.txt.gz"
     systemctl --no-pager --failed > "$tmp/systemctl-failed.txt" 2>&1
-    for unit in display-manager lightdm shiny-t2-live-setup liteaura-collect-logs; do
+    for unit in liteaura-live-kiosk shiny-t2-live-setup liteaura-collect-logs; do
         systemctl --no-pager --full status "$unit" >> "$tmp/systemctl-failed.txt" 2>&1
     done
 

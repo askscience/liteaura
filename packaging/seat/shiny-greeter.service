@@ -6,7 +6,7 @@
 [Unit]
 Description=LiteAura login screen
 Documentation=file:/usr/share/doc/liteaura/README.md
-After=shiny-auth.socket
+After=shiny-auth.socket plymouth-start.service
 Requires=shiny-auth.socket
 Conflicts=getty@tty1.service
 Before=getty@tty1.service
@@ -22,6 +22,9 @@ PAMName=login
 Environment=HOME=/var/lib/shiny-greeter
 Environment=SHINY_GREETER_BIN=/usr/libexec/shiny/shiny-greeter
 ExecStartPre=-/usr/bin/timeout 20 /usr/libexec/shiny/shiny-wait-drm.sh
+# Plymouth hands the screen over with its last frame still showing, so the
+# boot splash is followed by the compositor with no text console between.
+ExecStartPre=-+/bin/sh -c 'command -v plymouth >/dev/null && plymouth --ping && plymouth quit --retain-splash; exit 0'
 ExecStart=/usr/libexec/shiny/shiny-greeter-start
 Restart=on-failure
 RestartSec=5

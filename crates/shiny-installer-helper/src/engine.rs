@@ -522,9 +522,9 @@ fn configure_target(
     }
 
     // The installed system signs in on LiteAura's own login screen (the
-    // packaged seat, `liteaura-seat`), not through the live image's LightDM
-    // autologin: the live session, its xsession entry and the autologin
-    // drop-in go. The AI tier the user chose is the machine's default, read
+    // packaged seat, `liteaura-seat`), not through the live image's session:
+    // the live session and its tty1 unit go (and, from images made before
+    // the Wayland session, the xsession entry and LightDM's autologin). The AI tier the user chose is the machine's default, read
     // by every account's session and server.
     write(target, "etc/default/liteaura", &machine_defaults(plan))?;
     for path in [
@@ -533,6 +533,8 @@ fn configure_target(
         "usr/share/xsessions/liteaura.desktop",
         "etc/lightdm/lightdm.conf.d/99-liteaura.conf",
         "etc/xdg/autostart/liteaura-live.desktop",
+        "etc/systemd/system/liteaura-live-kiosk.service",
+        "etc/systemd/system/multi-user.target.wants/liteaura-live-kiosk.service",
     ] {
         let _ = fs::remove_file(target.join(path));
     }

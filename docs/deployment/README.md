@@ -17,7 +17,7 @@ under `crates/` and `src/`; see the *Source map* at the bottom of each page.
 |---|---|---|---|
 | Developer / single-user kiosk | One `shiny` server + `liteaura`, both as the desktop user, started manually or by a unit | `cargo run` / a hand-written unit | [`kiosk-shell.md`](kiosk-shell.md) |
 | Multi-user desktop (default) | The Shiny login screen; per-user `shiny.service` user unit on port `8080 + uid − 1000` for the account that signs in | `shiny-greeter.service` → `shiny-kiosk@<user>.service` → `/usr/local/bin/shiny-session` | [`kiosk-greeter.md`](kiosk-greeter.md) |
-| Multi-user with LightDM (optional) | Same per-user sessions, but a GTK greeter does the OS login | LightDM → `/usr/share/xsessions/shiny.desktop` → `/usr/local/bin/shiny-session` | [`multi-user-linux.md`](multi-user-linux.md) |
+| Multi-user with LightDM (optional) | Same per-user sessions, but a GTK greeter does the OS login | LightDM → `/usr/share/wayland-sessions/shiny.desktop` → `/usr/local/bin/shiny-session` | [`multi-user-linux.md`](multi-user-linux.md) |
 | Local-only browser shell | `liteaura` or `liteaura-mac` pointed at the app origin, optionally in app mode | `liteaura [URL] [OPTIONS]` | [`kiosk-shell.md`](kiosk-shell.md) |
 | Remote over Iroh | A QUIC endpoint proxies to loopback; clients dial `shiny-iroh://…` | Settings → Remote → *Server*; `liteaura --iroh <link>` | [`remote-access.md`](remote-access.md) |
 | Remote over Tailscale Funnel | An `https://*.ts.net` reverse proxy to the local server | Settings → Remote → *Public URL* | [`remote-access.md`](remote-access.md) |
@@ -52,21 +52,20 @@ Replace `sudo scripts/…` with the path under `scripts/` in the repo.
 ```
 shiny-greeter.service            (the Shiny login screen, vt1)
   └── /usr/local/bin/shiny-greeter-start
-        └── xinit /usr/local/bin/shiny-greeter
+        └── /usr/local/bin/shiny-greeter
+              ├── sway (kiosk compositor, scale 1)
               ├── shiny server (SHINY_GREETER=1, 127.0.0.1:8079, no plugins)
               └── liteaura --url http://127.0.0.1:8079        (restarted on exit)
 
   sign-in ──▶ shiny-auth `login-session` ──▶ shiny-kiosk@<user>.service
                                                  │
-  ├── shiny-session        /usr/local/bin/shiny-session (per-user kiosk)
-  │     ├── systemctl --user start shiny.service   → per-user server (127.0.0.1:PORT)
-  │     ├── voice/start_whisper.sh, start_supertonic.sh    (sidecars, best-effort)
-  │     ├── xset s off / -dpms; matchbox-window-manager
-  │     └── loop:
-  │           state != on → liteaura --url <boot url>
-  │           state == on → shiny-server-mode        (exit 0 → loop back to kiosk)
-  │
-  └── liteaura-kiosk.sh       (development xinit session; supervises one liteaura)
+  └── shiny-session        /usr/local/bin/shiny-session (per-user kiosk)
+        ├── sway (kiosk compositor: liteaura-compositor.sh, scale 1, no Xwayland)
+        ├── systemctl --user start shiny.service   → per-user server (127.0.0.1:PORT)
+        ├── voice/start_whisper.sh, start_supertonic.sh    (sidecars, best-effort)
+        └── loop:
+              state != on → liteaura --url <boot url>
+              state == on → shiny-server-mode        (exit 0 → loop back to kiosk)
 ```
 
 `shiny-session` runs `liteaura` in a loop and switches between the kiosk and the
@@ -83,10 +82,10 @@ codes live in `crates/liteaura/src/main.rs` and `crates/shiny-server-mode/src/ma
 | `/etc/systemd/user/shiny-t2-audio-watchdog.service`, `/usr/local/bin/shiny-t2-audio-watchdog` | `install-t2-audio-watchdog.sh` | Per-user T2 stuck-card watchdog. |
 | `/usr/local/bin/shiny-session` | `install-linux-session.sh` | Session supervisor (placeholders substituted). |
 | `/etc/systemd/system/shiny-greeter.service`, `shiny-kiosk@.service` | `install-kiosk-greeter.sh` | Login screen + per-user session template. |
-| `/usr/local/bin/shiny-greeter`, `shiny-greeter-start`, `shiny-wait-drm.sh`, `shiny-seat-stop.sh` | `install-kiosk-greeter.sh` | Greeter launcher, xinit handover wrapper, DRM wait, seat handover logic. |
+| `/usr/local/bin/shiny-greeter`, `shiny-greeter-start`, `shiny-wait-drm.sh`, `shiny-seat-stop.sh` | `install-kiosk-greeter.sh` | Greeter launcher, handover wrapper, DRM wait, seat handover logic. |
 | `/etc/systemd/system/ollama.service.d/override.conf`, `/usr/local/bin/ollama-wait-for-amd.sh` | `install-ollama-gpu.sh` | Ollama GPU backend env; AMD also waits for the render node before start. |
 | `/run/shiny/handover` | `shiny-auth` | Handover marker while a kiosk takes the seat. |
-| `/usr/share/xsessions/shiny.desktop` | `install-greeter.sh` | LightDM session entry (optional path). |
+| `/usr/share/wayland-sessions/shiny.desktop` | `install-greeter.sh` | LightDM session entry (optional path). |
 | `~/.config/shiny/env` | `shiny-session` | `SERVER_PORT=<8080 + uid − 1000>`, read by the user unit's `EnvironmentFile`. |
 | `~/.local/share/shiny/shiny.db` | server / migration | Per-user SQLite database. |
 | `~/.local/share/shiny/shiny.log`, `backgrounds/`, `adfilter/` | server | Per-user state. |
@@ -161,7 +160,7 @@ See the root `README.md` § *Graceful Degradation* for the full table.
 | `scripts/install-linux-session.sh` | Per-user server unit + session launcher installer. |
 | `scripts/install-kiosk-greeter.sh` | Shiny greeter (default seat): units, launchers, LightDM removal. |
 | `scripts/install-greeter.sh` | Optional LightDM + Noir greeter installer. |
-| `scripts/shiny-greeter`, `scripts/shiny-greeter-start`, `scripts/shiny-wait-drm.sh`, `scripts/shiny-seat-stop.sh` | Greeter session, xinit handover wrapper and seat-handover scripts. |
+| `scripts/shiny-greeter`, `scripts/shiny-greeter-start`, `scripts/shiny-wait-drm.sh`, `scripts/shiny-seat-stop.sh` | Greeter session, handover wrapper and seat-handover scripts. |
 | `scripts/install-touchpad-gestures.sh` | Trackpad `uaccess` udev rule. |
 | `scripts/install-ollama-gpu.sh`, `scripts/ollama/` | Ollama GPU backend drop-in (`vulkan`/`rocm`/`cuda`/`cpu`) + AMD render-node wait script. |
 | `scripts/install-fonts.sh` | System UI fonts. |
@@ -171,7 +170,8 @@ See the root `README.md` § *Graceful Degradation* for the full table.
 | `scripts/install-t2-bluetooth-fix.sh`, `scripts/t2-audio/52-bt-sbcxq.conf` | T2 Bluetooth SBC-XQ. |
 | `scripts/touchbar/` | Touch Bar row + backlight udev rule. |
 | `scripts/bundle-app.sh` | macOS `.app` / Linux `.desktop` bundling. |
-| `scripts/shiny-session`, `scripts/shiny-xserver`, `scripts/liteaura-kiosk.sh`, `scripts/shiny.desktop` | Session launchers (LightDM entry + dev xinit). |
+| `scripts/shiny-session`, `scripts/liteaura-compositor.sh`, `scripts/shiny.desktop`, `scripts/shiny-xserver` | Session launcher, the sway kiosk compositor it starts, the LightDM session entry and the GPU wait for LightDM's own X greeter. |
+| `scripts/sway-headless.sh` | A headless sway for visual tests and the Capture e2e (`start [WxH]`, `stop DIR`). |
 | `crates/liteaura/`, `crates/liteaura-mac/`, `crates/shiny-server-mode/` | Native shells. |
 | `crates/shiny-iroh-client/`, `crates/shiny-iroh-proto/`, `src/services/iroh_remote/`, `src/services/tailscale.rs`, `src/api/remote.rs` | Remote access. |
 | `greeter/` | LightDM theme source (optional path). |

@@ -5,11 +5,15 @@ a Shiny server running as a dedicated system account, with the kiosk starting
 for whichever Linux account signs in. There is no display manager (no LightDM,
 no GDM): the greeter is a normal systemd unit, the sign-in goes through the
 privileged `shiny-auth` helper, and every session is a real logind session.
+The seat runs Wayland: sway as a kiosk compositor, the shell as its only
+window ([`scripts/liteaura-compositor.sh`](../../scripts/liteaura-compositor.sh),
+described in [kiosk-shell.md](kiosk-shell.md)). There is no X server.
 
 Source: [`scripts/install-kiosk-greeter.sh`](../../scripts/install-kiosk-greeter.sh),
 [`scripts/shiny-greeter`](../../scripts/shiny-greeter),
 [`scripts/shiny-greeter-start`](../../scripts/shiny-greeter-start),
 [`scripts/shiny-session`](../../scripts/shiny-session),
+[`scripts/liteaura-compositor.sh`](../../scripts/liteaura-compositor.sh),
 [`scripts/shiny-seat-stop.sh`](../../scripts/shiny-seat-stop.sh),
 [`scripts/shiny-wait-drm.sh`](../../scripts/shiny-wait-drm.sh),
 [`crates/shiny-auth/`](../../crates/shiny-auth),
@@ -24,9 +28,10 @@ Source: [`scripts/install-kiosk-greeter.sh`](../../scripts/install-kiosk-greeter
 boot ─▶ multi-user.target
         └─ shiny-greeter.service            User=shiny-greeter, PAMName=login, vt1
              └─ /usr/local/bin/shiny-greeter-start
-                  └─ xinit /usr/local/bin/shiny-greeter
+                  └─ /usr/local/bin/shiny-greeter
+                       ├─ sway              kiosk config, scale 1, log in ~/.local/share/shiny/sway.log
                        ├─ shiny server      SHINY_GREETER=1, 127.0.0.1:8079, no plugins
-                       ├─ matchbox + xset + liteaura --url http://127.0.0.1:8079
+                       ├─ liteaura --url http://127.0.0.1:8079   (Wayland client of sway)
                        └─ restart liteaura (and the server) if either dies
 
 login screen → POST /api/auth/login {user, password}
@@ -37,7 +42,8 @@ login screen → POST /api/auth/login {user, password}
         └─ systemctl --no-block start shiny-kiosk@<user>.service
 
 shiny-kiosk@<user>.service                 User=%i, PAMName=login, vt1
-   └─ xinit /usr/local/bin/shiny-session
+   └─ /usr/local/bin/shiny-session
+        ├─ sway              same kiosk config, output in the session log
         └─ per-user server + sidecars + boot-token auto-login + liteaura ⇄ server-mode
 
 sign out (Alt+Q, or Log out → `liteaura:logout`, exit 43)
@@ -49,7 +55,7 @@ sign out (Alt+Q, or Log out → `liteaura:logout`, exit 43)
 - Exactly one unit owns vt1 at a time: `shiny-kiosk@.service` conflicts with
   `shiny-greeter.service` (and with `getty@tty1.service`), so starting a kiosk
   stops the greeter, and the next login stops the kiosk. The seat handover
-  restarts X — expect a short flash.
+  restarts the compositor, so expect a short black frame.
 - The greeter never creates a Shiny account, a cookie or a database row: it
   verifies the password (PAM) and asks for the session to be started.
 - The greeter is a *system account*, so it reaches the repo the same way any
@@ -75,13 +81,21 @@ Both run `ExecStartPre=-/usr/bin/timeout 20 /usr/local/bin/shiny-wait-drm.sh`
 what stops the seat) and `ExecStopPost=+/usr/local/bin/shiny-seat-stop.sh
 <role>` (root), which decides what comes next.
 
-The greeter starts `/usr/local/bin/shiny-greeter-start`, a small `xinit`
-wrapper. A successful handover stops `shiny-greeter.service`, so Xorg shuts
-down and `xinit` exits 1; the wrapper checks `/run/shiny/handover` and returns 0
-in that case. Without it systemd records `status=1/FAILURE`, runs
+The greeter starts `/usr/local/bin/shiny-greeter-start`, a small wrapper
+around `shiny-greeter`. A successful handover stops `shiny-greeter.service`,
+so sway and the shell are killed and the greeter can end with a non-zero
+status; the wrapper checks `/run/shiny/handover` and returns 0 in that case.
+Without it systemd records `status=1/FAILURE`, runs
 `OnFailure=shiny-greeter-fallback.service` and leaves the boot marked degraded
-even though the login succeeded. A real X failure still returns `xinit`'s
-status and is retried by `Restart=on-failure`.
+even though the login succeeded. A real failure (sway or the shell cannot
+start) still returns the greeter's status and is retried by
+`Restart=on-failure`.
+
+The greeter takes the screen over from Plymouth (so does the live image's
+session unit): `After=plymouth-start.service` and an `ExecStartPre` that runs
+`plymouth quit --retain-splash`, so the boot animation's last frame stays up
+until sway draws its first one instead of dropping to a console. A session
+starts after the login screen, when Plymouth is long gone.
 
 - greeter stopped **with** `/run/shiny/handover` present → a kiosk is taking
   over, do nothing.
@@ -190,7 +204,7 @@ profile, so the next boot paints it before the list arrives.
 | `SHINY_GREETER` | `false` | server | Greeter mode: login starts a session instead of issuing a cookie. |
 | `SHINY_GREETER_PORT` | `8079` | greeter launcher | Port the greeter's server listens on (loopback). |
 | `LITEAURA_DATA_DIR` | `$HOME/.local/share/shiny/liteaura` | greeter launcher | QtWebEngine profile for the login screen. It must live in the greeter's own home: the repo's `data/liteaura` belongs to the desktop user and QtWebEngine cannot write it. |
-| `LITEAURA_UI_SCALE` | `1.5` (greeter) | greeter launcher | Login-card scale. The internal panel is 3072×1920 but Xorg reports 96 DPI, so the automatic scale is unreadable. |
+| `LITEAURA_UI_SCALE` | `1.5` (greeter) | greeter launcher | Login-card scale, the same 150% the session uses on the internal panel. sway runs every output at scale 1, so the shell's automatic scale would leave the card tiny on a 3072×1920 panel. |
 | `SHINY_LOOKS_DIR` | `/var/lib/shiny/looks` | session and greeter servers | Where each account's look for the login screen is published. |
 | `SHINY_LOGIN_SELF_ONLY` | = `SHINY_LINUX_USERS` | server | Refuse PAM logins for accounts other than the server's own uid. |
 | `SHINY_AUTH_KIOSK_UNIT` | `shiny-kiosk@%s.service` | helper | Unit the `login-session` op starts (`%s` = verified account). |
@@ -203,7 +217,7 @@ profile, so the next boot paints it before the list arrives.
 
 | Failure | What happens |
 |---|---|
-| Greeter crashes / X dies | `Restart=on-failure` brings it back; after `StartLimitBurst` the stop script falls back to a getty on tty1. |
+| Greeter crashes / sway dies | `Restart=on-failure` brings it back; after `StartLimitBurst` the stop script falls back to a getty on tty1. |
 | Greeter server dies | The launcher restarts it before relaunching the shell. |
 | Wrong password | `401`; the helper logs `denied`; nothing switches. |
 | `systemctl` cannot start the session | The login screen shows an error (the helper answers `session_start`), the marker is removed, the greeter keeps the seat. |
@@ -211,21 +225,23 @@ profile, so the next boot paints it before the list arrives.
 | Sign-out during Server mode | Server mode is a window swap inside the session; `Stop` returns to the kiosk, `Log out` / Alt+Q ends the session. |
 | Shutdown/reboot | Both `ExecStopPost` roles stand down. |
 
-## Why a broken handover looks like a wrong password
+## Where a broken handover leaves its reason
 
-`xinit` `dup2`s the X connection over its **client's** stdout/stderr. Anything
-`shiny-session` prints — including the reason it failed — goes into the X
-server socket and never reaches the journal. xinit's *own* messages still do,
-so an empty journal around a `status=1/FAILURE` means the X server came up and
-the client exited.
-
-So `shiny-session` mirrors every line to `$HOME/.local/share/shiny/session.log`
-as well as stderr, starting from its first line. After a failed handover the
-login screen comes back but that file survives:
+A failed handover looks like a wrong password: the login screen simply comes
+back. The reason is in the session log, not on screen. `shiny-session` writes
+every line to stderr (the unit's journal) and to
+`/var/log/shiny/session-<user>.log` (or `~/.local/share/shiny/session.log` when
+that directory is not writable), starting from its first line; sway's own
+output goes into the same file. The login screen's compositor logs to the
+greeter account's `~/.local/share/shiny/sway.log`.
 
 ```sh
-cat ~/.local/share/shiny/session.log
+journalctl -u 'shiny-kiosk@*' -b
+cat /var/log/shiny/session-$USER.log
 ```
+
+(Under the old `xinit` session the client's stderr went into the X socket and
+never reached the journal, which is why the session log exists at all.)
 
 Do not diagnose a handover from the journal alone. And keep a way back in —
 `openssh-server` is enabled, so `ssh` works after a normal boot and a failed
@@ -266,9 +282,9 @@ account's own home.
 
 Every `$HOME`-relative path in the launcher then resolves somewhere the account
 cannot write — `/root/.config/shiny`, the per-user `liteaura` QtWebEngine profile,
-the ADFilter cache — and the session dies before `liteaura` is ever reached. It
-dies *silently*, because xinit swallows the client's stderr, so the handover
-bounces back to the login screen with nothing in the journal to explain it.
+the ADFilter cache — and the session dies before `liteaura` is ever reached. Under xinit it died
+*silently*, because xinit swallowed the client's stderr, so the handover
+bounced back to the login screen with nothing in the journal to explain it.
 `PAMName=login` already sets `HOME` correctly, so the line was not merely
 useless: it actively broke every login.
 
@@ -279,9 +295,10 @@ says so in the log.
 
 Neither unit runs `chvt`. With `PAMName=login` + `TTYPath=/dev/tty1`,
 logind activates the VT as it opens the session and grants the session its
-`uaccess` ACLs on `/dev/dri/*` and `/dev/input/*` in the same step — which is
-what lets the *unprivileged* Xorg open the DRM nodes. That is the whole
-mechanism, and it is the same one `getty@.service` relies on.
+`uaccess` ACLs on `/dev/dri/*` and `/dev/input/*` in the same step. sway asks
+logind for those devices through libseat, which is what lets an *unprivileged*
+compositor open the DRM nodes and the keyboard. That is the whole mechanism,
+and it is the same one `getty@.service` relies on.
 
 Do not add `ExecStartPre=+chvt 1` back. Once `TTYPath=` and
 `StandardInput=tty` have made tty1 the service's controlling terminal, `chvt`'s
@@ -297,13 +314,13 @@ and is independent of `PAMName=login`.
 | Black screen with only a mouse cursor; the unit crash-loops with `status=1/FAILURE` in ~1s | The greeter account cannot reach the repo. `/home/<user>` is `0700`, so `$SHINY_BIN`, `$LITEAURA_BIN` and `WEB_DIR` all fail with a bare "Permission denied". Invisible under LightDM, because the session then ran as the user who owns the repo. | `chmod o+x /home/<user>` — traverse only, no listing. The installer detects this and applies it itself (§1b) unless `SHINY_FIX_HOME_PERMS=0`. |
 | `shiny-greeter.service` stuck in `start-pre`, killed after 90s | An `ExecStartPre` that blocks — historically `chvt` (see above). | Check `journalctl -u shiny-greeter -b` for `start-pre operation timed out`; the named control process is the culprit. |
 | Console after a reboot, no login screen | The machine booted GRUB's *recovery* entry (`single` in `/proc/cmdline`), so systemd started `rescue.target` and never reached `multi-user.target`. | Boot the normal entry. `systemctl get-default` should say `multi-user.target`. |
-| X works but shows an empty desktop | Not the greeter — a bare `startx` with no `.xinitrc` starts X with no client. | Check `/var/log/Xorg.0.log`; if it is clean, X is fine. |
+| Grey or black screen that never shows the shell | sway is up but the shell did not start, or sway could not open a GPU. | Read the compositor log (`sway.log` for the greeter, the session log for a session). On a T2 Mac with the panel on the Intel GPU, sway is given only that card (`WLR_DRM_DEVICES`). |
 
 ## LightDM instead?
 
 [`scripts/install-greeter.sh`](../../scripts/install-greeter.sh) still installs
 LightDM with the Noir GTK theme (the `greeter/` directory) and the
-`/usr/share/xsessions/shiny.desktop` entry, for setups that want a real display
+`/usr/share/wayland-sessions/shiny.desktop` entry, for setups that want a real display
 manager or distro tooling that expects one. The recommended install is
 `install-kiosk-greeter.sh`; the two are alternatives, and the installer takes
 LightDM off the seat when it finds it.

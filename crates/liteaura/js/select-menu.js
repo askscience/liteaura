@@ -2,10 +2,10 @@
  * select-menu.js — every page's <select> opens an in-page list, never the
  * platform popup.
  *
- * QtWebEngine 6.8 on X11 segfaults the whole shell when a native <select>
- * dropdown opens (QTBUG-135036, fixed upstream in Qt 6.9.2): the popup is a
+ * QtWebEngine 6.8 segfaults the whole shell when a native <select> dropdown
+ * opens. On X11 (QTBUG-135036, fixed upstream in Qt 6.9.2) the popup is a
  * native window and Qt then handles an X event for a window that is already
- * gone. The shell's own controls avoid it with web/ui's `useSelectMenu()`;
+ * gone; on Wayland the crash is in QtWaylandClient 6.8.2 as the popup opens. The shell's own controls avoid it with web/ui's `useSelectMenu()`;
  * a web page in the Browser (a sign-up form's country list) has no such
  * guard, so one click there restarted LiteAura.
  *

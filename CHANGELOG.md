@@ -4,6 +4,18 @@
 
 ### Added
 
+- Wayland: the seat runs on sway, set up as a kiosk compositor
+  (`scripts/liteaura-compositor.sh`): the shell full screen with no borders,
+  every output at scale 1 (the interface scale stays the shell's own zoom),
+  no Xwayland, the keyboard from `/etc/default/keyboard`. The login screen,
+  every account's session and the live session start it; there is no X
+  server and no window manager any more.
+- Screen capture on Wayland: a new crate, `shiny-wlcapture`, reads the
+  screen with `wlr-screencopy` (pure Rust, shared memory, damage tracking).
+  Screenshot and Capture use it on the LiteAura session and keep X11 for
+  older hosts; copying a screenshot goes through `wl-copy`.
+- `scripts/sway-headless.sh`: a headless sway for visual tests and the
+  Capture end-to-end test, in place of Xvfb.
 - Files: the grid view is a gallery. Subfolders sit on top as large glyphs;
   the files follow newest first under a heading per day, photos and videos
   in justified rows at their own proportions (a video wears its duration),
@@ -30,6 +42,19 @@
 
 ### Changed
 
+- Settings › Mouse & touchpad and the physical keyboard talk to sway over
+  its IPC socket (`src/services/sway_ipc.rs`) instead of X11: the options
+  are applied once when the session's compositor comes up and sway keeps
+  them for devices plugged in later. The server no longer depends on x11rb.
+- The deb depends on `sway`, `qt6-wayland` and `wl-clipboard` instead of the
+  X utilities; the session unit runs `shiny-session` directly (no `xinit`).
+- The live image has no X server, LightDM or matchbox: the live session is
+  `liteaura-live-kiosk.service` on tty1, the same way an installed seat runs.
+- The login screen and the live session take the screen over from Plymouth with
+  `plymouth quit --retain-splash`, so the boot animation stays up until the
+  first frame instead of dropping to a console.
+- The optional LightDM path installs a Wayland session entry
+  (`/usr/share/wayland-sessions/shiny.desktop`).
 - Launcher: a plugin's icon is the tile itself, drawn at the full 80px (52px
   in the mosaic) with no plate, border or padding behind it. Keyboard
   selection marks the whole item, icon and name, with a soft background.
@@ -39,6 +64,10 @@
   thumbnail keeps its shape (288x512 instead of 512x910).
 - Files: folder listings carry each picture's width and height, so the
   gallery lays out before its thumbnails arrive (400 photos in about 11 ms).
+
+### Removed
+
+- `scripts/liteaura-kiosk.sh`, the old X11 development session.
 
 ### Fixed
 

@@ -2,7 +2,7 @@
 Description=LiteAura live test log collector (USB EFI partition)
 ConditionPathExists=/run/live/medium
 After=local-fs.target
-Before=display-manager.service
+Before=liteaura-live-kiosk.service
 Nice=19
 IOSchedulingClass=idle
 

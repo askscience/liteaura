@@ -890,7 +890,7 @@ fn run(mut cfg: LiteAuraConfig) -> Result<i32, String> {
         .ok();
 
     shim::inject_script("liteaura:exit", EXIT_SHORTCUT_JS);
-    // A native <select> popup crashes the shell on Qt 6.8 / X11: every page's
+    // A native <select> popup crashes the shell on Qt 6.8 (X11 and Wayland): every page's
     // selects open an in-page list instead (see `select_menu.rs`).
     shim::inject_script(select_menu::SCRIPT_NAME, select_menu::SELECT_MENU_JS);
     // YouTube's video ads are scriptlet territory (see `youtube.rs`); the

@@ -1,0 +1,31 @@
+# The live USB's session: the live account ("user", made by live-config at
+# boot) signed in on tty1, running LiteAura under its own compositor (sway).
+# No display manager: the same shape as the installed seat's shiny-kiosk@.
+[Unit]
+Description=LiteAura live session
+ConditionPathExists=/run/live/medium
+After=live-config.service shiny-live-seed.service systemd-user-sessions.service plymouth-start.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=user
+PAMName=login
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStartPre=-/usr/bin/timeout 20 /usr/libexec/shiny/shiny-wait-drm.sh
+# Plymouth hands the screen over with its last frame still showing, so the
+# boot splash is followed by the compositor with no text console between.
+ExecStartPre=-+/bin/sh -c 'command -v plymouth >/dev/null && plymouth --ping && plymouth quit --retain-splash; exit 0'
+ExecStart=/usr/local/bin/liteaura-live-session
+Restart=always
+RestartSec=3
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

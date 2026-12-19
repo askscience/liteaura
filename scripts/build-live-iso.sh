@@ -41,17 +41,17 @@ DEBIAN_MIRROR=${LITEAURA_DEBIAN_MIRROR:-http://deb.debian.org/debian}
 # printers are added when the user picks them.
 # The minimal Debian the image starts from. Grouped by what needs them:
 # live boot and its account; the kernels; console, locales and keyboard;
-# X and the LightDM autologin of the live session; graphics drivers; audio
+# the compositor of the live session (sway: no X, no display manager);
+# graphics drivers; audio
 # (PulseAudio for generic PCs, PipeWire for the T2 DSP; the session picks);
 # network and Bluetooth; disks, power and accounts over D-Bus; fonts for the
 # 26 interface languages; firmware for common Wi-Fi, GPUs and sound; the
 # installer's tools (GRUB EFI modules for grub-mkstandalone, partitioning).
-BASE_PACKAGES="systemd-sysv systemd-timesyncd dbus dbus-user-session dbus-x11 udev kmod
+BASE_PACKAGES="systemd-sysv systemd-timesyncd dbus dbus-user-session udev kmod
     live-boot live-config live-config-systemd live-tools user-setup sudo
     linux-image-amd64 initramfs-tools zstd
     locales tzdata console-setup keyboard-configuration
-    xserver-xorg xserver-xorg-video-all xserver-xorg-input-all xinit x11-xserver-utils
-    lightdm lightdm-gtk-greeter
+    sway qt6-wayland wl-clipboard
     libgl1-mesa-dri mesa-vulkan-drivers va-driver-all
     pulseaudio pulseaudio-module-bluetooth pipewire pipewire-bin pipewire-pulse
     wireplumber libspa-0.2-bluetooth alsa-utils
@@ -64,10 +64,10 @@ BASE_PACKAGES="systemd-sysv systemd-timesyncd dbus dbus-user-session dbus-x11 ud
     firmware-cirrus firmware-nvidia-graphics intel-microcode amd64-microcode
     grub-efi-amd64-bin grub-common parted e2fsprogs dosfstools ntfs-3g exfatprogs
     ca-certificates curl pciutils usbutils dmidecode poppler-utils
-    libpam-systemd rtkit pulseaudio-utils procps psmisc rsync uuid-runtime xclip
+    libpam-systemd rtkit pulseaudio-utils procps psmisc rsync uuid-runtime
     iproute2 iputils-ping less nano"
 # Recommended by liteaura (apt installs without recommends) and wanted here.
-EXTRA_PACKAGES="plymouth matchbox-window-manager gcc libc6-dev
+EXTRA_PACKAGES="plymouth gcc libc6-dev
     libqt6serialport6 libqt6webenginequick6 libqt6webchannelquick6
     libqt6positioning6-plugins fonts-roboto-unhinted
     python3-pip-whl python3-setuptools-whl python3.13-venv python3-venv
@@ -206,12 +206,6 @@ stage_app() {
     install -m 0755 "$REPO/target/release/shiny" "$ROOTFS/usr/bin/shiny"
     install -m 0755 "$REPO/target/release/liteaura" "$ROOTFS/usr/bin/liteaura"
     install -m 0755 "$REPO/target/release/shiny-installer-helper" "$ROOTFS/usr/libexec/shiny/shiny-installer-helper"
-    if [ -x /usr/bin/matchbox-window-manager ]; then
-        install -m 0755 /usr/bin/matchbox-window-manager "$ROOTFS/usr/bin/matchbox-window-manager"
-        [ -d /etc/matchbox ] && cp -a /etc/matchbox "$ROOTFS/etc/"
-        [ -d /usr/share/matchbox ] && cp -a /usr/share/matchbox "$ROOTFS/usr/share/"
-        copy_missing_libs "$ROOTFS/usr/bin/matchbox-window-manager"
-    fi
 
     cp -a "$REPO/web/." "$ROOTFS/usr/share/shiny/web/"
     [ -d "$REPO/web/backgrounds" ] && cp -a "$REPO/web/backgrounds/." "$ROOTFS/usr/share/shiny/backgrounds/"
@@ -667,6 +661,8 @@ stage_overlay() {
         "$ROOTFS/etc/systemd/system/multi-user.target.wants/liteaura-collect-logs.service"
     ln -sf /etc/systemd/system/shiny-live-seed.service \
         "$ROOTFS/etc/systemd/system/multi-user.target.wants/shiny-live-seed.service"
+    ln -sf /etc/systemd/system/liteaura-live-kiosk.service \
+        "$ROOTFS/etc/systemd/system/multi-user.target.wants/liteaura-live-kiosk.service"
     # liteaura-live-session starts Ollama as the live user with a valid HOME.
     # The system unit has no HOME and would restart forever in the live image.
     rm -f "$ROOTFS/etc/systemd/system/multi-user.target.wants/ollama.service" \
@@ -709,9 +705,10 @@ stage_overlay() {
         [ -e "$so" ] && copy_missing_libs "$so"
     done
 
-    # The live session is the LiteAura kiosk: no other X session is offered.
-    rm -f "$ROOTFS/etc/xdg/autostart/liteaura-live.desktop"
-    find "$ROOTFS/usr/share/xsessions" -maxdepth 1 -type f ! -name liteaura.desktop -delete 2>/dev/null || true
+    # The live session is the LiteAura kiosk on tty1 (liteaura-live-kiosk):
+    # no display manager, no other session.
+    rm -f "$ROOTFS/etc/xdg/autostart/liteaura-live.desktop" "$ROOTFS/usr/share/xsessions/liteaura.desktop" \
+        "$ROOTFS/etc/lightdm/lightdm.conf.d/99-liteaura.conf"
 
     # The live image must not expose the stock Calamares/d-i installer.
     find "$ROOTFS/usr" "$ROOTFS/etc" "$ROOTFS/var" -iname '*calamares*' \

@@ -133,4 +133,4 @@ system with a demo password and point demo servers at it, one as the
 administrator and one as the child (`SHINY_FAMILY_USER`), as described in
 [api/users.md › Testing](../api/users.md#testing). The real commands run in a
 throwaway Debian (`scripts/test-users-helper.sh`); the shell filter is tried
-in Xvfb with a fake child's rules.
+headless (`scripts/sway-headless.sh`) with a fake child's rules.
