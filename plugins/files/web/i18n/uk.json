@@ -195,5 +195,17 @@
   "plugin.files.widget.diskTitle": "{free} вільно з {total}",
   "plugin.files.widget.openFiles": "Відкрити Файли",
   "plugin.files.widget.empty": "Недавніх файлів немає",
-  "plugin.files.widget.unavailable": "Файли недоступні"
+  "plugin.files.widget.unavailable": "Файли недоступні",
+  "plugin.files.places.showNames": "Показати назви місць",
+  "plugin.files.places.hideNames": "Сховати назви місць",
+  "plugin.files.filter.label": "Показати",
+  "plugin.files.filter.all": "Усе",
+  "plugin.files.filter.photo": "Фото",
+  "plugin.files.filter.video": "Відео",
+  "plugin.files.filter.doc": "Документи",
+  "plugin.files.empty.filter": "Тут немає нічого такого",
+  "plugin.files.group.today": "Сьогодні",
+  "plugin.files.group.yesterday": "Учора",
+  "plugin.files.group.week": "Цього тижня",
+  "plugin.files.group.undated": "Без дати"
 }

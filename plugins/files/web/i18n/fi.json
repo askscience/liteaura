@@ -179,5 +179,17 @@
   "plugin.files.widget.diskTitle": "{free} vapaana, yhteensä {total}",
   "plugin.files.widget.openFiles": "Avaa Tiedostot",
   "plugin.files.widget.empty": "Ei viimeisimpiä tiedostoja",
-  "plugin.files.widget.unavailable": "Tiedostot eivät ole käytettävissä"
+  "plugin.files.widget.unavailable": "Tiedostot eivät ole käytettävissä",
+  "plugin.files.places.showNames": "Näytä paikkojen nimet",
+  "plugin.files.places.hideNames": "Piilota paikkojen nimet",
+  "plugin.files.filter.label": "Näytä",
+  "plugin.files.filter.all": "Kaikki",
+  "plugin.files.filter.photo": "Kuvat",
+  "plugin.files.filter.video": "Videot",
+  "plugin.files.filter.doc": "Asiakirjat",
+  "plugin.files.empty.filter": "Täällä ei ole mitään tällaista",
+  "plugin.files.group.today": "Tänään",
+  "plugin.files.group.yesterday": "Eilen",
+  "plugin.files.group.week": "Tällä viikolla",
+  "plugin.files.group.undated": "Ei päivämäärää"
 }

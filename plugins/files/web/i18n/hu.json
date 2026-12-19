@@ -179,5 +179,17 @@
   "plugin.files.widget.diskTitle": "{free} szabad, összesen {total}",
   "plugin.files.widget.openFiles": "Fájlok megnyitása",
   "plugin.files.widget.empty": "Nincsenek legutóbbi fájlok",
-  "plugin.files.widget.unavailable": "A fájlok nem érhetők el"
+  "plugin.files.widget.unavailable": "A fájlok nem érhetők el",
+  "plugin.files.places.showNames": "Helyek nevének megjelenítése",
+  "plugin.files.places.hideNames": "Helyek nevének elrejtése",
+  "plugin.files.filter.label": "Megjelenítés",
+  "plugin.files.filter.all": "Mind",
+  "plugin.files.filter.photo": "Fotók",
+  "plugin.files.filter.video": "Videók",
+  "plugin.files.filter.doc": "Dokumentumok",
+  "plugin.files.empty.filter": "Itt nincs ilyen fajta elem",
+  "plugin.files.group.today": "Ma",
+  "plugin.files.group.yesterday": "Tegnap",
+  "plugin.files.group.week": "Ezen a héten",
+  "plugin.files.group.undated": "Dátum nélkül"
 }

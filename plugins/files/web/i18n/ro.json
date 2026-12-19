@@ -187,5 +187,17 @@
   "plugin.files.widget.diskTitle": "{free} liberi din {total}",
   "plugin.files.widget.openFiles": "Deschide Fișiere",
   "plugin.files.widget.empty": "Niciun fișier recent",
-  "plugin.files.widget.unavailable": "Fișierele nu sunt disponibile"
+  "plugin.files.widget.unavailable": "Fișierele nu sunt disponibile",
+  "plugin.files.places.showNames": "Afișează numele locurilor",
+  "plugin.files.places.hideNames": "Ascunde numele locurilor",
+  "plugin.files.filter.label": "Afișează",
+  "plugin.files.filter.all": "Tot",
+  "plugin.files.filter.photo": "Fotografii",
+  "plugin.files.filter.video": "Videoclipuri",
+  "plugin.files.filter.doc": "Documente",
+  "plugin.files.empty.filter": "Nimic de acest tip aici",
+  "plugin.files.group.today": "Astăzi",
+  "plugin.files.group.yesterday": "Ieri",
+  "plugin.files.group.week": "Săptămâna aceasta",
+  "plugin.files.group.undated": "Fără dată"
 }

@@ -195,5 +195,17 @@
   "plugin.files.widget.diskTitle": "{free} свободно из {total}",
   "plugin.files.widget.openFiles": "Открыть Файлы",
   "plugin.files.widget.empty": "Недавних файлов нет",
-  "plugin.files.widget.unavailable": "Файлы недоступны"
+  "plugin.files.widget.unavailable": "Файлы недоступны",
+  "plugin.files.places.showNames": "Показать названия мест",
+  "plugin.files.places.hideNames": "Скрыть названия мест",
+  "plugin.files.filter.label": "Показать",
+  "plugin.files.filter.all": "Все",
+  "plugin.files.filter.photo": "Фото",
+  "plugin.files.filter.video": "Видео",
+  "plugin.files.filter.doc": "Документы",
+  "plugin.files.empty.filter": "Здесь нет ничего такого",
+  "plugin.files.group.today": "Сегодня",
+  "plugin.files.group.yesterday": "Вчера",
+  "plugin.files.group.week": "На этой неделе",
+  "plugin.files.group.undated": "Без даты"
 }

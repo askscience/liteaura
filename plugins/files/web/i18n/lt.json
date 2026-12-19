@@ -195,5 +195,17 @@
   "plugin.files.widget.diskTitle": "{free} laisva iš {total}",
   "plugin.files.widget.openFiles": "Atverti Failus",
   "plugin.files.widget.empty": "Naujausių failų nėra",
-  "plugin.files.widget.unavailable": "Failai nepasiekiami"
+  "plugin.files.widget.unavailable": "Failai nepasiekiami",
+  "plugin.files.places.showNames": "Rodyti vietų pavadinimus",
+  "plugin.files.places.hideNames": "Slėpti vietų pavadinimus",
+  "plugin.files.filter.label": "Rodyti",
+  "plugin.files.filter.all": "Viskas",
+  "plugin.files.filter.photo": "Nuotraukos",
+  "plugin.files.filter.video": "Vaizdo įrašai",
+  "plugin.files.filter.doc": "Dokumentai",
+  "plugin.files.empty.filter": "Čia nieko tokio nėra",
+  "plugin.files.group.today": "Šiandien",
+  "plugin.files.group.yesterday": "Vakar",
+  "plugin.files.group.week": "Šią savaitę",
+  "plugin.files.group.undated": "Be datos"
 }

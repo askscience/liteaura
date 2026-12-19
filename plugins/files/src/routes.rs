@@ -579,7 +579,8 @@ fn raw(ctx: Arc<PluginCtx>) -> RouteHandler {
     })
 }
 
-/// Downscaled, cached PNG thumbnail for a raster image.
+/// Downscaled, cached thumbnail for a raster image or a video (JPEG when
+/// opaque, PNG with transparency).
 fn thumb(ctx: Arc<PluginCtx>) -> RouteHandler {
     bridged_route(move |req: Request| {
         let _ = &ctx;
@@ -605,40 +606,36 @@ fn thumb(ctx: Arc<PluginCtx>) -> RouteHandler {
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
-            let key = format!(
-                "{:016x}-{}-{mtime}-{size}",
-                fnv1a(rel.as_bytes()),
-                meta.len()
-            );
-            let cache_file = cache_dir.join(format!("{key}.png"));
+            let cache_file = cache_dir.join(fs_util::thumb_cache_name(&rel, meta.len(), mtime, size));
             if let Ok(cached) = tokio::fs::read(&cache_file).await {
-                return Ok(png_response(cached));
+                return Ok(image_response(cached));
             }
 
             let size_inner = size;
             let source = path.clone();
             // Images are decoded with photon-rs; videos get a real frame from
             // ffmpeg — one PNG, never a re-encode of the video itself.
-            let png = tokio::task::spawn_blocking(move || {
+            let thumb = tokio::task::spawn_blocking(move || {
                 if is_video {
-                    preview::video_thumbnail_png(&source, size_inner)
+                    preview::video_thumbnail(&source, size_inner)
                 } else {
                     let bytes = std::fs::read(&source)
                         .map_err(|e| AppError::Internal(format!("read: {e}")))?;
-                    preview::thumbnail_png(&bytes, size_inner)
+                    preview::thumbnail(&bytes, size_inner)
                 }
             })
             .await
             .map_err(|e| AppError::Internal(format!("thumbnail task: {e}")))??;
-            let _ = tokio::fs::write(&cache_file, &png).await;
-            Ok(png_response(png))
+            let _ = tokio::fs::write(&cache_file, &thumb).await;
+            Ok(image_response(thumb))
         }
     })
 }
 
-fn png_response(bytes: Vec<u8>) -> Response {
+/// A thumbnail or a frame, typed by its own bytes (JPEG or PNG).
+fn image_response(bytes: Vec<u8>) -> Response {
     Response::builder()
-        .header(CONTENT_TYPE, "image/png")
+        .header(CONTENT_TYPE, preview::image_mime(&bytes))
         .header(CONTENT_LENGTH, bytes.len().to_string())
         .body(Body::from(bytes))
         .unwrap_or_else(|_| AppError::Internal("response".into()).into_response())
@@ -684,20 +681,11 @@ fn video_frame(ctx: Arc<PluginCtx>) -> RouteHandler {
             let png = tokio::task::spawn_blocking(move || preview::video_frame_png(&path, at, size))
                 .await
                 .map_err(|e| AppError::Internal(format!("frame task: {e}")))??;
-            Ok(png_response(png))
+            Ok(image_response(png))
         }
     })
 }
 
-/// Stable 64-bit FNV-1a (used only for cache keys).
-fn fnv1a(bytes: &[u8]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for &b in bytes {
-        hash ^= b as u64;
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
-}
 
 fn download(ctx: Arc<PluginCtx>) -> RouteHandler {
     bridged_route(move |req: Request| {

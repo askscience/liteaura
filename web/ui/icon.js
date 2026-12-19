@@ -162,6 +162,22 @@ function prepare(el, size, label) {
   return el;
 }
 
+/* Ids inside an inlined SVG are global to the page: the Infinity folders all
+   name their gradients alike (linearGradient4171…), so every folder on screen
+   painted with the first one's colours. Each element gets its own suffix. */
+let scopeSeq = 0;
+export function scopeSvgIds(markup, suffix) {
+  if (!markup.includes(' id="')) return markup;
+  const ids = new Set();
+  for (const m of markup.matchAll(/\sid="([^"]+)"/g)) ids.add(m[1]);
+  if (!ids.size) return markup;
+  const scoped = (id) => (ids.has(id) ? `${id}${suffix}` : id);
+  return markup
+    .replace(/(\sid=")([^"]+)"/g, (_, head, id) => `${head}${scoped(id)}"`)
+    .replace(/url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g, (_, q, id) => `url(${q}#${scoped(id)}${q})`)
+    .replace(/((?:xlink:)?href=")#([^"]+)"/g, (_, head, id) => `${head}#${scoped(id)}"`);
+}
+
 /** Render (and remember) an icon's painter so it can be re-run on changes. */
 function paint(el, name) {
   if (el.dataset.iconName !== name) el.dataset.iconName = name;
@@ -176,7 +192,7 @@ function paint(el, name) {
     const markup = palette ? tintSvg(svg, palette) : svg;
     // Skipped only when this exact markup is still what the element holds.
     if (el._iconMarkup !== markup || !el.firstChild || el.firstChild !== el._iconNode) {
-      el.innerHTML = markup;
+      el.innerHTML = scopeSvgIds(markup, `-i${el._iconScope || (el._iconScope = ++scopeSeq)}`);
       el._iconMarkup = markup;
       el._iconNode = el.firstChild;
     }

@@ -187,5 +187,17 @@
   "plugin.files.widget.diskTitle": "{free} brīvi no {total}",
   "plugin.files.widget.openFiles": "Atvērt Failus",
   "plugin.files.widget.empty": "Nav nesenu failu",
-  "plugin.files.widget.unavailable": "Faili nav pieejami"
+  "plugin.files.widget.unavailable": "Faili nav pieejami",
+  "plugin.files.places.showNames": "Rādīt vietu nosaukumus",
+  "plugin.files.places.hideNames": "Paslēpt vietu nosaukumus",
+  "plugin.files.filter.label": "Rādīt",
+  "plugin.files.filter.all": "Viss",
+  "plugin.files.filter.photo": "Fotoattēli",
+  "plugin.files.filter.video": "Video",
+  "plugin.files.filter.doc": "Dokumenti",
+  "plugin.files.empty.filter": "Šeit nav nekā šāda",
+  "plugin.files.group.today": "Šodien",
+  "plugin.files.group.yesterday": "Vakar",
+  "plugin.files.group.week": "Šonedēļ",
+  "plugin.files.group.undated": "Bez datuma"
 }

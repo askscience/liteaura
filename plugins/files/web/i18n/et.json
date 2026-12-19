@@ -179,5 +179,17 @@
   "plugin.files.widget.diskTitle": "{free} vaba, kokku {total}",
   "plugin.files.widget.openFiles": "Ava Failid",
   "plugin.files.widget.empty": "Hiljutisi faile pole",
-  "plugin.files.widget.unavailable": "Failid pole saadaval"
+  "plugin.files.widget.unavailable": "Failid pole saadaval",
+  "plugin.files.places.showNames": "Näita kohtade nimesid",
+  "plugin.files.places.hideNames": "Peida kohtade nimed",
+  "plugin.files.filter.label": "Näita",
+  "plugin.files.filter.all": "Kõik",
+  "plugin.files.filter.photo": "Fotod",
+  "plugin.files.filter.video": "Videod",
+  "plugin.files.filter.doc": "Dokumendid",
+  "plugin.files.empty.filter": "Siin pole midagi sellist",
+  "plugin.files.group.today": "Täna",
+  "plugin.files.group.yesterday": "Eile",
+  "plugin.files.group.week": "Sel nädalal",
+  "plugin.files.group.undated": "Kuupäevata"
 }

@@ -356,6 +356,15 @@ const context = vm.createContext({
   setTileGlowFromUrl: async () => {},
   glowGradient: (a) => a,
   listReveal: (nodes) => { calls.reveals.push([...nodes].length); return Promise.resolve(); },
+  segmented: ({ value, className = '' } = {}) => {
+    const el = makeElement('div');
+    el.className = `ui-segmented ${className}`;
+    el.value = value;
+    el.setValue = (next) => { el.value = next; };
+    return el;
+  },
+  getActiveIconset: () => null,
+  ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
   // plugin-side core imports
   openContextMenu: (entries) => { const el = makeElement('div'); el.entries = entries; return el; },
   copyText: async () => true,
@@ -377,6 +386,8 @@ vm.runInContext(coreSource('ui/motion.js'), context);
 vm.runInContext(coreSource('js/resources.js'), context);
 vm.runInContext(coreSource('ui/backStack.js'), context);
 vm.runInContext(coreSource('ui/components/overlay.js'), context);
+// The gallery's layout maths, from the plugin's own module.
+vm.runInContext(readFileSync(join(here, 'gallery.js'), 'utf8').replace(/^export /gm, ''), context);
 
 const mod = new vm.SourceTextModule(moduleSource, { context });
 await mod.link(() => { throw new Error('unexpected import'); });
@@ -435,9 +446,16 @@ check('the listing rendered one entry per file',
   String(byClass(tile, 'files-entry').length));
 check('the loaded folder is revealed through the shared motion helper',
   calls.reveals.length === 1 && calls.reveals[0] === ENTRIES.length, JSON.stringify(calls.reveals));
-const metas = byClass(tile, 'files-grid-meta').map((el) => el.textContent);
-check('each grid entry carries its meta line',
-  metas[0] === '4 items' && metas[1] === 'png · 243 KB', JSON.stringify(metas));
+check('the gallery puts the subfolder on top and the files under their day',
+  byClass(tile, 'files-gallery-folders')[0]?.children.length === 1
+  && byClass(tile, 'files-gallery-day').length === 1
+  && byClass(byClass(tile, 'files-gallery-group')[0], 'files-entry').length === 3
+  && byClass(tile, 'files-gallery-row').length > 0,
+  `${byClass(tile, 'files-gallery-day').length} days`);
+const names = byClass(tile, 'files-gallery-name').map((el) => el.children[0]?.textContent);
+check('each gallery entry carries its name',
+  names.join(',') === 'Pictures,cover.png,holiday.mp4,notes.txt', JSON.stringify(names));
+check('the type filter sits in the header', !!byClass(tile, 'files-filter')[0]);
 const statusline = byClass(tile, 'files-statusline')[0];
 check('the status line counts the folder',
   statusline?.children[0]?.textContent === '4 items' && statusline?.children[1]?.textContent === '',

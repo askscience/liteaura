@@ -1,7 +1,9 @@
 /*
- * plugin.css: the Files window's archive browser (quick-look on a .zip,
- * .tar or .tar.gz). The window's base layout lives in web/css/tiles.css;
- * this sheet adds only the archive list. No .ui-* class is restyled.
+ * plugin.css: the Files window's gallery (the grid view), its places as a
+ * column of icons, and the archive browser (quick-look on a .zip, .tar or
+ * .tar.gz). The window's base layout lives in web/css/tiles.css; this sheet
+ * ships with the plugin, so an update brings its look along. No .ui-* class
+ * is restyled.
  */
 
 .files-archive {
@@ -88,3 +90,260 @@
 @container plugin-window (max-width: 560px) {
   .files-archive { padding: 12px 12px 72px; }
 }
+
+/* The places as a column of icons (the default): a label is the button's
+   tooltip, and the button at the foot shows the names again. */
+.files-sidebar { transition: width var(--motion-feedback) var(--motion-ease); }
+.files-rail-toggle {
+  flex: none;
+  align-self: flex-end;
+  margin: auto 10px 10px;
+  background: transparent;
+  color: var(--muted);
+}
+.files-rail-toggle:hover { color: var(--text); }
+.files-sidebar.is-rail { width: 64px; }
+.files-sidebar.is-rail .files-places { align-items: center; padding: 12px 0; }
+.files-sidebar.is-rail .files-place { width: 44px; height: 40px; padding: 0; justify-content: center; }
+.files-sidebar.is-rail .files-place-icon { color: var(--text-secondary); }
+.files-sidebar.is-rail .files-place.is-active .files-place-icon { color: var(--text); }
+.files-sidebar.is-rail .files-place-label,
+.files-sidebar.is-rail .files-place-eject { display: none; }
+.files-sidebar.is-rail .files-place--volume { padding: 0; }
+.files-sidebar.is-rail .files-place-open { justify-content: center; padding: 0; }
+.files-sidebar.is-rail .files-place-sep { width: 28px; margin: 6px auto; }
+.files-sidebar.is-rail .files-rail-toggle { align-self: center; margin: auto 0 10px; }
+
+/* The type filter: the shared segmented control, arranged only (its look
+   belongs to the library; on a phone it shows its icons alone). */
+/* The path reads like a title: the folder on screen in the text colour, its
+   parents a step back. A narrow header (a small window, a phone) names only
+   the folder on screen, whole: a tap on its name opens its parents and its
+   actions, so the chevron steps aside. */
+.files-header .files-path-crumb { font-size: 14px; color: var(--text-secondary, var(--muted)); }
+.files-header .files-path-crumb.is-current { color: var(--text); font-weight: 500; cursor: pointer; }
+.files-header .files-path-sep { font-size: 14px; padding: 0 5px; }
+.files-header.is-compact .files-path-crumb:not(.is-current),
+.files-header.is-compact .files-path-sep,
+.files-header.is-compact .files-path-menu { display: none; }
+.files-header.is-compact .files-path-crumb.is-current { max-width: none; font-size: 15px; padding: 0 6px; }
+/* A phone: Forward shows once there is somewhere to go, and the filter's
+   icons sit closer, so the folder's name keeps its room. */
+html[data-phone='1'] .files-header .files-icon-btn--forward.is-disabled { display: none; }
+html[data-phone='1'] .files-filter > button.has-icon { padding: 6px 7px; min-width: 38px; }
+
+.files-filter { flex: none; }
+/* Icons only, its names ride the tooltip: the path keeps the room. */
+.files-filter > button.has-icon > span:not(.ui-icon) { display: none; }
+
+/* ── Gallery ─────────────────────────────────────────────────
+   The grid view: subfolders as a row of big glyphs, then the files grouped
+   by date under a small mono heading. Pictures fill justified rows (the
+   sizes come from gallery.js, set inline); a group of mostly documents
+   names every item under its page or its glyph. No plates, no borders:
+   glyphs take theme ink only (a coloured icon set paints its own). */
+.files-content.is-gallery {
+  padding: 12px 22px 24px;
+  scrollbar-gutter: stable;
+}
+.files-gallery { display: flex; flex-direction: column; }
+.files-gallery-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+.files-content.is-narrow .files-gallery-folders {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 2px;
+  margin: 0 -4px 2px;
+  padding: 0 4px;
+}
+.files-content.is-narrow .files-gallery-folders::-webkit-scrollbar { display: none; }
+.files-gallery-day {
+  margin: 18px 0 9px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.files-gallery > .files-gallery-day:first-child { margin-top: 6px; }
+.files-gallery-row { display: flex; margin-bottom: 6px; }
+.files-gallery-row.has-captions { align-items: flex-start; margin-bottom: 16px; }
+.files-content.is-narrow .files-gallery-day { margin: 14px 6px 7px; }
+.files-content.is-narrow .files-gallery-row { margin-bottom: 3px; }
+.files-content.is-narrow .files-gallery-row.has-captions { margin-bottom: 10px; }
+
+.files-entry--gallery {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.files-entry--gallery.is-folder {
+  width: 104px;
+  padding: 6px 0 4px;
+  border-radius: var(--radius-sm, 10px);
+  transition: background var(--motion-feedback) var(--motion-ease);
+}
+.files-content.is-narrow .files-entry--gallery.is-folder { width: 84px; }
+.files-entry--gallery.is-folder:hover { background: var(--glass-hover); }
+.files-gallery-box {
+  position: relative;
+  flex: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* The thumbnail host of the old grid, without its box. */
+.files-thumb.files-gallery-thumb {
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  overflow: visible;
+}
+.files-entry--gallery.is-selected .files-thumb.files-gallery-thumb { background: transparent; }
+/* A picture fills its slot, corners rounded. */
+.files-entry--gallery.is-media .files-gallery-box {
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--files-box);
+}
+.files-content.is-narrow .files-entry--gallery.is-media .files-gallery-box { border-radius: 4px; }
+.files-entry--gallery.is-media .files-gallery-thumb { position: absolute; inset: 0; overflow: hidden; }
+.files-entry--gallery.is-media.is-selected .files-thumb:has(> .files-grid-img) { outline: none; }
+/* A page is a sheet of paper standing in the box. */
+.files-thumb.files-gallery-sheet {
+  flex: none;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg-elevated);
+  box-shadow: 0 1px 2px rgba(11, 11, 12, 0.10), 0 4px 14px rgba(11, 11, 12, 0.08);
+}
+.files-gallery-sheet.files-thumb--mini,
+.files-gallery-sheet.files-thumb--office { padding: 0; }
+.files-gallery-sheet .files-mini,
+.files-gallery-sheet .files-mini-page { border-radius: 0; }
+.files-gallery-sheet .files-mini { padding: 9px 10px; }
+/* The name of a picture rides its bottom edge under the pointer. */
+.files-gallery-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 22px 10px 7px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-feedback) var(--motion-ease);
+}
+.files-entry--gallery.is-video .files-gallery-cap { padding-right: 56px; }
+.files-entry--gallery:hover .files-gallery-cap { opacity: 1; }
+.files-gallery-dur {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  z-index: 1;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 500;
+  pointer-events: none;
+}
+/* Names under documents, glyphs and folders: two lines at most. A picture
+   in a captioned row keeps its shape and no name. */
+.files-gallery-name {
+  display: none;
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text);
+}
+.files-entry--gallery.has-caption .files-gallery-name,
+.files-entry--gallery.is-folder .files-gallery-name { display: block; }
+.files-entry--gallery.is-media .files-gallery-name { display: none; }
+.files-entry--gallery.is-folder .files-gallery-name { margin-top: 4px; }
+.files-content.is-narrow .files-gallery-name { font-size: 12px; margin-top: 6px; }
+.files-gallery-name > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 1px 6px;
+  border-radius: 6px;
+  transition: background var(--motion-feedback) var(--motion-ease), color var(--motion-feedback);
+}
+/* Selected, without relying on colour coding: the check, a ring round a
+   picture or a page, the name on the accent and the glyph in accent ink. */
+.files-entry--gallery .files-check { top: 8px; left: 8px; }
+.files-entry--gallery:not(.is-media) .files-check { top: 4px; left: calc(50% - 46px); }
+.files-entry--gallery.is-selected .files-check {
+  display: inline-flex;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+  box-shadow: 0 0 0 2px var(--bg-elevated);
+}
+.files-entry--gallery.is-media.is-selected .files-gallery-box,
+.files-entry--gallery.is-page.is-selected .files-gallery-sheet {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.files-content.is-narrow .files-entry--gallery.is-media.is-selected .files-gallery-box {
+  outline-width: 3px;
+  outline-offset: -3px;
+}
+.files-entry--gallery.is-selected .files-gallery-name > span { background: var(--accent); color: var(--accent-contrast, #fff); }
+.files-entry--gallery.is-selected .files-thumb.files-gallery-thumb { color: var(--accent); }
+.files-entry--gallery:focus-visible .files-thumb { outline: none; }
+.files-entry--gallery:focus-visible .files-gallery-box { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+/* A narrow window and a phone: the places are a strip of icons. */
+@container plugin-window (max-width: 560px) {
+  /* The strip is a row of icons, like the column it replaces. */
+  .files-sidebar.is-rail,
+  .files-sidebar { width: auto; }
+  .files-sidebar .files-places { align-items: center; padding: 4px 6px; }
+  .files-sidebar .files-place { width: 40px; height: 36px; padding: 0; justify-content: center; }
+  .files-sidebar .files-place-label,
+  .files-sidebar .files-place-eject,
+  .files-rail-toggle { display: none; }
+  .files-sidebar .files-place--volume { padding: 0; }
+  .files-sidebar .files-place-open { justify-content: center; padding: 0; }
+  .files-content.is-gallery { padding: 8px 4px 20px; }
+}
+html[data-phone='1'] .files-sidebar,
+html[data-phone='1'] .files-sidebar.is-rail { width: auto; }
+html[data-phone='1'] .files-sidebar .files-places { align-items: center; }
+html[data-phone='1'] .files-sidebar .files-place { width: 44px; height: 40px; padding: 0; justify-content: center; }
+html[data-phone='1'] .files-sidebar .files-place-label,
+html[data-phone='1'] .files-sidebar .files-place-eject,
+html[data-phone='1'] .files-rail-toggle { display: none; }
+html[data-phone='1'] .files-sidebar .files-place--volume { padding: 0; }
+html[data-phone='1'] .files-sidebar .files-place-open { justify-content: center; padding: 0; }
+html[data-phone='1'] .files-content.is-gallery { padding: 8px 3px 20px; }

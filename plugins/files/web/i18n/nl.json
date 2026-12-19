@@ -181,5 +181,17 @@
   "plugin.files.widget.diskTitle": "{free} vrij van {total}",
   "plugin.files.widget.openFiles": "Bestanden openen",
   "plugin.files.widget.empty": "Geen recente bestanden",
-  "plugin.files.widget.unavailable": "Bestanden niet beschikbaar"
+  "plugin.files.widget.unavailable": "Bestanden niet beschikbaar",
+  "plugin.files.places.showNames": "Namen van locaties tonen",
+  "plugin.files.places.hideNames": "Namen van locaties verbergen",
+  "plugin.files.filter.label": "Tonen",
+  "plugin.files.filter.all": "Alles",
+  "plugin.files.filter.photo": "Foto’s",
+  "plugin.files.filter.video": "Video’s",
+  "plugin.files.filter.doc": "Documenten",
+  "plugin.files.empty.filter": "Hier is niets van deze soort",
+  "plugin.files.group.today": "Vandaag",
+  "plugin.files.group.yesterday": "Gisteren",
+  "plugin.files.group.week": "Deze week",
+  "plugin.files.group.undated": "Zonder datum"
 }

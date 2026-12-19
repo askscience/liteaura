@@ -189,5 +189,17 @@
   "plugin.files.widget.diskTitle": "{free} libres sur {total}",
   "plugin.files.widget.openFiles": "Ouvrir Fichiers",
   "plugin.files.widget.empty": "Aucun fichier récent",
-  "plugin.files.widget.unavailable": "Fichiers indisponibles"
+  "plugin.files.widget.unavailable": "Fichiers indisponibles",
+  "plugin.files.places.showNames": "Afficher le nom des emplacements",
+  "plugin.files.places.hideNames": "Masquer le nom des emplacements",
+  "plugin.files.filter.label": "Afficher",
+  "plugin.files.filter.all": "Tout",
+  "plugin.files.filter.photo": "Photos",
+  "plugin.files.filter.video": "Vidéos",
+  "plugin.files.filter.doc": "Documents",
+  "plugin.files.empty.filter": "Rien de ce type ici",
+  "plugin.files.group.today": "Aujourd’hui",
+  "plugin.files.group.yesterday": "Hier",
+  "plugin.files.group.week": "Cette semaine",
+  "plugin.files.group.undated": "Sans date"
 }

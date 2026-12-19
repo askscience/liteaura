@@ -179,5 +179,17 @@
   "plugin.files.widget.diskTitle": "{free} ledigt av {total}",
   "plugin.files.widget.openFiles": "Öppna Filer",
   "plugin.files.widget.empty": "Inga senaste filer",
-  "plugin.files.widget.unavailable": "Filer är inte tillgängliga"
+  "plugin.files.widget.unavailable": "Filer är inte tillgängliga",
+  "plugin.files.places.showNames": "Visa platsernas namn",
+  "plugin.files.places.hideNames": "Dölj platsernas namn",
+  "plugin.files.filter.label": "Visa",
+  "plugin.files.filter.all": "Allt",
+  "plugin.files.filter.photo": "Foton",
+  "plugin.files.filter.video": "Videor",
+  "plugin.files.filter.doc": "Dokument",
+  "plugin.files.empty.filter": "Inget av det slaget här",
+  "plugin.files.group.today": "I dag",
+  "plugin.files.group.yesterday": "I går",
+  "plugin.files.group.week": "Den här veckan",
+  "plugin.files.group.undated": "Utan datum"
 }

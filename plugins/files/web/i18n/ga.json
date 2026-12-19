@@ -203,5 +203,17 @@
   "plugin.files.widget.diskTitle": "{free} saor as {total}",
   "plugin.files.widget.openFiles": "Oscail Comhaid",
   "plugin.files.widget.empty": "Níl aon chomhaid le déanaí",
-  "plugin.files.widget.unavailable": "Níl na comhaid ar fáil"
+  "plugin.files.widget.unavailable": "Níl na comhaid ar fáil",
+  "plugin.files.places.showNames": "Taispeáin ainmneacha na n-áiteanna",
+  "plugin.files.places.hideNames": "Folaigh ainmneacha na n-áiteanna",
+  "plugin.files.filter.label": "Taispeáin",
+  "plugin.files.filter.all": "Gach rud",
+  "plugin.files.filter.photo": "Grianghraif",
+  "plugin.files.filter.video": "Físeáin",
+  "plugin.files.filter.doc": "Doiciméid",
+  "plugin.files.empty.filter": "Níl aon rud den chineál seo anseo",
+  "plugin.files.group.today": "Inniu",
+  "plugin.files.group.yesterday": "Inné",
+  "plugin.files.group.week": "An tseachtain seo",
+  "plugin.files.group.undated": "Gan dáta"
 }

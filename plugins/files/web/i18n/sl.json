@@ -195,5 +195,17 @@
   "plugin.files.widget.diskTitle": "{free} prosto od {total}",
   "plugin.files.widget.openFiles": "Odpri Datoteke",
   "plugin.files.widget.empty": "Ni nedavnih datotek",
-  "plugin.files.widget.unavailable": "Datoteke niso na voljo"
+  "plugin.files.widget.unavailable": "Datoteke niso na voljo",
+  "plugin.files.places.showNames": "Pokaži imena mest",
+  "plugin.files.places.hideNames": "Skrij imena mest",
+  "plugin.files.filter.label": "Pokaži",
+  "plugin.files.filter.all": "Vse",
+  "plugin.files.filter.photo": "Fotografije",
+  "plugin.files.filter.video": "Videoposnetki",
+  "plugin.files.filter.doc": "Dokumenti",
+  "plugin.files.empty.filter": "Tu ni ničesar te vrste",
+  "plugin.files.group.today": "Danes",
+  "plugin.files.group.yesterday": "Včeraj",
+  "plugin.files.group.week": "Ta teden",
+  "plugin.files.group.undated": "Brez datuma"
 }

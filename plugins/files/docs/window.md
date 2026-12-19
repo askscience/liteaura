@@ -17,7 +17,13 @@ export default {
 ## Layout
 
 - A sidebar of classic places (Home, Trash, the XDG folders) and, below
-  them, the removable drives: each row opens its drive (mounting it first
+  them, the removable drives. It starts as a **rail** of icons (64px, each
+  place's name in its tooltip); the arrow at its foot opens it with the
+  names and closes it again, remembered in `localStorage` (`files.places`:
+  `open` or `rail`). With the base (monochrome) icon set each XDG folder
+  wears a glyph of its content (a monitor, a page, a download arrow, a note,
+  a picture, people, a file, a camera), since that set draws every folder
+  alike; a coloured set (Infinity) keeps its own folders. The drive rows each row opens its drive (mounting it first
   when needed) and carries an eject button. The breadcrumb of a drive starts
   at its name; Up stops at its root; deleting there is permanent and asked
   first; the drive on screen going away sends the window home. The app menu
@@ -27,9 +33,17 @@ export default {
 - The window bar (`data-window-bar`, merged with the title row by the tile
   manager), in the editorial style of the theme lab (`web/theme-lab/v4`):
   round-cornered grey square back/forward buttons, a plain breadcrumb
-  ("Home / Documents": ancestors muted and clickable, the current folder in
-  500 weight, a small chevron for the path actions — new folder, upload, copy
-  path, hidden files), the shared `searchBar` on the bar's grey plate
+  ("Home / Documents" at 14px: ancestors in the secondary text colour and
+  clickable, the current folder in the text colour at 500 weight; a click on
+  it, or on the small chevron beside it, opens the path actions — new
+  folder, upload, copy path, hidden files). While the bar is compact (a
+  window up to 700px, a phone) only the current folder is named, whole, at
+  15px: its parents head the path menu it opens, and the chevron steps
+  aside. On a phone Forward shows only once there is somewhere to go. Then
+  the **type filter**, a shared `segmented` of four icons (All, Photos,
+  Videos, Documents; the names in the tooltips): it keeps the folders and
+  shows only that kind of file (`matchesType` in `web/gallery.js`), with
+  "Nothing of this kind here" when nothing matches. Then the shared `searchBar` on the bar's grey plate
   ("Search files", up to 420px wide, as in every window; typing searches the whole home after two characters; Escape clears;
   Ctrl+F / Ctrl+L focus it), the grid/list switcher with its options chevron
   as one grey group, and the flat app menu (new folder, upload, shared links,
@@ -55,15 +69,30 @@ export default {
   and **Select** — in the app menu and the item menu — enters a selection
   mode where taps toggle entries, each wearing a check, until Done (the bar's
   check, or Escape). The quick look's arrows stay visible on touch.
-- **Grid view:** each entry is a rounded (12px) thumbnail box ~92px tall on the
-  theme's tile grey with the monochrome glyph centred — folders use the icon
-  catalog's `ui/folder*` names, which the Dusk/Ink themes override with their
-  monochrome folders — the name below (12.5px, 500, one line with an ellipsis)
-  and a mono uppercase meta line (`24 ITEMS`, `PDF · 2.4 MB`). Photos and video
-  posters fill the box (`object-fit: cover`, a slight zoom under the pointer);
-  PDFs show the top of page 1; text and Office files show a little sheet rising
-  out of the box. A selected entry's box turns the accent with the
-  accent-contrast glyph (a photo keeps its picture and wears an accent ring).
+- **Gallery (the grid view):** the subfolders first, as a row of large
+  glyphs without a box or border, their names under them. Then the files,
+  newest first, under a heading per day (mono, uppercase: "SUNDAY, AUGUST 9";
+  Today and Yesterday by name), or per Today / Yesterday / This week / month
+  when the folder holds more than 12 days spread over more than 45, or is
+  mostly documents (there what counts is how recent a file is). The maths is pure and
+  tested in [`web/gallery.js`](../web/gallery.js) (`galleryOrder`,
+  `groupByDate`, `layoutGroup`, `metrics`):
+  - a group that is mostly pictures is laid out as **justified rows**: photos
+    and videos at their own proportions (the `w`/`h` the listing reports),
+    every full row exactly the content's width, 178px target height (118px
+    under 560px), 6px gaps (3px); a picture has no caption, its name rides
+    its bottom edge under the pointer; a video wears its duration
+    (`/video-info`, cached per file);
+  - pages (PDF, text, Office, slides) ride along in those rows as sheets of
+    paper with their first page; a group that is mostly documents is a
+    captioned row instead, each page at its own shape over its name (two
+    lines at most); files with no preview are a large glyph without a box,
+    in a captioned row at the end of the group;
+  - the layout follows the window's width (`ResizeObserver`, one pass per
+    frame), and thumbnails load as they scroll in (`IntersectionObserver`),
+    at 512px on a dense screen and 320px otherwise;
+  - a selected item wears an accent ring and a check badge, its name an
+    accent pill (a glyph turns the accent).
 - **List view:** Name / Size / Modified columns (click to sort) with mono
   uppercase headers and meta; each row's glyph sits in a small grey box that
   turns the accent when selected.
@@ -76,7 +105,10 @@ export default {
   re-renders for a selection, sort or view switch do not animate.
 - Styling lives in core CSS — the *Files plugin window* section of
   [`web/css/tiles.css`](../../../web/css/tiles.css) — from theme tokens only
-  (the `--ed-*` skin tokens with generic fallbacks). The shell's file picker
+  (the `--ed-*` skin tokens with generic fallbacks). What came with the
+  gallery (the rail, the path and filter in the bar, the gallery itself)
+  lives in the plugin's own [`web/plugin.css`](../web/plugin.css), so it
+  ships with the plugin rather than with a LiteAura release. The shell's file picker
   (`web/js/filePicker.js`) has its own self-contained `file-picker-*` styles in
   `web/css/plugins.css`, since the Files variables only exist in this window.
 - **Double-click** opens a file: known types open in their owning app
@@ -167,10 +199,22 @@ a `file_*` assistant action. No settings.
 
 ## Thumbnails & previews
 
-- Images: server-cached PNG via `photon-rs`.
+- Images: resized on the server and cached under `.cache/shiny/thumbnails`
+  (the name carries the file's size, mtime and the thumbnail size). An
+  opaque picture is stored as JPEG (quality 82), one with transparency as
+  PNG; the response's type comes from the bytes. On eight phone photos the
+  512px thumbnails went from 284 KB to 41 KB each (-86%).
+- Listings (`/list`, `/search`, `/recent`) give each picture its `w`/`h`
+  (read from the image header) and each video its own once its thumbnail is
+  cached, so the gallery lays rows out before any thumbnail arrives; the
+  sizes are kept in memory per file (path, size, mtime), up to 4000 per
+  listing, read four at a time.
 - PDFs: vendored PDF.js.
 - Video: server-side `ffmpeg` frame extraction — the **same frame appears on
   macOS and Linux**, rather than relying on a host `<video>`/QuickTime decode.
+  The thumbnail is a JPEG that keeps the video's shape inside the size (a
+  portrait video is 288x512, not 512x910); the poster and scrub frames stay
+  PNG.
 - Text: a short text mini.
 
 ## Development

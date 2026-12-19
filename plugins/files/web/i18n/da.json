@@ -179,5 +179,17 @@
   "plugin.files.widget.diskTitle": "{free} ledig af {total}",
   "plugin.files.widget.openFiles": "Åbn Filer",
   "plugin.files.widget.empty": "Ingen seneste filer",
-  "plugin.files.widget.unavailable": "Filer er ikke tilgængelige"
+  "plugin.files.widget.unavailable": "Filer er ikke tilgængelige",
+  "plugin.files.places.showNames": "Vis stedernes navne",
+  "plugin.files.places.hideNames": "Skjul stedernes navne",
+  "plugin.files.filter.label": "Vis",
+  "plugin.files.filter.all": "Alt",
+  "plugin.files.filter.photo": "Fotos",
+  "plugin.files.filter.video": "Videoer",
+  "plugin.files.filter.doc": "Dokumenter",
+  "plugin.files.empty.filter": "Intet af den slags her",
+  "plugin.files.group.today": "I dag",
+  "plugin.files.group.yesterday": "I går",
+  "plugin.files.group.week": "Denne uge",
+  "plugin.files.group.undated": "Uden dato"
 }

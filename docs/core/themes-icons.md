@@ -92,11 +92,11 @@ identity glyph come from this chain. Browse the catalog in
 The user picks the set in *Settings → Appearance → Icon set* (stored globally,
 like the theme):
 
-- **Infinity** (default, coloured) — curated from the GPL-3.0
+- **Infinity** (coloured) — curated from the GPL-3.0
   [Infinity icon theme](https://github.com/rogts/infinity-icon-theme), a
   Breeze-derived KDE theme. Light/dark artwork follows the active theme's mode
   automatically.
-- **Slot-Beauty** (monochrome) — the KDE
+- **Slot-Beauty** (monochrome, the default) — the KDE
   [Slot-Beauty](https://github.com/L4ki/Slot-Plasma-Themes) line set the app
   was originally built on; this is the base `/ui/icons/` catalog.
 
@@ -116,6 +116,14 @@ accent live.
 
 Sets and themes therefore only carry the glyphs they draw differently; the
 base catalog guarantees every name always resolves.
+
+An icon is inlined as SVG markup, so the ids it defines (gradients, masks,
+clip paths) live in the page's one id space. Many glyphs of a set reuse the
+same ids (every Infinity folder names its gradients alike), and a page with
+several of them painted each one with the first one's colours. `icon.js`
+therefore suffixes every id an icon defines, and the `url(#…)`/`href="#…"`
+references to it, per element (`scopeSvgIds`); the cached markup stays
+unscoped.
 
 Use it in JS:
 

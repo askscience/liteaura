@@ -225,8 +225,18 @@ pub fn video_duration_secs(path: &Path) -> Option<f64> {
     text.trim().parse::<f64>().ok().filter(|d| d.is_finite() && *d > 0.0)
 }
 
-/// One frame as PNG, at `at` seconds (or the first frame when `None`).
-fn run_frame(path: &Path, at: Option<f64>, max: u32) -> Result<Vec<u8>, AppError> {
+/// How a video frame is fitted and encoded.
+#[derive(Clone, Copy)]
+enum Frame {
+    /// A grid thumbnail: JPEG, the long edge at most `max` (a portrait clip
+    /// stays as small as a landscape one).
+    Thumb,
+    /// The player's poster and scrub preview: PNG, the width at most `max`.
+    Poster,
+}
+
+/// One frame at `at` seconds (or the first frame when `None`).
+fn run_frame(path: &Path, at: Option<f64>, max: u32, frame: Frame) -> Result<Vec<u8>, AppError> {
     let mut cmd = Command::new(ffmpeg_bin());
     cmd.args(["-hide_banner", "-loglevel", "error", "-an", "-sn"]);
     if let Some(t) = at {
@@ -238,14 +248,22 @@ fn run_frame(path: &Path, at: Option<f64>, max: u32) -> Result<Vec<u8>, AppError
             "-frames:v",
             "1",
             "-vf",
-            // `-2` keeps the width even; `min(iw,…)` never upscales.
-            &format!("scale='min(iw,{max})':-2"),
+            &match frame {
+                // Never upscales; the long edge fits `max`.
+                Frame::Thumb => format!(
+                    "scale='min(iw,{max})':'min(ih,{max})':force_original_aspect_ratio=decrease"
+                ),
+                // `-2` keeps the width even; `min(iw,…)` never upscales.
+                Frame::Poster => format!("scale='min(iw,{max})':-2"),
+            },
             "-f",
             "image2pipe",
-            "-vcodec",
-            "png",
-            "pipe:1",
         ]);
+    match frame {
+        // A video frame is opaque: JPEG is a fraction of the PNG's bytes.
+        Frame::Thumb => cmd.args(["-vcodec", "mjpeg", "-q:v", "4", "pipe:1"]),
+        Frame::Poster => cmd.args(["-vcodec", "png", "pipe:1"]),
+    };
     match run_tool(&mut cmd) {
         Ok((true, out)) if !out.is_empty() => Ok(out),
         Ok(_) => Err(AppError::BadRequest("could not extract a video frame".into())),
@@ -256,22 +274,22 @@ fn run_frame(path: &Path, at: Option<f64>, max: u32) -> Result<Vec<u8>, AppError
     }
 }
 
-/// A representative frame near 10% of the video, falling back to the first
-/// frame for clips too short to seek into.
-pub fn video_thumbnail_png(path: &Path, max: u32) -> Result<Vec<u8>, AppError> {
+/// A representative frame near 10% of the video as JPEG, falling back to the
+/// first frame for clips too short to seek into.
+pub fn video_thumbnail(path: &Path, max: u32) -> Result<Vec<u8>, AppError> {
     let max = max.clamp(32, 1024);
     let at = video_duration_secs(path)
         .map(|d| (d * 0.1).min(5.0))
         .filter(|t| *t > 0.05);
-    match run_frame(path, at, max) {
-        Ok(png) => Ok(png),
-        Err(_) => run_frame(path, None, max),
+    match run_frame(path, at, max, Frame::Thumb) {
+        Ok(jpeg) => Ok(jpeg),
+        Err(_) => run_frame(path, None, max, Frame::Thumb),
     }
 }
 
 /// One frame at an explicit timestamp (used for poster/scrub requests).
 pub fn video_frame_png(path: &Path, at: f64, max: u32) -> Result<Vec<u8>, AppError> {
-    run_frame(path, Some(at.max(0.0)), max.clamp(32, 1024))
+    run_frame(path, Some(at.max(0.0)), max.clamp(32, 1024), Frame::Poster)
 }
 
 /// `ffprobe` metadata as JSON: duration, dimensions and stream codecs.
@@ -337,9 +355,11 @@ fn declared_dimensions(bytes: &[u8]) -> Result<(u32, u32), AppError> {
         .map_err(|e| AppError::BadRequest(format!("cannot decode image: {e}")))
 }
 
-/// Downscale image bytes to a PNG no larger than `max` on its long edge.
-/// Returns `Err` when the bytes are not a decodable raster image.
-pub fn thumbnail_png(bytes: &[u8], max: u32) -> Result<Vec<u8>, AppError> {
+/// Downscale image bytes to a thumbnail no larger than `max` on its long
+/// edge: JPEG for an opaque picture (a photo is a fraction of its PNG's
+/// bytes), PNG when it has transparency. Returns `Err` when the bytes are not
+/// a decodable raster image.
+pub fn thumbnail(bytes: &[u8], max: u32) -> Result<Vec<u8>, AppError> {
     // Reject absurd declared dimensions before the decoder allocates the full
     // pixel buffer (a hostile 32 MiB file can declare a 100k × 100k canvas).
     const MAX_SOURCE_DIM: u32 = 8192;
@@ -370,5 +390,37 @@ pub fn thumbnail_png(bytes: &[u8], max: u32) -> Result<Vec<u8>, AppError> {
             photon_rs::transform::SamplingFilter::Lanczos3,
         );
     }
-    Ok(img.get_bytes())
+    let rgba = img.get_raw_pixels();
+    if rgba.chunks_exact(4).any(|px| px[3] != 255) {
+        return Ok(img.get_bytes());
+    }
+    let rgb: Vec<u8> = rgba.chunks_exact(4).flat_map(|px| [px[0], px[1], px[2]]).collect();
+    let mut out = Vec::with_capacity(rgb.len() / 8);
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, THUMB_JPEG_QUALITY)
+        .encode(&rgb, img.get_width(), img.get_height(), image::ColorType::Rgb8)
+        .map_err(|e| AppError::Internal(format!("thumbnail encode: {e}")))?;
+    Ok(out)
+}
+
+/// JPEG quality of the grid thumbnails: no visible loss at their size.
+const THUMB_JPEG_QUALITY: u8 = 82;
+
+/// The content type of a thumbnail's bytes (JPEG or PNG).
+pub fn image_mime(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(&[0xFF, 0xD8]) {
+        "image/jpeg"
+    } else {
+        "image/png"
+    }
+}
+
+/// Pixel size of a raster image from its header, without decoding it.
+pub fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
+    let (w, h) = image::io::Reader::open(path)
+        .ok()?
+        .with_guessed_format()
+        .ok()?
+        .into_dimensions()
+        .ok()?;
+    (w > 0 && h > 0).then_some((w, h))
 }

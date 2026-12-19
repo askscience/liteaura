@@ -3,7 +3,7 @@
 //! filesystem I/O through `tokio::fs` — the plugin owns no database.
 
 use futures::StreamExt;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -301,6 +301,122 @@ pub async fn entry_json(home: &Path, path: &Path) -> Option<Value> {
     }))
 }
 
+/// The cache file name of a thumbnail: the path, the file's size and mtime
+/// and the asked size, so an edited file never shows a stale picture. `j`
+/// marks the JPEG generation (older PNG thumbnails are simply not reused).
+pub fn thumb_cache_name(rel: &str, len: u64, mtime: u64, size: u32) -> String {
+    format!("{:016x}-{len}-{mtime}-{size}-j", fnv1a(rel.as_bytes()))
+}
+
+/// Stable 64-bit FNV-1a (used only for cache keys).
+fn fnv1a(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+/// The thumbnail sizes the window asks for; a video's shape is read from
+/// whichever of them is already cached.
+const THUMB_SIZES: [u32; 2] = [512, 320];
+
+/// How many pictures of one listing get their size read. Past this the
+/// window falls back to a default shape (a folder of tens of thousands of
+/// photos still opens at once).
+const MAX_MEDIA_DIMS: usize = 4000;
+
+/// Picture sizes already read, by path, size and mtime: opening a folder
+/// again reads no headers.
+fn dims_cache() -> &'static Mutex<HashMap<(PathBuf, u64, i64), (u32, u32)>> {
+    static CACHE: OnceLock<Mutex<HashMap<(PathBuf, u64, i64), (u32, u32)>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// One picture of a listing: its index, file, size, mtime and, for a video,
+/// the path its thumbnail is cached under.
+type DimsJob = (usize, PathBuf, u64, i64, Option<String>);
+
+fn read_dims(chunk: Vec<DimsJob>, thumbs: &Path) -> Vec<(usize, (u32, u32))> {
+    let mut out = Vec::with_capacity(chunk.len());
+    for (idx, path, len, mtime, video_rel) in chunk {
+        let key = (path.clone(), len, mtime);
+        let cached = dims_cache().lock().ok().and_then(|c| c.get(&key).copied());
+        let dims = cached.or_else(|| match &video_rel {
+            None => preview::image_dimensions(&path),
+            Some(rel) => THUMB_SIZES.iter().find_map(|&size| {
+                let name = thumb_cache_name(rel, len, mtime.max(0) as u64, size);
+                preview::image_dimensions(&thumbs.join(name))
+            }),
+        });
+        let Some(d) = dims else { continue };
+        if cached.is_none() {
+            if let Ok(mut c) = dims_cache().lock() {
+                if c.len() > 200_000 {
+                    c.clear();
+                }
+                c.insert(key, d);
+            }
+        }
+        out.push((idx, d));
+    }
+    out
+}
+
+/// Add `w` and `h` (pixels) to the pictures of a listing, so the gallery lays
+/// out justified rows before a single thumbnail has loaded. A photo's size
+/// comes from its header (no decode); a video's from its cached thumbnail,
+/// once there is one (an ffprobe per clip would slow the listing down).
+/// `paths[i]` is the file of `entries[i]`.
+pub async fn add_media_dims(home: &Path, entries: &mut [Value], paths: &[PathBuf]) {
+    let thumbs = thumbs_dir(home);
+    let mut jobs: Vec<DimsJob> = Vec::new();
+    for (idx, (e, path)) in entries.iter().zip(paths).enumerate() {
+        if jobs.len() >= MAX_MEDIA_DIMS {
+            break;
+        }
+        let flag = |k: &str| e.get(k).and_then(Value::as_bool).unwrap_or(false);
+        let (image, video) = (flag("is_image"), flag("is_video"));
+        if !image && !video {
+            continue;
+        }
+        let Some(rel) = e.get("path").and_then(Value::as_str) else { continue };
+        if image && !preview::is_thumbnailable_image(path) {
+            continue;
+        }
+        let len = e.get("size").and_then(Value::as_u64).unwrap_or(0);
+        let mtime = e.get("modified").and_then(Value::as_i64).unwrap_or(0);
+        jobs.push((idx, path.clone(), len, mtime, video.then(|| rel.to_string())));
+    }
+    if jobs.is_empty() {
+        return;
+    }
+    // A few blocking workers, 64 files each: header reads are small and many.
+    let mut chunks = jobs.chunks(64).map(<[DimsJob]>::to_vec).collect::<Vec<_>>().into_iter();
+    let mut set = tokio::task::JoinSet::new();
+    for chunk in chunks.by_ref().take(4) {
+        let thumbs = thumbs.clone();
+        set.spawn_blocking(move || read_dims(chunk, &thumbs));
+    }
+    let mut found = Vec::new();
+    while let Some(res) = set.join_next().await {
+        if let Ok(part) = res {
+            found.extend(part);
+        }
+        if let Some(chunk) = chunks.next() {
+            let thumbs = thumbs.clone();
+            set.spawn_blocking(move || read_dims(chunk, &thumbs));
+        }
+    }
+    for (idx, (w, h)) in found {
+        if let Some(obj) = entries.get_mut(idx).and_then(Value::as_object_mut) {
+            obj.insert("w".into(), json!(w));
+            obj.insert("h".into(), json!(h));
+        }
+    }
+}
+
 /// Immediate child count for a directory (capped). Powers GNOME's "N items".
 pub async fn dir_count(path: &Path) -> u64 {
     let mut n = 0u64;
@@ -323,6 +439,7 @@ const MAX_DIR_COUNTS: usize = 24;
 /// List a directory, folders first then case-insensitive by name.
 pub async fn list_dir(home: &Path, dir: &Path) -> Result<Vec<Value>, AppError> {
     let mut entries: Vec<Value> = Vec::new();
+    let mut paths: Vec<PathBuf> = Vec::new();
     let mut dirs: Vec<(usize, PathBuf)> = Vec::new();
     let mut rd = tokio::fs::read_dir(dir).await?;
     while let Some(entry) = rd.next_entry().await? {
@@ -330,9 +447,10 @@ pub async fn list_dir(home: &Path, dir: &Path) -> Result<Vec<Value>, AppError> {
         let is_dir = entry.file_type().await.map(|t| t.is_dir()).unwrap_or(false);
         if let Some(v) = entry_json(home, &path).await {
             if is_dir {
-                dirs.push((entries.len(), path));
+                dirs.push((entries.len(), path.clone()));
             }
             entries.push(v);
+            paths.push(path);
         }
     }
 
@@ -349,6 +467,8 @@ pub async fn list_dir(home: &Path, dir: &Path) -> Result<Vec<Value>, AppError> {
             obj.insert("count".into(), json!(count));
         }
     }
+
+    add_media_dims(home, &mut entries, &paths).await;
 
     entries.sort_by(|a, b| {
         let ad = a.get("kind").and_then(|k| k.as_str()) == Some("dir");
@@ -516,6 +636,7 @@ pub async fn search(
     const MAX_NODES: usize = 50_000;
     let needle = query.to_lowercase();
     let mut out: Vec<Value> = Vec::new();
+    let mut paths: Vec<PathBuf> = Vec::new();
     // Breadth first, so `~/Documents/x` is found before the walk spends its
     // node budget inside a source tree; a depth-first walk of a real home ran
     // out in `~/.cache` or a repo and missed a document one level down.
@@ -541,6 +662,7 @@ pub async fn search(
             if name.to_lowercase().contains(&needle) {
                 if let Some(v) = entry_json(home, &path).await {
                     out.push(v);
+                    paths.push(path.clone());
                 }
                 if out.len() >= limit {
                     break;
@@ -558,6 +680,7 @@ pub async fn search(
             }
         }
     }
+    add_media_dims(home, &mut out, &paths).await;
     Ok(out)
 }
 
@@ -631,11 +754,14 @@ pub async fn recent(home: &Path, limit: usize) -> Result<Vec<Value>, AppError> {
 
     found.sort_by(|a, b| b.0.cmp(&a.0));
     let mut out = Vec::with_capacity(limit.min(found.len()));
+    let mut paths = Vec::with_capacity(out.capacity());
     for (_, path) in found.into_iter().take(limit) {
         if let Some(v) = entry_json(home, &path).await {
             out.push(v);
+            paths.push(path);
         }
     }
+    add_media_dims(home, &mut out, &paths).await;
     Ok(out)
 }
 

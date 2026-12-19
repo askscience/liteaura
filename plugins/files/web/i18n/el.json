@@ -179,5 +179,17 @@
   "plugin.files.widget.diskTitle": "{free} ελεύθερα από {total}",
   "plugin.files.widget.openFiles": "Άνοιγμα Αρχείων",
   "plugin.files.widget.empty": "Δεν υπάρχουν πρόσφατα αρχεία",
-  "plugin.files.widget.unavailable": "Τα αρχεία δεν είναι διαθέσιμα"
+  "plugin.files.widget.unavailable": "Τα αρχεία δεν είναι διαθέσιμα",
+  "plugin.files.places.showNames": "Εμφάνιση των ονομάτων των τοποθεσιών",
+  "plugin.files.places.hideNames": "Απόκρυψη των ονομάτων των τοποθεσιών",
+  "plugin.files.filter.label": "Εμφάνιση",
+  "plugin.files.filter.all": "Όλα",
+  "plugin.files.filter.photo": "Φωτογραφίες",
+  "plugin.files.filter.video": "Βίντεο",
+  "plugin.files.filter.doc": "Έγγραφα",
+  "plugin.files.empty.filter": "Δεν υπάρχει τίποτα τέτοιο εδώ",
+  "plugin.files.group.today": "Σήμερα",
+  "plugin.files.group.yesterday": "Χθες",
+  "plugin.files.group.week": "Αυτή την εβδομάδα",
+  "plugin.files.group.undated": "Χωρίς ημερομηνία"
 }

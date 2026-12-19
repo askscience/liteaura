@@ -203,5 +203,17 @@
   "plugin.files.widget.diskTitle": "{free} ħielsa minn {total}",
   "plugin.files.widget.openFiles": "Iftaħ il-Fajls",
   "plugin.files.widget.empty": "L-ebda fajl riċenti",
-  "plugin.files.widget.unavailable": "Il-fajls mhumiex disponibbli"
+  "plugin.files.widget.unavailable": "Il-fajls mhumiex disponibbli",
+  "plugin.files.places.showNames": "Uri l-ismijiet tal-postijiet",
+  "plugin.files.places.hideNames": "Aħbi l-ismijiet tal-postijiet",
+  "plugin.files.filter.label": "Uri",
+  "plugin.files.filter.all": "Kollox",
+  "plugin.files.filter.photo": "Ritratti",
+  "plugin.files.filter.video": "Vidjows",
+  "plugin.files.filter.doc": "Dokumenti",
+  "plugin.files.empty.filter": "M’hemm xejn minn dan it-tip hawn",
+  "plugin.files.group.today": "Illum",
+  "plugin.files.group.yesterday": "Ilbieraħ",
+  "plugin.files.group.week": "Din il-ġimgħa",
+  "plugin.files.group.undated": "Bla data"
 }

@@ -195,5 +195,17 @@
   "plugin.files.widget.diskTitle": "{free} volno z {total}",
   "plugin.files.widget.openFiles": "Otevřít Soubory",
   "plugin.files.widget.empty": "Žádné nedávné soubory",
-  "plugin.files.widget.unavailable": "Soubory nejsou k dispozici"
+  "plugin.files.widget.unavailable": "Soubory nejsou k dispozici",
+  "plugin.files.places.showNames": "Zobrazit názvy míst",
+  "plugin.files.places.hideNames": "Skrýt názvy míst",
+  "plugin.files.filter.label": "Zobrazit",
+  "plugin.files.filter.all": "Vše",
+  "plugin.files.filter.photo": "Fotky",
+  "plugin.files.filter.video": "Videa",
+  "plugin.files.filter.doc": "Dokumenty",
+  "plugin.files.empty.filter": "Nic takového tu není",
+  "plugin.files.group.today": "Dnes",
+  "plugin.files.group.yesterday": "Včera",
+  "plugin.files.group.week": "Tento týden",
+  "plugin.files.group.undated": "Bez data"
 }

@@ -1,21 +1,26 @@
 import {
   searchBar, confirmDialog, promptDialog, slider as uiSlider, toolbar, toolButton,
   controlButton, icon, setIcon, iconButton, button, emptyState, toast, notify, modal, setTileGlow,
-  setTileGlowFromUrl, glowGradient, listReveal,
+  setTileGlowFromUrl, glowGradient, listReveal, segmented, getActiveIconset,
 } from '../../ui/index.js';
+import {
+  itemKind, aspectOf, matchesType, galleryOrder, groupByDate, layoutGroup, metrics, formatDuration,
+} from './gallery.js';
 
 /**
  * files.js — the Files plugin's window (GNOME Files / Nautilus style).
  *
- * Layout: the window bar (square back/forward buttons, a plain breadcrumb,
- * a search field, a grid/list switcher and the app menu — merged with the
- * window's title row by the tile manager), a full-height Places sidebar
- * (a horizontal strip above the content in a narrow window or on a phone), a
- * grid of rounded thumbnail boxes with a name and a small meta line, or a
- * column list, a Sushi-style Space quick-look, a status line along the
- * bottom edge (item count · selection) and, on a phone, a thumb row with
- * New folder and Upload. Lazy thumbnails (server PNG / PDF.js / video frame /
- * text mini) and AI wiring (`file_*` outcomes) work as before.
+ * Layout: the window bar (square back/forward buttons, a plain breadcrumb —
+ * only the folder on screen while the bar is compact —, a type filter, a
+ * search field, a grid/list switcher and the app menu — merged with the
+ * window's title row by the tile manager), a Places rail that opens with the
+ * names (a horizontal strip above the content in a narrow window or on a
+ * phone), the gallery (subfolders on top, then the files per day: photos and
+ * videos in justified rows, documents as pages; the maths in gallery.js) or
+ * a column list, a Sushi-style Space quick-look and a status line along the
+ * bottom edge (item count · selection). Lazy thumbnails (server JPEG/PNG,
+ * PDF.js, video frame, text mini) and AI wiring (`file_*` outcomes) work as
+ * before.
  *
  * Devices: removable drives (USB sticks, SD cards) are listed under the
  * places with an eject button. A mounted drive is browsed as `@volumes/<id>/…`
@@ -94,6 +99,16 @@ let volumesInfo = { can_mount: false, automount: true };
 /** Folders the user pinned to the sidebar (`GET /api/files/bookmarks`). */
 let userBookmarks = [];
 let shownCount = 0;      // entries on screen, for the status line
+/** The bar's type filter: 'all' | 'photo' | 'video' | 'doc' (for this window). */
+let typeFilter = 'all';
+let filterEl = null;
+let railToggle = null;
+/** The places as a narrow column of icons (the default) or with their names. */
+let railOpen = localStorage.getItem('files.places') === 'open';
+/** The gallery on screen, kept to lay it out again when the window is resized. */
+let gallery = null;
+let resizeObserver = null;
+let layoutFrame = 0;
 let revealNext = false;  // the next render follows a folder load: reveal it
 
 const textCache = new Map();   // rel -> Promise<string>
@@ -139,6 +154,22 @@ const SPECIAL_FOLDERS = {
 };
 function folderIconFor(name) {
   return SPECIAL_FOLDERS[String(name || '').toLowerCase()] || 'ui/folder';
+}
+/* The monochrome base set draws every special folder as the same folder, so
+   the places name theirs by their content instead (a column of icons must
+   tell them apart without labels). A coloured set keeps its folders. */
+const CONTENT_GLYPHS = {
+  'ui/folder-desktop': 'ui/monitor',
+  'ui/folder-documents': 'ui/doc',
+  'ui/folder-downloads': 'ui/download',
+  'ui/folder-music': 'ui/music',
+  'ui/folder-pictures': 'ui/image',
+  'ui/folder-public': 'ui/users',
+  'ui/folder-templates': 'ui/file',
+  'ui/folder-videos': 'ui/video',
+};
+function placeIcon(name) {
+  return getActiveIconset() ? name : (CONTENT_GLYPHS[name] || name);
 }
 
 /* ── API ────────────────────────────────────────────────────── */
@@ -269,7 +300,10 @@ function entryIcon(entry) {
   return 'ui/file';
 }
 function visibleEntries() {
-  const list = entries.filter((e) => showHidden || !e.hidden);
+  const list = entries.filter((e) => (showHidden || !e.hidden)
+    && (e.kind === 'dir' || matchesType(e, typeFilter)));
+  // The gallery groups by date: folders by name, then files newest first.
+  if (view === 'grid') return galleryOrder(list);
   // Recent keeps the server's newest-first order.
   if (isRecent(cwd) && !searchMode) return list;
   return sortEntries(list);
@@ -337,16 +371,22 @@ function thumbIcon(host, entry) {
   host.innerHTML = '';
   host.classList.remove('files-thumb--mini');
   host.classList.add('files-thumb--icon');
-  const ic = icon(entryIcon(entry), { size: 24 });
+  // A gallery box asks for its glyph at the size of the box.
+  const ic = icon(entryIcon(entry), { size: Number(host.dataset.glyph) || 24 });
   host.appendChild(ic);
 }
-function imageThumb(host, entry) {
+/** Thumbnail size for the gallery: sharp on a dense screen, light otherwise
+ *  (the two sizes the server caches, see fs_util::THUMB_SIZES). */
+function galleryThumbSize() {
+  return (window.devicePixelRatio || 1) >= 1.5 ? 512 : 320;
+}
+function imageThumb(host, entry, size = 320) {
   const img = document.createElement('img');
   img.className = 'files-grid-img';
   img.alt = '';
   img.decoding = 'async';
   img.loading = 'lazy';
-  img.src = thumbUrl(entry.path, 320);
+  img.src = thumbUrl(entry.path, size);
   img.addEventListener('error', () => {
     if (img.dataset.fallback) { thumbIcon(host, entry); return; }
     img.dataset.fallback = '1';
@@ -377,7 +417,7 @@ async function cachedThumb(host, entry, producer) {
  * ffmpeg decodes one still frame on every platform; the video itself is streamed
  * untouched from `/raw`.
  */
-function videoThumb(host, entry) {
+function videoThumb(host, entry, size = 320) {
   host.innerHTML = '';
   host.classList.remove('files-thumb--icon');
   const img = document.createElement('img');
@@ -385,7 +425,7 @@ function videoThumb(host, entry) {
   img.alt = '';
   img.loading = 'lazy';
   img.decoding = 'async';
-  img.src = thumbUrl(entry.path, 320);
+  img.src = thumbUrl(entry.path, size);
   img.addEventListener('error', () => { thumbIcon(host, entry); });
   host.appendChild(img);
   const badge = document.createElement('span');
@@ -542,6 +582,30 @@ function buildSidebar() {
   placesEl.className = 'files-places';
   renderPlaces();
   sidebarEl.appendChild(placesEl);
+
+  // The places fold into a column of icons; the button at the foot shows
+  // their names again (and folds them back).
+  railToggle = iconBtn('ui/chevron-right', '', toggleRail);
+  railToggle.classList.add('files-rail-toggle');
+  sidebarEl.appendChild(railToggle);
+  syncRail();
+}
+
+function syncRail() {
+  if (!sidebarEl) return;
+  sidebarEl.classList.toggle('is-rail', !railOpen);
+  const label = railOpen
+    ? t('plugin.files.places.hideNames', null, 'Hide the names of places')
+    : t('plugin.files.places.showNames', null, 'Show the names of places');
+  railToggle.title = label;
+  railToggle.setAttribute('aria-label', label);
+  void setIcon(railToggle.querySelector('.ui-icon') || railToggle, railOpen ? 'ui/chevron-left' : 'ui/chevron-right', { size: 16 });
+}
+
+function toggleRail() {
+  railOpen = !railOpen;
+  localStorage.setItem('files.places', railOpen ? 'open' : 'rail');
+  syncRail();
 }
 
 function renderPlaces() {
@@ -553,9 +617,10 @@ function renderPlaces() {
     el.type = 'button';
     el.className = 'files-place' + (active ? ' is-active' : '');
     el.dataset.path = place.path;
+    el.title = t(place.labelKey);
     const ic = document.createElement('span');
     ic.className = 'files-place-icon';
-    void setIcon(ic, place.icon, { size: 16 });
+    void setIcon(ic, placeIcon(place.icon), { size: 18 });
     const label = document.createElement('span');
     label.className = 'files-place-label';
     label.textContent = t(place.labelKey);
@@ -596,7 +661,7 @@ function addVolume(vol) {
   open.title = vol.drive ? `${vol.label} · ${vol.drive}` : vol.label;
   const ic = document.createElement('span');
   ic.className = 'files-place-icon';
-  void setIcon(ic, 'ui/usb-drive', { size: 16 });
+  void setIcon(ic, 'ui/usb-drive', { size: 18 });
   const label = document.createElement('span');
   label.className = 'files-place-label';
   label.textContent = vol.label;
@@ -633,7 +698,7 @@ function addUserBookmark(b) {
   open.title = b.path || homeLabel;
   const ic = document.createElement('span');
   ic.className = 'files-place-icon';
-  void setIcon(ic, isVolumePath(b.path) ? 'ui/usb-drive' : folderIconFor(baseName(b.path)), { size: 16 });
+  void setIcon(ic, isVolumePath(b.path) ? 'ui/usb-drive' : placeIcon(folderIconFor(baseName(b.path))), { size: 18 });
   const label = document.createElement('span');
   label.className = 'files-place-label';
   label.textContent = b.name || baseName(b.path) || homeLabel;
@@ -951,6 +1016,22 @@ function buildHeader() {
     if (e.key === 'Escape') { e.preventDefault(); exitSearch(); searchInput.blur(); }
   });
 
+  // What the folder shows: everything, its photos, its videos or its
+  // documents (folders stay, to keep the way around).
+  filterEl = segmented({
+    label: t('plugin.files.filter.label', null, 'Show'),
+    value: typeFilter,
+    options: [
+      { value: 'all', label: t('plugin.files.filter.all', null, 'All'), icon: 'ui/grid' },
+      { value: 'photo', label: t('plugin.files.filter.photo', null, 'Photos'), icon: 'ui/image' },
+      { value: 'video', label: t('plugin.files.filter.video', null, 'Videos'), icon: 'ui/video' },
+      { value: 'doc', label: t('plugin.files.filter.doc', null, 'Documents'), icon: 'ui/doc' },
+    ],
+    onChange: (next) => { typeFilter = next; selection.clear(); render(); },
+  });
+  filterEl.classList.add('files-filter');
+  filterEl.dataset.keep = '';
+
   const actions = document.createElement('div');
   actions.className = 'files-header-actions';
 
@@ -971,17 +1052,23 @@ function buildHeader() {
   menuBtn.dataset.keep = '';
   menuBtn.setAttribute('aria-haspopup', 'menu');
 
-  headerEl.append(navBack, navFwd, pathbarEl, searchWrap, actions, doneBtn, menuBtn);
+  headerEl.append(navBack, navFwd, pathbarEl, filterEl, searchWrap, actions, doneBtn, menuBtn);
 }
 
-/** A crumb: muted and clickable for an ancestor, plain text for the folder on screen. */
-function crumb(label, target) {
+/** A crumb: muted and clickable for an ancestor; the folder on screen opens
+ *  the path menu (its parents, when a narrow header hides them, and the
+ *  folder's actions). `plain` keeps it text (Recent). */
+function crumb(label, target, plain = false) {
   const current = target == null;
-  const el = current ? document.createElement('span') : controlButton();
+  const el = plain ? document.createElement('span') : controlButton();
   el.className = 'files-path-crumb' + (current ? ' is-current' : '');
   el.textContent = label;
-  if (!current) {
-    el.type = 'button';
+  if (plain) return el;
+  el.type = 'button';
+  if (current) {
+    el.setAttribute('aria-haspopup', 'menu');
+    el.addEventListener('click', (e) => openPathMenu(e.currentTarget));
+  } else {
     el.addEventListener('click', () => navigate(target));
   }
   return el;
@@ -999,7 +1086,7 @@ function renderHeader() {
 
   pathbarEl.innerHTML = '';
   if (isRecent(cwd)) {
-    pathbarEl.appendChild(crumb(t('plugin.files.place.recent', null, 'Recent'), null));
+    pathbarEl.appendChild(crumb(t('plugin.files.place.recent', null, 'Recent'), null, true));
     return;
   }
   let segs = cwd.split('/').filter(Boolean);
@@ -1032,8 +1119,10 @@ function renderHeader() {
 function render() {
   if (!contentEl || !mounted) return;
   contentEl.innerHTML = '';
+  contentEl.classList.toggle('is-gallery', view === 'grid');
   observer?.disconnect();
   observer = null;
+  gallery = null;
 
   const list = visibleEntries();
   shownCount = list.length;
@@ -1049,7 +1138,9 @@ function render() {
           ? t('plugin.files.empty.trash', null, 'Trash is empty')
           : isRecent(cwd)
             ? t('plugin.files.empty.recent', null, 'No recent files')
-            : t('plugin.files.empty.folder', null, 'Folder is empty')),
+            : typeFilter !== 'all' && entries.length
+              ? t('plugin.files.empty.filter', null, 'Nothing of this kind here')
+              : t('plugin.files.empty.folder', null, 'Folder is empty')),
       body: query
         ? t('plugin.files.empty.noMatch', { query }, `No files match “${query}”.`)
         : isRecent(cwd)
@@ -1063,6 +1154,7 @@ function render() {
     for (const o of obs) {
       if (!o.isIntersecting) continue;
       observer.unobserve(o.target);
+      if (o.target.__hydrate) { o.target.__hydrate(); continue; }
       const entry = o.target.__entry;
       const host = o.target.querySelector('.files-thumb');
       if (entry && host) hydrateThumb(host, entry);
@@ -1070,10 +1162,7 @@ function render() {
   }, { root: contentEl, rootMargin: '320px' });
 
   if (view === 'grid') {
-    const grid = document.createElement('div');
-    grid.className = 'files-grid';
-    for (const entry of list) grid.appendChild(gridEntry(entry));
-    contentEl.appendChild(grid);
+    renderGallery(list);
   } else {
     contentEl.appendChild(columnHeader());
     const rows = document.createElement('div');
@@ -1177,19 +1266,207 @@ function entryMeta(entry) {
   return ext ? `${ext} · ${size}` : size;
 }
 
-function gridEntry(entry) {
-  const el = baseEntry(entry, 'files-entry--grid');
+/* ── gallery ────────────────────────────────────────────────── */
+
+/**
+ * The folder as a gallery: its subfolders as a row of big glyphs, then its
+ * files grouped by when they changed (gallery.js), newest first. Pictures
+ * fill justified rows; a group made mostly of documents names every item.
+ * Items are built once; a resize only lays them out again (layoutGallery),
+ * so no picture reloads.
+ */
+function renderGallery(list) {
+  const root = document.createElement('div');
+  root.className = 'files-gallery';
+  const dirs = list.filter((e) => e.kind === 'dir');
+  const files = list.filter((e) => e.kind !== 'dir');
+  if (dirs.length) {
+    const strip = document.createElement('div');
+    strip.className = 'files-gallery-folders';
+    for (const entry of dirs) strip.appendChild(galleryItem(entry, true));
+    root.appendChild(strip);
+  }
+  const groups = groupByDate(files).map((group) => {
+    const head = document.createElement('div');
+    head.className = 'files-gallery-day';
+    head.textContent = whenLabel(group.when);
+    const body = document.createElement('div');
+    body.className = 'files-gallery-group';
+    root.append(head, body);
+    const els = new Map(group.items.map((entry) => [entry.path, galleryItem(entry, false)]));
+    // In the DOM at once, in order: the layout below only sizes and rows them,
+    // and a window that is not on screen yet still has its entries.
+    for (const el of els.values()) body.appendChild(el);
+    return { items: group.items, els, body };
+  });
+  contentEl.appendChild(root);
+  gallery = { groups, folders: root.querySelector('.files-gallery-folders'), width: 0 };
+  layoutGallery();
+}
+
+/** A group's heading: Today, Yesterday, This week, a day or a month. */
+function whenLabel(when) {
+  switch (when.type) {
+    case 'today': return t('plugin.files.group.today', null, 'Today');
+    case 'yesterday': return t('plugin.files.group.yesterday', null, 'Yesterday');
+    case 'week': return t('plugin.files.group.week', null, 'This week');
+    case 'undated': return t('plugin.files.group.undated', null, 'No date');
+    case 'month':
+      return new Date(when.ms).toLocaleDateString([], { month: 'long', year: 'numeric' });
+    default: {
+      const d = new Date(when.ms);
+      const year = d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+      return d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year });
+    }
+  }
+}
+
+/** One gallery item: the box (picture, page or glyph) and the name under it.
+ *  `folder` builds a subfolder of the top row. */
+function galleryItem(entry, folder) {
+  const kind = folder ? 'glyph' : itemKind(entry);
+  const el = baseEntry(entry, `files-entry--gallery is-${kind}${folder ? ' is-folder' : ''}${entry.is_video ? ' is-video' : ''}`);
+  const box = document.createElement('div');
+  box.className = 'files-gallery-box';
   const thumb = document.createElement('div');
-  thumb.className = 'files-thumb' + (entry.kind === 'dir' ? ' files-thumb--folder' : '');
+  thumb.className = 'files-thumb files-gallery-thumb' + (kind === 'page' ? ' files-gallery-sheet' : '');
+  box.appendChild(thumb);
+  if (kind === 'media' && !coarsePointer()) {
+    // A picture has no caption: its name rides its bottom edge under the pointer.
+    const cap = document.createElement('span');
+    cap.className = 'files-gallery-cap';
+    cap.textContent = entry.name;
+    box.appendChild(cap);
+  }
   const name = document.createElement('div');
-  name.className = 'files-grid-name';
-  name.textContent = entry.name;
-  const meta = document.createElement('div');
-  meta.className = 'files-grid-meta';
-  meta.textContent = entryMeta(entry);
-  el.append(thumb, name, meta);
+  name.className = 'files-gallery-name';
+  const text = document.createElement('span');
+  // Let a long name with underscores break at them rather than mid-word.
+  text.textContent = entry.name.replace(/_/g, '_​');
+  name.appendChild(text);
+  el.append(box, name);
+  el.__box = box;
+  el.__thumb = thumb;
+  el.__kind = kind;
+  if (folder) {
+    thumb.classList.add('files-thumb--folder');
+    el.__hydrate = () => thumbIcon(thumb, entry);
+  } else {
+    el.__hydrate = () => hydrateGallery(el, entry);
+  }
   observer.observe(el);
   return el;
+}
+
+function hydrateGallery(el, entry) {
+  const host = el.__thumb;
+  if (entry.is_image) { imageThumb(host, entry, galleryThumbSize()); return; }
+  if (entry.is_video) {
+    videoThumb(host, entry, galleryThumbSize());
+    void videoDuration(entry).then((secs) => {
+      if (!secs || !host.isConnected) return;
+      const dur = document.createElement('span');
+      dur.className = 'files-gallery-dur';
+      dur.textContent = formatDuration(secs);
+      host.appendChild(dur);
+    });
+    return;
+  }
+  hydrateThumb(host, entry);
+}
+
+const durations = new Map(); // path:mtime -> Promise<seconds|0>
+function videoDuration(entry) {
+  const key = `${entry.path}:${entry.modified}`;
+  if (!durations.has(key)) {
+    durations.set(key, withSlot(() => apiFetch(videoInfoUrl(entry.path)))
+      .then((r) => (r?.ok === false ? 0 : Number((r?.data ?? r)?.duration) || 0))
+      .catch(() => 0));
+  }
+  return durations.get(key);
+}
+
+/** The width the gallery lays out in: the content box less its padding. */
+function galleryWidth() {
+  const style = window.getComputedStyle?.(contentEl);
+  const pad = style ? (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0) : 0;
+  return Math.floor((contentEl.clientWidth || 0) - pad);
+}
+
+/** Lay the gallery out for the content's width (again after a resize). */
+function layoutGallery() {
+  layoutFrame = 0;
+  if (!gallery || !contentEl?.isConnected) return;
+  const width = galleryWidth();
+  // Not on screen yet (a hidden window): the resize observer comes back.
+  if (width < 80 || width === gallery.width) return;
+  gallery.width = width;
+  const m = metrics(width);
+  const narrow = width < 560;
+  contentEl.classList.toggle('is-narrow', narrow);
+  const glyph = Math.round(m.caption * 0.42);
+  if (gallery.folders) {
+    const size = narrow ? 52 : 64;
+    for (const el of gallery.folders.children) {
+      el.__box.style.height = `${size + 8}px`;
+      el.__thumb.dataset.glyph = String(size);
+      const ic = el.__thumb.querySelector('.ui-icon');
+      if (ic) { ic.style.width = `${size}px`; ic.style.height = `${size}px`; }
+    }
+  }
+  for (const group of gallery.groups) {
+    const { captions, rows, trailing = [] } = layoutGroup(group.items, width, m);
+    const lines = [];
+    const addRows = (list, captioned) => {
+      for (const row of list) {
+        const line = document.createElement('div');
+        line.className = 'files-gallery-row' + (captioned ? ' has-captions' : '');
+        line.style.gap = `${captioned ? m.captionGap : m.mediaGap}px`;
+        for (const it of row.items) {
+          const el = group.els.get(it.entry.path);
+          sizeGalleryItem(el, it, captioned, glyph);
+          line.appendChild(el);
+        }
+        lines.push(line);
+      }
+    };
+    addRows(rows, captions);
+    addRows(trailing, true);
+    group.body.textContent = '';
+    group.body.append(...lines);
+  }
+}
+
+function scheduleGalleryLayout() {
+  if (layoutFrame || !gallery) return;
+  layoutFrame = requestAnimationFrame(layoutGallery);
+}
+
+/** Size one item: a picture fills its slot in a justified row; in a captioned
+ *  row it keeps its shape at the row's height, a page is a sheet of paper and
+ *  a glyph is drawn at the size of the box. */
+function sizeGalleryItem(el, it, captioned, glyph) {
+  el.style.width = `${it.width}px`;
+  el.classList.toggle('has-caption', captioned);
+  const box = el.__box;
+  box.style.height = `${it.height}px`;
+  const kind = el.__kind;
+  const thumb = el.__thumb;
+  if (kind === 'media') {
+    box.style.width = captioned ? `${Math.min(it.width, Math.round(aspectOf(it.entry) * it.height))}px` : '';
+  } else if (kind === 'page') {
+    box.style.width = '';
+    const room = Math.max(1, it.height - 8);
+    const ar = aspectOf(it.entry);
+    const w = Math.min(it.width - 8, Math.round(room * ar));
+    thumb.style.width = `${w}px`;
+    thumb.style.height = `${Math.round(w / ar)}px`;
+  } else {
+    box.style.width = '';
+    thumb.dataset.glyph = String(glyph);
+    const ic = thumb.querySelector('.ui-icon');
+    if (ic) { ic.style.width = `${glyph}px`; ic.style.height = `${glyph}px`; }
+  }
 }
 
 function rowEntry(entry) {
@@ -1432,7 +1709,15 @@ function openViewMenu(anchor) {
 
 function openPathMenu(anchor) {
   const r = anchor.getBoundingClientRect();
+  // A narrow header names only the folder on screen: its parents open from here.
+  const parents = headerEl?.classList.contains('is-compact')
+    ? [...pathbarEl.querySelectorAll('button.files-path-crumb:not(.is-current)')].reverse().map((el) => ({
+      type: 'item', label: el.textContent, icon: 'ui/folder', onClick: () => el.click(),
+    }))
+    : [];
   openContextMenu([
+    ...parents,
+    ...(parents.length ? [{ type: 'separator' }] : []),
     { type: 'item', label: t('plugin.files.menu.newFolder', null, 'New folder'), icon: 'ui/folder-plus', onClick: () => void newFolder() },
     { type: 'item', label: t('plugin.files.menu.uploadFiles', null, 'Upload files…'), icon: 'ui/upload', onClick: pickUpload },
     { type: 'separator' },
@@ -2208,6 +2493,12 @@ export function mountFilesTile() {
     syncSelectionDom();
     updateStatus();
   });
+  // The gallery's rows fill the width: a resize lays them out again.
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(scheduleGalleryLayout);
+    resizeObserver.observe(contentEl);
+  }
+  window.addEventListener('iconset:change', renderPlaces);
 
   // Drag & drop upload. A file dragged from a Files window carries its
   // path (SHINY_FILE_MIME): it is already on the machine, so dropping it
@@ -2271,11 +2562,18 @@ export function unmountFilesTile() {
   closePreview();
   observer?.disconnect();
   observer = null;
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  if (layoutFrame) cancelAnimationFrame(layoutFrame);
+  layoutFrame = 0;
+  gallery = null;
+  window.removeEventListener('iconset:change', renderPlaces);
   tileEl?.remove();
   tileEl = null; shellEl = null; sidebarEl = null; placesEl = null;
   headerEl = null; pathbarEl = null; contentEl = null; statusEl = null;
   statusCountEl = null; statusSizeEl = null; searchWrap = null; searchInput = null;
   viewBtn = null; navBack = null; navFwd = null; menuBtn = null; doneBtn = null;
+  filterEl = null; railToggle = null; typeFilter = 'all';
   selectMode = false; shownCount = 0; revealNext = false;
   allEntries = []; entries = []; selection.clear(); lastAnchor = null;
   history = []; forward = []; searchMode = false; query = '';

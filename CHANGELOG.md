@@ -2,8 +2,33 @@
 
 ## [Unreleased]
 
+### Added
+
+- Files: the grid view is a gallery. Subfolders sit on top as large glyphs;
+  the files follow newest first under a heading per day, photos and videos
+  in justified rows at their own proportions (a video wears its duration),
+  documents as sheets of paper with their first page. A filter in the bar
+  shows all files, only photos, only videos or only documents. The places
+  start as a rail of icons that opens with their names, and with the
+  monochrome icon set each standard folder wears a glyph of what it holds.
+- Files: the path reads better: 14px, the folder on screen in the text
+  colour. In a narrow window and on a phone only that folder is named,
+  whole; a tap on its name opens its parents and its actions.
+
+### Changed
+
+- Files: photo and video thumbnails are JPEG unless the picture has
+  transparency: on eight phone photos a 512px thumbnail went from 284 KB to
+  41 KB (-86%), a video's from 300-780 KB to 26-36 KB. A portrait video's
+  thumbnail keeps its shape (288x512 instead of 512x910).
+- Files: folder listings carry each picture's width and height, so the
+  gallery lays out before its thumbnails arrive (400 photos in about 11 ms).
+
 ### Fixed
 
+- Icons of a coloured set no longer take the colours of another icon on the
+  same page: the ids inside each inlined SVG are made unique, so the
+  Infinity folders show their own gradients side by side.
 - A plugin library the server refuses (built for another host) is no longer
   tried again every ten seconds, with the same warnings each time, while its
   files stay the same.
