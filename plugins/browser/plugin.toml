@@ -1,5 +1,5 @@
 name = "browser"
-version = "0.3.6"
+version = "0.3.7"
 # Page fullscreen needs the 0.3.6 shell (it answers fullScreenRequested and
 # forwards the `fullscreen` view event) and its core web (edge strip holes);
 # protected content needs the 0.4.3 shell to pass Widevine to Chromium; a

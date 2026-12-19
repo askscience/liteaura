@@ -1,83 +1,109 @@
 {
-  "version": "0.3.6",
+  "version": "0.3.7",
   "changes": {
     "en": [
-      "Pages the assistant opens always go to a new tab"
+      "No more white under menus: the page shows under their corners, and a window being moved or switched shows its page (with LiteAura 0.6.1)",
+      "The resize grip takes the press instead of the page's scrollbar"
     ],
     "it": [
-      "Le pagine aperte dall'assistente vanno sempre in una nuova scheda"
+      "Niente più bianco sotto i menu: sotto i loro angoli si vede la pagina, e una finestra spostata o cambiata di workspace mostra la sua pagina (con LiteAura 0.6.1)",
+      "La maniglia di ridimensionamento prende il clic al posto della barra di scorrimento della pagina"
     ],
     "bg": [
-      "Страниците, които асистентът отваря, винаги се отварят в нов раздел"
+      "Без бяло под менютата: под ъглите им се вижда страницата, а преместван прозорец или прозорец при смяна на работно пространство показва страницата си (с LiteAura 0.6.1)",
+      "Дръжката за преоразмеряване поема натискането вместо лентата за превъртане на страницата"
     ],
     "cs": [
-      "Stránky otevřené asistentem se vždy otevřou v nové kartě"
+      "Pod nabídkami už není bílá: pod jejich rohy je vidět stránka a přesouvané okno nebo okno při přepnutí plochy ukazuje svou stránku (s LiteAura 0.6.1)",
+      "Úchyt pro změnu velikosti zachytí stisk místo posuvníku stránky"
     ],
     "da": [
-      "Sider, som assistenten åbner, åbnes altid i en ny fane"
+      "Ikke mere hvidt under menuer: siden ses under deres hjørner, og et vindue, der flyttes eller skifter arbejdsområde, viser sin side (med LiteAura 0.6.1)",
+      "Håndtaget til at ændre størrelse tager trykket i stedet for sidens rullebjælke"
     ],
     "de": [
-      "Vom Assistenten geöffnete Seiten öffnen sich immer in einem neuen Tab"
+      "Kein Weiß mehr unter Menüs: unter ihren Ecken ist die Seite zu sehen, und ein Fenster, das verschoben oder auf eine andere Arbeitsfläche gewechselt wird, zeigt seine Seite (mit LiteAura 0.6.1)",
+      "Der Griff zum Ändern der Größe nimmt den Klick statt der Bildlaufleiste der Seite"
     ],
     "el": [
-      "Οι σελίδες που ανοίγει ο βοηθός ανοίγουν πάντα σε νέα καρτέλα"
+      "Τέλος το λευκό κάτω από τα μενού: κάτω από τις γωνίες τους φαίνεται η σελίδα, και ένα παράθυρο που μετακινείται ή αλλάζει χώρο εργασίας δείχνει τη σελίδα του (με LiteAura 0.6.1)",
+      "Η λαβή αλλαγής μεγέθους παίρνει το πάτημα αντί για τη γραμμή κύλισης της σελίδας"
     ],
     "es": [
-      "Las páginas que abre el asistente siempre van a una pestaña nueva"
+      "Se acabó el blanco bajo los menús: bajo sus esquinas se ve la página, y una ventana que se mueve o cambia de espacio de trabajo muestra su página (con LiteAura 0.6.1)",
+      "El tirador para cambiar el tamaño recibe el clic en lugar de la barra de desplazamiento de la página"
     ],
     "et": [
-      "Assistendi avatud lehed avanevad alati uuel vahelehel"
+      "Menüüde all pole enam valget: nende nurkade all on näha leht ning liigutatav või tööalat vahetav aken näitab oma lehte (LiteAura 0.6.1-ga)",
+      "Suuruse muutmise pide võtab vajutuse lehe kerimisriba asemel"
     ],
     "fi": [
-      "Avustajan avaamat sivut avautuvat aina uuteen välilehteen"
+      "Ei enää valkoista valikoiden alla: niiden kulmien alla näkyy sivu, ja siirrettävä tai työtilaa vaihtava ikkuna näyttää sivunsa (LiteAura 0.6.1:n kanssa)",
+      "Koonmuutoskahva ottaa painalluksen sivun vierityspalkin sijaan"
     ],
     "fr": [
-      "Les pages ouvertes par l'assistant s'ouvrent toujours dans un nouvel onglet"
+      "Fini le blanc sous les menus : la page se voit sous leurs coins, et une fenêtre déplacée ou changée d'espace de travail montre sa page (avec LiteAura 0.6.1)",
+      "La poignée de redimensionnement prend le clic à la place de la barre de défilement de la page"
     ],
     "ga": [
-      "Osclaítear na leathanaigh a osclaíonn an cúntóir i gcluaisín nua i gcónaí"
+      "Gan bán faoi roghchláir a thuilleadh: feictear an leathanach faoina gcúinní, agus taispeánann fuinneog á bogadh nó ag athrú spás oibre a leathanach (le LiteAura 0.6.1)",
+      "Glacann an hanla athraithe méide an brú in ionad bharra scrollaithe an leathanaigh"
     ],
     "hr": [
-      "Stranice koje otvori asistent uvijek se otvaraju u novoj kartici"
+      "Nema više bijelog ispod izbornika: ispod njihovih kutova vidi se stranica, a prozor koji se pomiče ili mijenja radni prostor prikazuje svoju stranicu (uz LiteAura 0.6.1)",
+      "Ručka za promjenu veličine preuzima pritisak umjesto trake za pomicanje stranice"
     ],
     "hu": [
-      "Az asszisztens által megnyitott oldalak mindig új lapon nyílnak meg"
+      "Nincs több fehér a menük alatt: a sarkaik alatt látszik az oldal, és a mozgatott vagy munkaterületet váltó ablak a saját oldalát mutatja (LiteAura 0.6.1-gyel)",
+      "Az átméretező fogantyú kapja a kattintást az oldal görgetősávja helyett"
     ],
     "lt": [
-      "Asistento atidaryti puslapiai visada atsidaro naujame skirtuke"
+      "Nebėra balto po meniu: po jų kampais matyti puslapis, o perkeliamas ar darbo sritį keičiantis langas rodo savo puslapį (su LiteAura 0.6.1)",
+      "Dydžio keitimo rankenėlė priima paspaudimą vietoj puslapio slinkties juostos"
     ],
     "lv": [
-      "Asistenta atvērtās lapas vienmēr atveras jaunā cilnē"
+      "Zem izvēlnēm vairs nav balta: zem to stūriem redzama lapa, un pārvietots vai darbvietu mainošs logs rāda savu lapu (ar LiteAura 0.6.1)",
+      "Izmēra maiņas rokturis uztver klikšķi lapas ritjoslas vietā"
     ],
     "mt": [
-      "Il-paġni li jiftaħ l-assistent dejjem jinfetħu f'tab ġdida"
+      "M'hemmx aktar abjad taħt il-menus: taħt il-kantunieri tagħhom tidher il-paġna, u tieqa li tiċċaqlaq jew tbiddel l-ispazju tax-xogħol turi l-paġna tagħha (ma' LiteAura 0.6.1)",
+      "Il-manku biex tbiddel id-daqs jieħu l-klikk minflok il-bar tal-iscroll tal-paġna"
     ],
     "nl": [
-      "Pagina's die de assistent opent, gaan altijd naar een nieuw tabblad"
+      "Geen wit meer onder menu's: onder hun hoeken is de pagina te zien, en een venster dat wordt verplaatst of van werkruimte wisselt toont zijn pagina (met LiteAura 0.6.1)",
+      "De greep om het formaat te wijzigen krijgt de klik in plaats van de schuifbalk van de pagina"
     ],
     "pl": [
-      "Strony otwierane przez asystenta zawsze trafiają do nowej karty"
+      "Koniec z bielą pod menu: pod ich rogami widać stronę, a przesuwane okno lub okno zmieniające obszar roboczy pokazuje swoją stronę (z LiteAura 0.6.1)",
+      "Uchwyt zmiany rozmiaru przejmuje kliknięcie zamiast paska przewijania strony"
     ],
     "pt": [
-      "As páginas abertas pelo assistente abrem sempre num novo separador"
+      "Acabou o branco sob os menus: sob os seus cantos vê-se a página, e uma janela a ser movida ou a mudar de área de trabalho mostra a sua página (com LiteAura 0.6.1)",
+      "A pega de redimensionar recebe o clique em vez da barra de deslocamento da página"
     ],
     "ro": [
-      "Paginile deschise de asistent se deschid mereu într-o filă nouă"
+      "Gata cu albul sub meniuri: sub colțurile lor se vede pagina, iar o fereastră mutată sau trecută pe alt spațiu de lucru își arată pagina (cu LiteAura 0.6.1)",
+      "Mânerul de redimensionare preia apăsarea în locul barei de derulare a paginii"
     ],
     "ru": [
-      "Страницы, которые открывает ассистент, всегда открываются в новой вкладке"
+      "Больше никакого белого под меню: под их углами видна страница, а перемещаемое окно или окно при смене рабочего стола показывает свою страницу (с LiteAura 0.6.1)",
+      "Ручка изменения размера принимает нажатие вместо полосы прокрутки страницы"
     ],
     "sk": [
-      "Stránky otvorené asistentom sa vždy otvoria na novej karte"
+      "Pod ponukami už nie je biela: pod ich rohmi je vidieť stránku a presúvané okno alebo okno pri prepnutí plochy ukazuje svoju stránku (s LiteAura 0.6.1)",
+      "Úchyt na zmenu veľkosti zachytí stlačenie namiesto posúvača stránky"
     ],
     "sl": [
-      "Strani, ki jih odpre pomočnik, se vedno odprejo v novem zavihku"
+      "Pod meniji ni več belega: pod njihovimi koti se vidi stran, okno, ki ga premikate ali mu menjate delovno površino, pa pokaže svojo stran (z LiteAura 0.6.1)",
+      "Ročica za spreminjanje velikosti prevzame pritisk namesto drsnika strani"
     ],
     "sv": [
-      "Sidor som assistenten öppnar hamnar alltid i en ny flik"
+      "Inget mer vitt under menyer: sidan syns under deras hörn, och ett fönster som flyttas eller byter arbetsyta visar sin sida (med LiteAura 0.6.1)",
+      "Handtaget för att ändra storlek tar klicket i stället för sidans rullningslist"
     ],
     "uk": [
-      "Сторінки, які відкриває асистент, завжди відкриваються в новій вкладці"
+      "Більше ніякого білого під меню: під їхніми кутами видно сторінку, а вікно, яке переміщують або перемикають на інший робочий простір, показує свою сторінку (з LiteAura 0.6.1)",
+      "Ручка зміни розміру приймає натискання замість смуги прокручування сторінки"
     ]
   }
 }
