@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-19
+
 ### Added
 
 - Wayland: the seat runs on sway, set up as a kiosk compositor
