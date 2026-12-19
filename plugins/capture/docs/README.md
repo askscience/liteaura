@@ -22,7 +22,7 @@ with free HTML graphics that keep one visual style.
 | **Desktop widget** | "Recording": start and stop a screen recording, its live state and time, the last video's thumbnail ([`web/widget.js`](./window.md#widget)) |
 | **Database tables** | `capture_settings`, `capture_destinations` ([`migrations/001_init.sql`](../migrations/001_init.sql)) |
 | **Files** | recordings in `$XDG_VIDEOS_DIR/LiteAura`, projects in `…/LiteAura/Projects`, exports in `…/LiteAura/Exports` |
-| **Runtime needs** | `ffmpeg`, `ffprobe`, `pactl`/`parec` (PipeWire or PulseAudio), an X11 session; optional VA-API driver; `liteaura-capture-render` for HTML graphics in exports |
+| **Runtime needs** | `ffmpeg`, `ffprobe`, `pactl`/`parec` (PipeWire or PulseAudio), the LiteAura session (Wayland, sway; an X11 session also works); optional VA-API driver; `liteaura-capture-render` for HTML graphics in exports |
 
 ## Pages
 
@@ -59,8 +59,8 @@ with free HTML graphics that keep one visual style.
   the last video, unmount).
 - `scripts/test-responsive-ui.mjs capture`: the window at phone, tablet and
   desktop sizes.
-- `plugins/capture/tests/e2e/run.sh` (Playwright, under `xvfb-run`, never
-  on the live display): a private server on port 18731, the window in
+- `plugins/capture/tests/e2e/run.sh` (Playwright, in a headless sway started
+  with `scripts/sway-headless.sh`, never on the live display): a private server on port 18731, the window in
   Chromium, a real recording, the library, a project with a graphic and a
   caption, an export with the HTML renderer. It has its own runtime
   directory, so the live session's screen lock is never seen or changed.

@@ -65,7 +65,7 @@ opens the shot in the window's editor (`openInWindow`). The last shot comes
 from `GET /api/screenshot/shots?limit=1` (with `/api/screenshot/status`,
 cached) once a minute while the desktop is visible, on `screenshot:taken`
 (a shot from anywhere, shown at once) and on `screenshot_*` assistant
-actions. Without an X11 session, from a remote client or with the server
+actions. Without a screen to read, from a remote client or with the server
 away the buttons are off and their tooltip (and the 4x2 text) says why.
 Empty: "No screenshots yet". The settings (edit mode or the widget's
 context menu) pick the 1x1 button, saved in `config.mode`.

@@ -179,11 +179,11 @@ function renderList() {
   if (!shots.length) {
     rowsEl.appendChild(emptyState(supported
       ? { icon: 'ui/image', title: tr('empty.title', null, 'No screenshots yet'), body: tr('empty.body', null, 'Press Print Screen, or use the buttons above.') }
-      : { icon: 'ui/warning', title: tr('error.unsupported', null, 'Screenshots need an X11 session'), body: tr('empty.unsupported', null, 'This session has no X11 display to capture. The history still works.') }));
+      : { icon: 'ui/warning', title: tr('error.unsupported', null, 'There is no screen to capture'), body: tr('empty.unsupported', null, 'There is no screen to capture here. The history still works.') }));
     return;
   }
   if (!supported) {
-    const note = h('p', 'shot-note', tr('error.unsupported', null, 'Screenshots need an X11 session'));
+    const note = h('p', 'shot-note', tr('error.unsupported', null, 'There is no screen to capture'));
     rowsEl.appendChild(note);
   }
   for (const s of shots) rowsEl.appendChild(buildRow(s));

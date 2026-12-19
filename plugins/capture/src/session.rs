@@ -21,7 +21,7 @@ use crate::cursor::{self, CursorImage, Patch};
 use crate::encoder::{self, Backend, Encoder, Health, Purpose, Rate, Settings};
 use crate::nv12::{bgrx_into, Convert, Nv12};
 use crate::scale::Scaler;
-use crate::x11::{Changes, Screen};
+use crate::screen::{Changes, Screen};
 use crate::{Rect, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -412,7 +412,7 @@ fn run(plan: &Plan, sh: &Shared) -> Result<Option<PathBuf>> {
 
     // Keep the probe connection until the real one exists: an X server
     // without clients resets, and a connection during the reset fails.
-    let probe = Screen::open(None, false)?;
+    let probe = Screen::open(None, false, false)?;
     let bounds = probe.bounds();
     let want = match plan.source {
         SourceKind::Screen => bounds,
@@ -428,7 +428,7 @@ fn run(plan: &Plan, sh: &Shared) -> Result<Option<PathBuf>> {
         return Err("the area to record is empty".into());
     }
     // Room for a window that grows: the segment covers the whole screen.
-    let mut screen = Screen::open(Some(bounds), true)?;
+    let mut screen = Screen::open(Some(bounds), true, plan.cursor)?;
     drop(probe);
     let (fw, fh) = ((src.w / scale) as usize, (src.h / scale) as usize);
     let backend = backend_for(plan, purpose);
@@ -739,9 +739,8 @@ fn run(plan: &Plan, sh: &Shared) -> Result<Option<PathBuf>> {
         }
 
         // Cursor.
-        if plan.cursor {
-            let known = cursor_img.as_ref().map_or(0, |c| c.serial);
-            let st = screen.cursor(known)?;
+        let known = cursor_img.as_ref().map_or(0, |c| c.serial);
+        if let Some(st) = if plan.cursor { screen.cursor(known)? } else { None } {
             if (st.x, st.y, st.serial) != last_cursor {
                 last_cursor = (st.x, st.y, st.serial);
                 changed = true;

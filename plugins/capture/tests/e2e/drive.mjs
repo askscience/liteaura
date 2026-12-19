@@ -1,6 +1,8 @@
-// Drive the Capture window in a private server under Xvfb.
+// Drive the Capture window in a private server under a headless sway (or Xvfb).
 import { createRequire } from 'node:module';
 import { writeFileSync, readdirSync, existsSync } from 'node:fs';
+// Under a headless sway (scripts/sway-headless.sh) Chromium is a Wayland client.
+const WAYLAND = process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : [];
 const { chromium } = createRequire(process.env.SHINY_PLAYWRIGHT_MODULE || import.meta.url)('playwright');
 
 const T = process.argv[2];
@@ -34,7 +36,7 @@ check('destination saved, key masked', dest.body?.data?.key_hint === '•••�
 const bad = await api('/api/capture/destinations', { method: 'POST', body: JSON.stringify({ platform: 'kick', key: 'x' }) }, token);
 check('kick needs a server', bad.status === 400);
 
-const browser = await chromium.launch({ headless: false, args: ['--window-position=0,0', '--window-size=1920,1080', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ headless: false, args: [...WAYLAND, '--window-position=0,0', '--window-size=1920,1080', '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 await ctx.addCookies([{ name: 'shiny_token', value: token, url: BASE }]);
 await ctx.addInitScript(([tk, tr]) => {

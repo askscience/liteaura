@@ -23,6 +23,7 @@ pub mod platforms;
 pub mod plugin;
 pub mod routes;
 pub mod scale;
+pub mod screen;
 pub mod session;
 pub mod stats;
 pub mod store;

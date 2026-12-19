@@ -25,3 +25,4 @@ futures = "0.3"
 libc = "0.2"
 jpeg-encoder = { version = "0.7", default-features = false, features = ["std"] }
 x11rb = { version = "0.13", default-features = false, features = ["shm", "damage", "xfixes"] }
+shiny-wlcapture = { path = "../../crates/shiny-wlcapture" }

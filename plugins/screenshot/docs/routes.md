@@ -6,7 +6,7 @@ for remote clients.
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
-| GET | `/api/screenshot/status` | | `supported`, `session`, `display`, `screen {width, height}`, `clipboard` (xclip present), `save_dir`, `save_dir_home`, `remote`, `message` |
+| GET | `/api/screenshot/status` | | `supported`, `session`, `display`, `screen {width, height}`, `clipboard` (wl-copy, or xclip on X11, present), `save_dir`, `save_dir_home`, `remote`, `message` |
 | GET | `/api/screenshot/shots` | `?limit=` (max 100) | `shots` (newest first), `count` |
 | POST | `/api/screenshot/capture` | `{ mode: "full"\|"region"\|"window", rect?: {x, y, w, h}, title?, by_assistant? }` | the new shot. `rect` is in screen pixels and required for `window`; a `region` without `rect` stores the whole screen, to be cut with `/region`. |
 | GET | `/api/screenshot/shots/:id` | | the shot |
@@ -17,7 +17,7 @@ for remote clients.
 | GET | `/api/screenshot/shots/:id/image` | `?download=1` | PNG with annotations and crop |
 | GET | `/api/screenshot/shots/:id/thumb` | | JPEG thumbnail of the edited picture (360 px max) |
 | POST | `/api/screenshot/shots/:id/save` | `{ folder?, name? }` | `{ shot, path, home_path, name, skipped_text }` |
-| POST | `/api/screenshot/shots/:id/copy` | | `{ copied }` (xclip, X clipboard) |
+| POST | `/api/screenshot/shots/:id/copy` | | `{ copied }` (wl-copy, or xclip on X11) |
 
 ## The shot
 

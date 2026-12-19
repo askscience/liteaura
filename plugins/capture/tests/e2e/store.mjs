@@ -5,6 +5,8 @@
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, copyFileSync } from 'node:fs';
+// Under a headless sway (scripts/sway-headless.sh) Chromium is a Wayland client.
+const WAYLAND = process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : [];
 const { chromium } = createRequire(process.env.SHINY_PLAYWRIGHT_MODULE || import.meta.url)('playwright');
 
 const T = process.argv[2];
@@ -57,7 +59,7 @@ p = (await api(`/api/capture/projects/${pid}`, {}, token)).body.data;
 const music1 = p.clips.find((c) => c.media === mm.id);
 await put([{ op: 'duck', clips: [music1.id], amount_db: -10 }]).catch(() => {});
 
-const browser = await chromium.launch({ headless: false, args: ['--window-position=0,0', '--window-size=1440,900'] });
+const browser = await chromium.launch({ headless: false, args: [...WAYLAND, '--window-position=0,0', '--window-size=1440,900'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'en-US' });
 await ctx.addCookies([{ name: 'shiny_token', value: token, url: BASE }]);
 await ctx.addInitScript(([tk, tr]) => {

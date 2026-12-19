@@ -3,13 +3,13 @@
 //! RGB picture and encoded as JPEG. The Capture window polls it twice a second
 //! so the preview is never empty while choosing what to record.
 
-use crate::x11::Screen;
+use crate::screen::Screen;
 use crate::{Rect, Result};
 
 /// A JPEG of `want` (screen pixels; the whole screen when `None`), no wider
 /// than `max_w` and no taller than `max_h`.
 pub fn jpeg(want: Option<Rect>, max_w: usize, max_h: usize, quality: u8) -> Result<Vec<u8>> {
-    let mut screen = Screen::open(None, false)?;
+    let mut screen = Screen::open(None, false, false)?;
     let bounds = screen.bounds();
     let r = match want {
         Some(w) => w.intersect(&bounds),

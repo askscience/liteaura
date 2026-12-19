@@ -1,13 +1,18 @@
 #!/bin/bash
-# Usage (never on the live display):
+# Usage (never on the live display), in a headless sway:
+#   eval "$(scripts/sway-headless.sh start 1920x1080)"
 #   SHINY_PLAYWRIGHT_MODULE=/path/to/playwright/package.json PROFILE=debug \
-#     xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" plugins/capture/tests/e2e/run.sh
+#     plugins/capture/tests/e2e/run.sh
+#   scripts/sway-headless.sh stop "$SWAY_TEST_DIR"
+# (Hosts still on X11: `xvfb-run -a -s "-screen 0 1920x1080x24 -noreset"`.)
 # DRIVE=editor.mjs runs the editor scenario (preview, playback, cutting)
 # instead of the recording one.
 # Builds needed first: the server, the capture plugin and capture-render
 # in the same PROFILE (release by default). Screenshots and the export land in
 # $CAPTURE_E2E_DIR (a temp dir by default).
-# End-to-end test of Capture: a private LiteAura server + Chromium in Xvfb.
+# End-to-end test of Capture: a private LiteAura server + Chromium on the
+# test screen (sway's WAYLAND_DISPLAY is absolute, so the private runtime dir
+# below does not hide it).
 set -u
 REAL_HOME=$HOME
 D=$(cd "$(dirname "$0")" && pwd)

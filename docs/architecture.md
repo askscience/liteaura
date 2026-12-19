@@ -21,6 +21,7 @@ A running Shiny install is a small constellation of processes:
 | `supertonic` sidecar | Python (FastAPI) | Text-to-speech (`supertonic[serve]`). | [`voice/supertonic_server.py`](../voice/supertonic_server.py) |
 | `faster-whisper` sidecar | Python (FastAPI) | Streaming speech-to-text. | [`voice/whisper_server.py`](../voice/whisper_server.py) |
 | Qwen3-TTS sidecar | native (`qwentts.cpp`) | Optional high-quality TTS. | [`voice/start_qwen_tts.sh`](../voice/start_qwen_tts.sh) |
+| `sway` | C (Debian package) | The seat's Wayland compositor, configured as a kiosk: the shell full screen, every output at scale 1, no Xwayland. The server sets keyboard and pointer options over its IPC socket. | [`scripts/liteaura-compositor.sh`](../scripts/liteaura-compositor.sh), [`src/services/sway_ipc.rs`](../src/services/sway_ipc.rs) |
 | `shiny-auth` | Rust (root) | Verify-only PAM helper over a Unix socket (Linux-user mode). | [`crates/shiny-auth`](../crates/shiny-auth) |
 | `shiny-server-mode` | Rust | Standalone window that shows the Iroh link + controls in the kiosk. | [`crates/shiny-server-mode`](../crates/shiny-server-mode) |
 | `shiny-iroh-client` | Rust | Standalone local proxy to reach a remote server over Iroh. | [`crates/shiny-iroh-client`](../crates/shiny-iroh-client) |
@@ -60,6 +61,7 @@ shiny/
 │   ├── shiny-filter-core/         # shared filter-list parsing/classify logic
 │   ├── liteaura/                     # Linux kiosk shell (Qt 6 + QtWebEngine)
 │   ├── liteaura-mac/                 # macOS shell (WKWebView + NSTouchBar)
+│   ├── shiny-wlcapture/           # screen pixels on sway (wlr-screencopy), for Capture and Screenshot
 │   ├── shiny-auth/                # root PAM verify helper
 │   ├── shiny-iroh-client/         # local proxy for remote access
 │   ├── shiny-iroh-proto/          # shared Iroh protocol types

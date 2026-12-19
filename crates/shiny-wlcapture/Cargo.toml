@@ -1,0 +1,12 @@
+[package]
+name = "shiny-wlcapture"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Screen pixels on a wlroots compositor (sway): wlr-screencopy into shared memory"
+
+[dependencies]
+# Pure-Rust Wayland client (no libwayland-client.so needed).
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+libc = "0.2"

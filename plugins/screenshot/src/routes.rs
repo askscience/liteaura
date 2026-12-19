@@ -70,7 +70,7 @@ pub fn status_json(home: &std::path::Path) -> Json {
     json!({
         "supported": supported && screen.is_some(),
         "session": grab::session_type(),
-        "display": grab::display_name(),
+        "display": grab::display_label(),
         "screen": screen.map(|(w, h)| json!({ "width": w, "height": h })),
         "clipboard": clipboard::available(),
         "save_dir": save_dir,

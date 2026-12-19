@@ -12,9 +12,9 @@ routes or window yet.
 ## Pipeline
 
 ```
-X server ──MIT-SHM──▶ BGRX (only damaged rects) ──AVX2──▶ NV12 frame (kept)
-                                                          │  + cursor patch
-XFixes cursor ───────────────────────────────────────────▶│
+sway ──wlr-screencopy──▶ BGRX (only damaged rects) ──AVX2──▶ NV12 frame (kept)
+(X11 host: MIT-SHM)                                          │  + cursor patch
+(X11 host: XFixes cursor) ──────────────────────────────────▶│
                                                           ▼
               Matroska (V_UNCOMPRESSED NV12, µs timestamps) ──vmsplice──▶ pipe
                                                           ▼
@@ -23,11 +23,14 @@ XFixes cursor ──────────────────────
 
 | Step | Module | Trick |
 |---|---|---|
-| Grab | `src/x11.rs` | `ShmGetImage` into a System V segment shared with the X server: no pixels on the socket. The display is `$DISPLAY`, or the lowest `/tmp/.X11-unix/XN` when the server (a systemd user service) was started without it |
-| Change tracking | `src/x11.rs` | XDamage `Subtract` into an XFixes region, then `FetchRegion`: atomic, so no change is lost between read and reset. Distant rectangles are grabbed separately, close ones as one bounding box |
+| Screen | `src/screen.rs` | One type for both sessions: Wayland when the session has a compositor socket, else X11. The rest of the engine does not know which |
+| Grab (Wayland) | `crates/shiny-wlcapture` | `wlr-screencopy` into a memfd shared with sway: no pixels on the socket. Every output is copied into one picture of the layout. The socket is `$WAYLAND_DISPLAY`, or the lowest `wayland-N` of the runtime directory when the server (a systemd user service) was started without it |
+| Change tracking (Wayland) | `crates/shiny-wlcapture` | `copy_with_damage`: one copy request stays in flight per output and sway answers it only when something changed, with the damaged rectangles. An idle screen costs nothing. sway draws the cursor into the copy, so the cursor patch below is X11 only |
+| Grab (X11) | `src/x11.rs` | `ShmGetImage` into a System V segment shared with the X server. The display is `$DISPLAY`, or the lowest `/tmp/.X11-unix/XN` |
+| Change tracking (X11) | `src/x11.rs` | XDamage `Subtract` into an XFixes region, then `FetchRegion`: atomic, so no change is lost between read and reset. Distant rectangles are grabbed separately, close ones as one bounding box |
 | Colour conversion | `src/nv12.rs` | Hand-written AVX2 (libyuv scheme): `vpmaddubsw` with 7-bit BT.709 coefficients, `vphaddw`, `vpavgb` for 2×2 chroma, one `vpermd` to restore pixel order. Scalar fallback is bit-identical. Partial updates convert only the damaged rectangle into the kept frame |
 | HiDPI | `src/nv12.rs` | 2× box filter fused before conversion (`vpavgb` vertical, then horizontal) |
-| Cursor | `src/cursor.rs` | Drawn into the frame after saving the pixels under it; restored before the next update, so the kept frame stays clean (a few hundred bytes per frame instead of a frame copy) |
+| Cursor (X11) | `src/cursor.rs` | Drawn into the frame after saving the pixels under it; restored before the next update, so the kept frame stays clean (a few hundred bytes per frame instead of a frame copy) |
 | Webcam bubble | `src/mask.rs`, `src/scale.rs` | Rounded-rectangle mask from a signed distance field, computed once per size; rows reduced to spans so the opaque middle is a `copy_from_slice` and only edge pixels (≈1% for a circle) are blended, with exact `/255` rounding via `(t + (t >> 8)) >> 8`. Composited in YUV: the camera already delivers NV12 |
 | Timing | `src/clock.rs` | Absolute deadlines (`start + n·period`), so sleep jitter never drifts |
 | Hand-off | `src/mkv.rs`, `src/encoder.rs` | A tiny Matroska stream carries a timestamp per frame, so **static ticks send nothing** (variable frame rate). `vmsplice` hands the frame's pages to the pipe instead of copying 3 MB; the frame is modified again only after `FIONREAD` reports the pipe drained |
@@ -223,7 +226,7 @@ plain threads into a runtime-free channel (`thread_body` in
 ```sh
 cargo build --release -p shiny-capture-plugin --example spike
 S=target/release/examples/spike
-$S bench                                    # kernels, no X needed
+$S bench                                    # kernels, no screen needed
 $S encode --preset superfast                # encoder cost per frame
 xvfb-run -n 99 -s "-screen 0 1920x1080x24 -noreset" \
   $S record --seconds 10 --animate 200x120 --out /tmp/x.mkv
@@ -231,8 +234,10 @@ xvfb-run -n 99 -s "-screen 0 1920x1080x24 -noreset" \
 
 `record` options: `--region x,y,w,h`, `--scale 2` (HiDPI), `--encoder
 auto|x264|vaapi`, `--cfr`, `--cbr KBPS`, `--crf N`, `--no-damage`,
-`--no-cursor`, `--threads N` (conversion bands). Use `-noreset` with Xvfb: an
-X server with no clients resets itself and drops the next connection.
+`--no-cursor`, `--threads N` (conversion bands). The spike grabs X11 directly
+(`src/x11.rs`), so it still runs under Xvfb; use `-noreset`: an X server with
+no clients resets itself and drops the next connection. The plugin itself goes
+through `src/screen.rs` and is tested on Wayland by the e2e.
 
 ## Editor preview
 

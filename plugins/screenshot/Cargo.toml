@@ -23,7 +23,9 @@ chrono = "0.4"
 image = { version = "0.24", default-features = false, features = ["png", "jpeg"] }
 # Text annotations: glyph rasterising with an installed font.
 rusttype = "0.9"
-# One still frame of the X11 screen (the same protocol crate Capture uses).
+# One still frame of the screen: wlr-screencopy on the Wayland session (sway),
+# a plain GetImage on an older X11 one.
+shiny-wlcapture = { path = "../../crates/shiny-wlcapture" }
 x11rb = { version = "0.13", default-features = false }
 
 [dev-dependencies]

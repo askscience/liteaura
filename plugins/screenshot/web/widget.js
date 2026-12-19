@@ -15,7 +15,7 @@
  * thumbnail opens the shot in the window's editor (`openInWindow`). The
  * last shot comes from `GET /api/screenshot/shots?limit=1`, reloaded every
  * minute while visible, on `screenshot:taken` and on `screenshot_*`
- * assistant actions. Without an X11 session, or from a remote client, the
+ * assistant actions. Without a screen to read, or from a remote client, the
  * buttons are off and say why.
  */
 import { icon, iconButton, widgetAction, widgetHead, widgetStylesheet } from '../../ui/index.js';
@@ -95,7 +95,7 @@ const shot = {
     function blocked() {
       if (failed) return tr('error.server', null, 'The Screenshot service is not answering');
       if (!status) return '';
-      if (status.supported === false) return tr('error.unsupported', null, 'Screenshots need an X11 session');
+      if (status.supported === false) return tr('error.unsupported', null, 'There is no screen to capture');
       if (status.remote) return tr('error.remote', null, 'Screenshots can only be taken on the machine itself');
       return '';
     }

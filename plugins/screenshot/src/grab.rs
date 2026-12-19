@@ -1,13 +1,14 @@
-//! One still frame of the X11 screen.
+//! One still frame of the screen.
 //!
-//! Capture (plugins/capture/src/x11.rs) records with MIT-SHM and XDamage; a
-//! screenshot needs a single frame, so this module keeps the same connection
-//! and pixel-format rules and asks for the pixels with one plain `GetImage`.
-//! Everything the X server composes is in it, the shell's native views (the
-//! Browser's page) included.
+//! - **Wayland** (the LiteAura session runs sway): `wlr-screencopy` through
+//!   `shiny-wlcapture`, every output copied once into one picture of the
+//!   layout.
+//! - **X11** (hosts from before the Wayland session): one plain `GetImage` of
+//!   the root window, with the connection and pixel-format rules Capture uses.
 //!
-//! X11 only, like Capture: on a Wayland session without an X display (or
-//! with no display at all) [`grab`] fails with [`UNSUPPORTED`].
+//! Either way everything the compositor shows is in it, the shell's native
+//! views (the Browser's page) included. With neither (no session at all)
+//! [`grab`] fails with [`UNSUPPORTED`].
 
 use image::RgbaImage;
 use x11rb::connection::Connection;
@@ -15,8 +16,8 @@ use x11rb::protocol::xproto::{ConnectionExt as _, ImageFormat};
 
 use crate::Rect;
 
-/// The message shown when the session has no X display to read.
-pub const UNSUPPORTED: &str = "screenshots need an X11 session: this session has no X display to read";
+/// The message shown when there is no screen to read.
+pub const UNSUPPORTED: &str = "screenshots need the LiteAura session: there is no screen to read";
 
 /// The X display to read: `$DISPLAY` when set, otherwise the lowest local
 /// display with a socket. The server runs as a systemd user service, which
@@ -41,18 +42,38 @@ fn lowest_display(names: impl Iterator<Item = String>) -> Option<String> {
         .map(|n| format!(":{n}"))
 }
 
-/// Is there an X display this process can read? (Cheap: no connection.)
+/// Is there a Wayland compositor to read? It wins over an X display.
+fn wayland() -> bool {
+    shiny_wlcapture::available()
+}
+
+/// Is there a screen this process can read? (Cheap: no connection.)
 pub fn available() -> bool {
-    display_name().is_some()
+    wayland() || display_name().is_some()
+}
+
+/// What the window shows as "display": the Wayland socket or the X display.
+pub fn display_label() -> Option<String> {
+    if let Some(p) = shiny_wlcapture::socket() {
+        return p.file_name().map(|n| n.to_string_lossy().into_owned());
+    }
+    display_name()
 }
 
 /// The session kind, for the window's message (`x11`, `wayland`, ...).
 pub fn session_type() -> String {
+    if wayland() {
+        return "wayland".into();
+    }
     std::env::var("XDG_SESSION_TYPE").unwrap_or_default()
 }
 
 /// The screen size in pixels.
 pub fn screen_size() -> Result<(u32, u32), String> {
+    if wayland() {
+        let c = shiny_wlcapture::Capture::open(false)?;
+        return Ok((c.width, c.height));
+    }
     let display = display_name().ok_or(UNSUPPORTED)?;
     let (conn, n) = x11rb::connect(Some(&display)).map_err(|e| format!("{UNSUPPORTED} ({display}: {e})"))?;
     let s = &conn.setup().roots[n];
@@ -61,6 +82,9 @@ pub fn screen_size() -> Result<(u32, u32), String> {
 
 /// Grab `want` (screen pixels; the whole screen when `None`) as RGBA.
 pub fn grab(want: Option<Rect>) -> Result<RgbaImage, String> {
+    if wayland() {
+        return grab_wayland(want);
+    }
     let display = display_name().ok_or(UNSUPPORTED)?;
     let (conn, n) = x11rb::connect(Some(&display)).map_err(|e| format!("{UNSUPPORTED} ({display}: {e})"))?;
     let screen = &conn.setup().roots[n];
@@ -105,6 +129,22 @@ pub fn grab(want: Option<Rect>) -> Result<RgbaImage, String> {
     RgbaImage::from_raw(r.w, r.h, rgba).ok_or_else(|| "the X server sent a short image".to_string())
 }
 
+fn grab_wayland(want: Option<Rect>) -> Result<RgbaImage, String> {
+    let mut c = shiny_wlcapture::Capture::open(false)?;
+    c.snapshot()?;
+    let bounds = Rect::new(0, 0, c.width, c.height);
+    let r = match want {
+        Some(w) => w.intersect(&bounds),
+        None => bounds,
+    };
+    if r.is_empty() {
+        return Err("the area is outside the screen".into());
+    }
+    let px = c.region(shiny_wlcapture::Area::new(r.x, r.y, r.w, r.h));
+    let rgba = bgrx_to_rgba(px, r.w as usize, r.h as usize, false)?;
+    RgbaImage::from_raw(r.w, r.h, rgba).ok_or_else(|| "the compositor sent a short image".to_string())
+}
+
 /// Packed 32-bit pixels (BGRX, or RGBX when `red_low`) to opaque RGBA.
 pub fn bgrx_to_rgba(px: &[u8], w: usize, h: usize, red_low: bool) -> Result<Vec<u8>, String> {
     let n = w * h * 4;
@@ -147,8 +187,9 @@ mod tests {
         assert!(bgrx_to_rgba(&px, 3, 1, false).is_err());
     }
 
-    /// Against a real X server: `Xvfb :99 & DISPLAY=:99 cargo test -p
-    /// shiny-screenshot-plugin -- --ignored` (never on the live display).
+    /// Against a real screen, never the live one: a headless sway
+    /// (`XDG_RUNTIME_DIR`/`WAYLAND_DISPLAY` of it) or `Xvfb :99` with
+    /// `DISPLAY=:99`, then `cargo test -p shiny-screenshot-plugin -- --ignored`.
     #[test]
     #[ignore]
     fn grabs_a_real_display() {

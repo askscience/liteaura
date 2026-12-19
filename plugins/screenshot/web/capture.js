@@ -247,7 +247,7 @@ export async function takeScreenshot({ mode = 'full', delay = 0, window: wanted 
   try {
     const status = await getStatus();
     if (!status) { toast(tr('error.server', null, 'The Screenshot service is not answering'), { type: 'error' }); return null; }
-    if (!status.supported) { toast(tr('error.unsupported', null, 'Screenshots need an X11 session'), { type: 'error' }); return null; }
+    if (!status.supported) { toast(tr('error.unsupported', null, 'There is no screen to capture'), { type: 'error' }); return null; }
     if (status.remote) { toast(tr('error.remote', null, 'Screenshots can only be taken on the machine itself'), { type: 'error' }); return null; }
 
     let target = null;
