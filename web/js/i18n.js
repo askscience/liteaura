@@ -256,7 +256,7 @@ export function tp(key, count, params = null, fallback = null) {
   const message = lookup(`${key}.${plural.select(n)}`) ?? lookup(`${key}.other`);
   if (message === null) {
     if (fallback === null) warnMissing(key);
-    return fallback === null ? key : fallback;
+    return fallback === null ? key : interpolate(fallback, { count: formatNumber(n), ...(params || {}) });
   }
   return interpolate(message, { count: formatNumber(n), ...(params || {}) });
 }

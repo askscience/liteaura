@@ -6,7 +6,9 @@
 //! seconds (a `stat` per file) and, when a plugin's code differs from what is
 //! loaded **and has stopped changing** (the same fingerprint twice in a row,
 //! so a copy in progress is never loaded half way), runs the manager's rescan
-//! and rebuilds the router.
+//! and rebuilds the router. Files the manager refused (a library built for
+//! another host, say) are not tried again until they change: before, the same
+//! three warnings came back every ten seconds for as long as the server ran.
 //!
 //! `PLUGIN_WATCH_SECS` sets the interval; `0` turns the worker off.
 
@@ -33,6 +35,8 @@ pub fn start(
     Some(tokio::spawn(async move {
         // Code digests seen on the previous tick, by plugin name.
         let mut previous: BTreeMap<String, String> = BTreeMap::new();
+        // Code digests the manager refused to load, by plugin name.
+        let mut refused: BTreeMap<String, String> = BTreeMap::new();
         loop {
             tokio::time::sleep(every).await;
             let plugins = state.plugins.clone();
@@ -46,7 +50,9 @@ pub fn start(
                 .collect();
             let settled_change = current.iter().any(|(name, code)| {
                 let loaded = state.plugins.digest_for(name).map(|d| d.code);
-                loaded.as_deref() != Some(code) && previous.get(name) == Some(code)
+                loaded.as_deref() != Some(code)
+                    && previous.get(name) == Some(code)
+                    && refused.get(name) != Some(code)
             });
             previous = current;
             if !settled_change {
@@ -63,6 +69,9 @@ pub fn start(
             }
             for (name, error) in &report.failed {
                 tracing::warn!("plugin {name}: the new files could not be loaded: {error}");
+                if let Some(code) = previous.get(name) {
+                    refused.insert(name.clone(), code.clone());
+                }
             }
         }
     }))

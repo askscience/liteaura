@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A plugin library the server refuses (built for another host) is no longer
+  tried again every ten seconds, with the same warnings each time, while its
+  files stay the same.
+- A plural text without a translation shows its number instead of `{count}`
+  (the Updates overview read "{count} updates ready").
+
 ## [0.6.1] - 2026-12-19
 
 ### Added
