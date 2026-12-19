@@ -170,21 +170,21 @@
   text-align: center;
   transform-origin: 50% 0;
 }
+/* The icon is the tile: drawn at the full 80px, with no plate, border or
+   padding of its own (the set's artwork brings its own shape). */
 .launcher-plugin--tile .launcher-plugin-icon {
   display: grid;
   place-items: center;
   width: 80px;
   height: 80px;
-  border-radius: 24px;
-  background: var(--ln-tile);
-  border: 1px solid var(--ln-line);
-  box-shadow: var(--ln-shadow);
   color: var(--text-secondary);
-  transition: translate 0.35s var(--ease-out), scale 0.35s var(--ease-out), box-shadow 0.25s ease;
+  transition: translate 0.35s var(--ease-out), scale 0.35s var(--ease-out);
 }
 .launcher-plugin--tile:hover .launcher-plugin-icon { translate: 0 -4px; scale: 1.05; }
 .launcher-plugin--tile:active .launcher-plugin-icon { scale: 0.94; }
-.launcher-plugin--tile.is-sel .launcher-plugin-icon { box-shadow: 0 0 0 2px var(--ln-tile), 0 0 0 4px var(--accent), var(--ln-shadow); }
+/* Keyboard selection marks the whole item, as the mosaic does. */
+.launcher-plugin--tile { padding: 6px 0 4px; border-radius: 18px; transition: background 0.18s ease, opacity 0.3s var(--ease-out); }
+.launcher-plugin--tile.is-sel { background: var(--glass-hover); }
 .launcher-plugin-name {
   max-width: 100%;
   font-size: 12.5px;
@@ -690,8 +690,7 @@
 .lm-apps .launcher-plugin--tile { padding: 6px 0 4px; border-radius: 14px; }
 .lm-apps .launcher-plugin--tile:hover,
 .lm-apps .launcher-plugin--tile.is-sel { background: var(--glass-hover); }
-.lm-apps .launcher-plugin-icon { width: 52px; height: 52px; border-radius: 16px; background: none; border: 0; box-shadow: none; }
-.lm-apps .launcher-plugin--tile.is-sel .launcher-plugin-icon { box-shadow: none; }
+.lm-apps .launcher-plugin-icon { width: 52px; height: 52px; }
 
 /* The bar the sheet and the palette come out of stays on top of them. */
 :root[data-launcher][data-launcher-style='sheet'] #hud-header,

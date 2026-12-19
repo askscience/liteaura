@@ -484,7 +484,7 @@ function paintBadge(btn) {
 }
 
 /** A plugin, as a big icon (`tile`) or a row with its description (`row`). */
-function pluginItem(p, variant) {
+function pluginItem(p, variant, tileSize = 80) {
   const name = label(p.name);
   const isActive = active.has(p.name);
   const btn = h('button', `launcher-pick launcher-plugin launcher-plugin--${variant}`);
@@ -497,7 +497,8 @@ function pluginItem(p, variant) {
     ? t('launcher.openItem', { name }, `${name} (open)`)
     : name);
   const icon = h('span', 'launcher-plugin-icon');
-  icon.appendChild(pluginIconEl(p.name, { size: variant === 'tile' ? 44 : 26, fallback: 'ui/puzzle' }));
+  // A tile is the icon itself, at the full size of its box: no plate behind it.
+  icon.appendChild(pluginIconEl(p.name, { size: variant === 'tile' ? tileSize : 26, fallback: 'ui/puzzle' }));
   const badge = badgeFor(p.name);
   if (badge) icon.appendChild(badge);
   if (variant === 'tile') {
@@ -826,7 +827,7 @@ function buildMosaic(ctx) {
   const allHead = sectionHead(t('launcher.allPlugins', { count: plugins.length }, `All plugins · ${plugins.length}`));
   allHead.append(manageButton());
   const apps = h('div', 'lm-apps');
-  plugins.forEach((p, i) => apps.append(rv(pluginItem(p, 'tile'), Math.min(1, 0.45 + i * 0.02))));
+  plugins.forEach((p, i) => apps.append(rv(pluginItem(p, 'tile', 52), Math.min(1, 0.45 + i * 0.02))));
   all.append(allHead, apps);
   grid.append(rv(all, 0.4));
   wrap.append(grid);

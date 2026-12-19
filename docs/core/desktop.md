@@ -994,6 +994,11 @@ other overlay needs a fresh swipe, and a sideways swipe dismisses the overlay
 before switching. `window.__shinyGesture(dir)` is a console hook for testing
 without the native reader; `Ctrl+Alt+arrows` do the same from the keyboard.
 
+Each plugin in the launcher is its icon at the full size of the tile (80px,
+52px in the mosaic), with no plate, border or padding of its own: the icon
+set's artwork brings its own shape. Keyboard selection gives the whole item,
+icon and name, a soft `--glass-hover` background.
+
 The launcher's search field filters the plugins and, from two characters,
 asks the desktop search for files, folders and what the plugins hold (notes
 and more), grouped by source. What it may look in is chosen in Settings >

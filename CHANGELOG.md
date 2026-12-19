@@ -23,6 +23,9 @@
 
 ### Changed
 
+- Launcher: a plugin's icon is the tile itself, drawn at the full 80px (52px
+  in the mosaic) with no plate, border or padding behind it. Keyboard
+  selection marks the whole item, icon and name, with a soft background.
 - Files: photo and video thumbnails are JPEG unless the picture has
   transparency: on eight phone photos a 512px thumbnail went from 284 KB to
   41 KB (-86%), a video's from 300-780 KB to 26-36 KB. A portrait video's
