@@ -1000,8 +1000,9 @@ set's artwork brings its own shape. Keyboard selection gives the whole item,
 icon and name, a soft `--glass-hover` background.
 
 The launcher's search field filters the plugins and, from two characters,
-asks the desktop search for files, folders and what the plugins hold (notes
-and more), grouped by source. What it may look in is chosen in Settings >
+finds the settings by name and asks the desktop search for files, folders and
+what the plugins hold (notes and more), grouped by source: plugins first, then
+settings, then the rest. What it may look in is chosen in Settings >
 Search; see [desktop-search.md](desktop-search.md).
 
 ### Continuous gestures

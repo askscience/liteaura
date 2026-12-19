@@ -14,6 +14,13 @@
 - Files: the path reads better: 14px, the folder on screen in the text
   colour. In a narrow window and on a phone only that folder is named,
   whole; a tap on its name opens its parents and its actions.
+- Launcher: the search finds the settings by name, in the user's language
+  or in English ("tema", "tap to click", "whisper"), and opens Settings on
+  the field, scrolled into view and ringed for a moment, on the right page
+  of a paged section. Plugins come first, then the settings, then the files:
+  grid and mosaic switch to that order while typing. The server reads the
+  settings from the Settings sources themselves, so a new setting is found
+  with no list to keep.
 - Icons: a third icon set, FrostedGlass (by slawomir, GPL-3.0, from the KDE
   store), in *Settings → Appearance → Icon set*: plugin icons as frosted-glass
   tiles, coloured folders, file types and trash, one artwork for the light

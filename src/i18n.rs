@@ -66,6 +66,11 @@ pub fn clear_plugin_meta_cache() {
     }
 }
 
+/// The served UI directory (`WEB_DIR`, `web` before [`init`]).
+pub fn web_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(WEB_DIR.get().map(String::as_str).unwrap_or("web"))
+}
+
 /// Remember where the catalogues live (the served UI dir and the installed
 /// plugins dir). Called once at startup.
 pub fn init(web_dir: &str, plugins_dir: &str) {

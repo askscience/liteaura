@@ -22,6 +22,7 @@ pub mod diary;
 pub mod chat;
 pub mod search;
 pub mod local_search;
+pub mod settings_search;
 pub mod agent;
 pub mod voice;
 pub mod insights;
@@ -827,6 +828,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/search/local", get(local_search::search))
         .route("/api/search/local/status", get(local_search::status))
         .route("/api/search/local/rebuild", post(local_search::rebuild))
+        .route("/api/settings/search", get(settings_search::search))
         .route("/api/greeter-look", put(auth::publish_greeter_look))
         // Installed font families — the appearance "Global font" picker and the
         // Writer's font menu read the live fontconfig list (see fonts.rs).

@@ -185,6 +185,50 @@ export function selectSettingsSection(id) {
   }
 }
 
+/** Where a setting's name is written: a field's label (a slider's name
+ *  span), a toggle row's title, a group's heading. */
+const SETTING_LABELS = '.settings-label-text, .settings-label, .ui-list-item-title, .settings-subhead';
+
+function findSetting(panel, label) {
+  const want = String(label || '').replace(/\s+/g, ' ').trim();
+  if (!want) return null;
+  const nodes = [...panel.querySelectorAll(SETTING_LABELS)];
+  const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
+  return nodes.find((node) => text(node) === want)
+    || nodes.find((node) => !node.querySelector('.settings-label-text') && text(node).startsWith(want))
+    || null;
+}
+
+/**
+ * Bring a setting into view (the launcher's search): the section is shown,
+ * the page of a paged panel that holds it is picked, and the field is
+ * scrolled to and marked for a moment. `label` is the field's name as
+ * written on screen. The section may still be filling in: it is looked for
+ * a few times.
+ */
+export function revealSetting(section, label, tries = 0) {
+  if (tries === 0) selectSettingsSection(section);
+  const panel = tileEl?.querySelector(`.settings-panel[data-panel="${CSS.escape(section)}"]`);
+  const target = panel && !panel.hidden ? findSetting(panel, label) : null;
+  if (!target) {
+    if (tries < 30) setTimeout(() => revealSetting(section, label, tries + 1), 100);
+    return;
+  }
+  const group = target.closest('.ui-control-group[data-page]');
+  if (group?.hidden) panel.querySelector('.settings-page-tabs .ui-segmented')?.setValue(group.dataset.page);
+  const box = target.classList.contains('settings-subhead')
+    ? target.closest('.ui-control-group') || target
+    : target.closest('.settings-field, .ui-toggle-row, .ui-control-card') || target;
+  // After the page switch has laid the group out.
+  requestAnimationFrame(() => {
+    box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    box.classList.remove('settings-found');
+    void box.offsetWidth;
+    box.classList.add('settings-found');
+    setTimeout(() => box.classList.remove('settings-found'), 1800);
+  });
+}
+
 function clear(node) {
   if (node) node.textContent = '';
 }

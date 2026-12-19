@@ -63,6 +63,11 @@ async fn session_account(state: &AppState, traveler: &Traveler) -> Result<(Strin
     Ok((name, admin))
 }
 
+/// May this person manage accounts (what `GET /api/users/me` says as `admin`)?
+pub async fn is_account_admin(state: &AppState, traveler: &Traveler) -> bool {
+    session_account(state, traveler).await.map(|(_, admin)| admin).unwrap_or(false)
+}
+
 /// `GET /api/users/me`: may this person manage accounts? Never fails, so
 /// Settings can decide whether to show the Users section.
 pub async fn me(State(state): State<AppState>, Extension(traveler): Extension<Traveler>) -> Response {

@@ -1135,3 +1135,13 @@ html:is([data-orb-style='dark'], [data-orb-style='light']) .orb-preview {
 .settings-local-ai-idle { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .settings-local-ai .settings-error { color: var(--danger, var(--error)); }
 .settings-local-ai-label { font: 400 13px/1.4 var(--font-body); color: var(--muted, var(--text)); }
+
+/* A setting the launcher's search opened: a ring in the accent that fades. */
+.settings-found { animation: settings-found 1.8s ease-out; }
+@keyframes settings-found {
+  0%, 40% { box-shadow: 0 0 0 2px var(--accent); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-found { animation: none; box-shadow: 0 0 0 2px var(--accent); }
+}

@@ -416,6 +416,23 @@
 /* A line between the matching plugins and the results, only when both show. */
 .lc-list > .launcher-pick:not(.is-off) ~ .launcher-results { border-top: 1px solid var(--ln-line); margin-top: 6px; padding-top: 6px; }
 
+/* Searching over the wallpaper (grid, mosaic): the matching plugins first,
+   then the settings and the rest found; windows and recent files step out. */
+.lg-wrap.is-searching > .lg-grid,
+.lm-wrap.is-searching > .lm-grid { order: 1; }
+.lg-wrap.is-searching > .launcher-results,
+.lm-wrap.is-searching > .launcher-results { order: 2; }
+.lg-wrap.is-searching > .lg-foot { order: 3; }
+.lg-wrap.is-searching > .launcher-strip,
+.lg-wrap.is-searching > .launcher-section,
+.lm-wrap.is-searching .lm-grid > :not(.lm-all) { display: none; }
+.lg-wrap.is-searching .lg-grid > .launcher-pick.is-off,
+.lm-wrap.is-searching .lm-apps > .launcher-pick.is-off { display: none; }
+.lg-wrap.is-searching > .lg-grid { margin-top: 0; }
+.lm-wrap.is-searching > .launcher-results { margin: 14px 0 0; }
+.lg-wrap.is-searching.no-apps > .lg-grid,
+.lm-wrap.is-searching.no-apps > .lm-grid { display: none; }
+
 /* ═══ grid ════════════════════════════════════════════════════ */
 .lg-wrap {
   position: absolute;

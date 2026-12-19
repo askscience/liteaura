@@ -35,6 +35,48 @@ server enforces that choice before anything is stored.
   - one row per plugin that takes part: off, titles, or titles and contents;
   - the number of items in the index, and a button that rebuilds it.
 
+## Settings
+
+The same search field finds the settings by their name, so "tema", "tap to
+click" or "whisper" opens Settings on that field.
+
+- **Order.** In every launcher style the matching plugins come first, then
+  the settings found (one group, "Settings"), then the files and what the
+  plugins hold. Grid and mosaic switch to this order while a query is typed
+  (`is-searching` on `.lg-wrap`/`.lm-wrap`): the open windows and recent
+  files step out and only the matching plugins stay.
+- **Asking.** `GET /api/settings/search?q=` from two characters, with the
+  files' request and whatever Settings > Search says (the settings are not
+  personal data: they are always searched). At most six answers, each with
+  its section, the label's i18n key, the label in the request's language and
+  where it is (`Appearance · Theme & colours`); a section matches on its own
+  name (`Music` opens the Music section). Accents and case do not count, and
+  the English name works in every language.
+- **What matches.** Every word typed must start a word of the label (in the
+  user's language or in English), of the heading above it or of its section,
+  and at least one must start a word of the label itself: "output engine"
+  finds the speech output's engine, "appearance" finds the section, not its
+  fifty settings. The exact name ranks first, then names that start with the
+  query.
+- **Who sees what.** A child's account gets no Assistant, Voice, Images,
+  Remote or System settings; Users only for an administrator; Touch Bar only
+  on a desktop with one (the launcher drops it).
+- **Opening one.** The launcher opens Settings on the section
+  (`openCoreWindowSection`), then `revealSetting(section, label)` in
+  `settingsWindow.js` finds the field by its label on screen, picks the page
+  of a paged panel that holds it, scrolls it to the middle and rings it in
+  the accent for a moment (`.settings-found`).
+- **No list to keep.** The server reads the settings from the Settings
+  sources themselves (`src/services/settings_index.rs`): the sections from
+  `web/js/settingsWindow.js`, and in each section's file and the
+  `./settings/` files it imports every label written as a literal
+  `t('key')` in `field(`, `sliderField(`, `heading(`, `pageHeading(`,
+  `toggleRow({ label: … })`, `switchRow(` or `choice(` (a local helper
+  ``const tr = (key…) => t(`prefix.${key}`)`` counts too). A setting gets
+  the heading of the list that places it. The list is read again when one
+  of those files changes, so a new setting is found as soon as it is
+  written that way.
+
 ## Privacy and defaults
 
 The defaults are light: file and folder names, no hidden files, no contents,
@@ -149,8 +191,12 @@ the reference (`plugins/notes/src/search.rs`).
 | `src/services/local_search/files.rs` | The home's walk and diff |
 | `src/services/local_search/extract.rs` | Text out of files |
 | `src/api/local_search.rs` | The HTTP routes |
+| `src/services/settings_index.rs` | The settings read from the Settings sources |
+| `src/services/settings_search.rs` | Matching a query to settings |
+| `src/api/settings_search.rs` | `GET /api/settings/search` |
 | `crates/shiny-plugin-protocol` | `SearchItem`, `SearchItemsRequest/Reply`, `SearchUpdate`, `paths::SEARCH_ITEMS` |
 | `crates/shiny-plugin-sdk/src/search.rs` | Provider, `put`/`remove` and their `_soon` forms |
-| `web/js/launcher.js` | Results in the launcher |
+| `web/js/launcher.js` | Results in the launcher, settings first |
+| `web/js/settingsWindow.js` | `revealSetting`: a found setting brought into view |
 | `web/js/settings/search.js` | The settings group |
 | `tests/local_search.rs` | End to end with the Notes plugin |

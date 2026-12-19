@@ -57,6 +57,9 @@ axum = { version = "0.7", features = ["macros", "multipart"] }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Folding accents away when matching setting names (services/settings_search.rs).
+unicode-normalization = "0.1"
+regex = "1"
 sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite-unbundled", "chrono", "uuid"] }
 # Link the SYSTEM sqlite (one shared library) instead of bundling a private
 # copy. Bundled copies are dlopen'd into every plugin cdylib and the 2nd+ copy

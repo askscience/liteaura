@@ -34,6 +34,8 @@ pub mod image_gen;
 pub mod media;
 pub mod memory_arbiter;
 pub mod local_search;
+pub mod settings_index;
+pub mod settings_search;
 pub mod song_gen;
 pub mod artifacts;
 pub mod agent_tools;

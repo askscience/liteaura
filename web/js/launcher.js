@@ -40,7 +40,7 @@ import { pluginIconEl } from './pluginIcon.js';
 import { effectiveLauncher as getLauncher, getSearchSettings } from './preferences.js';
 import { openPluginWith } from './pluginNotify.js';
 import { pluginForFile, openWithPlugin } from './files.js';
-import { openCoreWindow } from './tiles.js';
+import { openCoreWindow, openCoreWindowSection } from './tiles.js';
 import { setIcon, emptyState, iconButton, rescopeIcons } from '../ui/index.js';
 import { t } from './i18n.js';
 import { pluginName } from './pluginName.js';
@@ -71,7 +71,9 @@ let launching = false;
 /** The catalog has been read at least once (no "no plugins" flash before). */
 let loaded = false;
 /** The desktop search's answer for `found.q` (files, notes, mail…). */
-let found = { q: '', hits: [], indexing: false };
+/** Nothing found (yet). `settings` are the Settings entries that match. */
+const NOTHING = Object.freeze({ q: '', hits: [], settings: [], indexing: false });
+let found = NOTHING;
 let searchTimer = 0;
 let searchSeq = 0;
 /** The desktop search starts at this many characters. */
@@ -219,10 +221,11 @@ function chooseRecent(entry) {
 /** Run the picked item: it swells towards the user, then the launcher goes. */
 function pick(item) {
   if (!item || launching) return;
-  const { plugin, path, window: win, result } = item.dataset;
+  const { plugin, path, window: win, result, setting } = item.dataset;
   const hit = result != null ? found.hits[Number(result)] : null;
+  const pref = setting != null ? found.settings[Number(setting)] : null;
   const entry = path && !hit ? recents.find((r) => r.path === path) : null;
-  const swell = !hit && !(plugin && active.has(plugin)) && !win;
+  const swell = !hit && !pref && !(plugin && active.has(plugin)) && !win;
   launching = true;
   if (swell) {
     panel.classList.add('is-launching');
@@ -230,6 +233,7 @@ function pick(item) {
   }
   const go = () => {
     if (hit) openHit(hit);
+    else if (pref) void openSetting(pref);
     else if (win) window.dispatchEvent(new CustomEvent('plugin:focus', { detail: { name: win } }));
     else if (entry) chooseRecent(entry);
     else if (plugin) void choosePlugin(plugin);
@@ -241,18 +245,19 @@ function pick(item) {
 
 /* ── Desktop search ──────────────────────────────────────────────
    Typing filters the plugins at once; from SEARCH_MIN characters the
-   server's index answers too (GET /api/search/local): the home's files and
-   what the plugins offer, within what Settings > Launcher allows. The
-   answers fill each layout's results block, grouped by where they come
-   from. */
+   server answers too: the settings whose name matches (GET
+   /api/settings/search, always) and the home's files and what the plugins
+   offer (GET /api/search/local, within what Settings > Search allows). The
+   answers fill each layout's results block, the settings first, then one
+   group per place the rest comes from. */
 
 function scheduleSearch() {
   clearTimeout(searchTimer);
   const q = query.trim();
-  if (q.length < SEARCH_MIN || !getSearchSettings().enabled) {
+  if (q.length < SEARCH_MIN) {
     searchSeq += 1;
-    if (found.hits.length || found.q) {
-      found = { q: '', hits: [], indexing: false };
+    if (found.hits.length || found.settings.length || found.q) {
+      found = NOTHING;
       renderResults();
     }
     return;
@@ -260,16 +265,30 @@ function scheduleSearch() {
   searchTimer = setTimeout(() => void runSearch(q), SEARCH_DEBOUNCE);
 }
 
+/** The Settings sections this desktop shows (the Touch Bar's only with one). */
+function settingShown(hit) {
+  return hit.section !== 'touchbar' || document.documentElement.dataset.touchbarHost === '1';
+}
+
 async function runSearch(q) {
   const seq = ++searchSeq;
-  try {
-    const res = await apiFetch(`/api/search/local?q=${encodeURIComponent(q)}`, { authRedirect: false });
-    if (seq !== searchSeq || !staged) return;
-    found = { q, hits: Array.isArray(res?.data?.hits) ? res.data.hits : [], indexing: !!res?.data?.indexing };
-  } catch (_) {
-    if (seq !== searchSeq) return;
-    found = { q, hits: [], indexing: false };
-  }
+  const enc = encodeURIComponent(q);
+  const local = getSearchSettings().enabled
+    ? apiFetch(`/api/search/local?q=${enc}`, { authRedirect: false })
+    : Promise.resolve(null);
+  const [res, set] = await Promise.allSettled([
+    local,
+    apiFetch(`/api/settings/search?q=${enc}`, { authRedirect: false }),
+  ]);
+  if (seq !== searchSeq || !staged) return;
+  const data = res.status === 'fulfilled' ? res.value?.data : null;
+  const settings = set.status === 'fulfilled' && Array.isArray(set.value?.data?.hits) ? set.value.data.hits : [];
+  found = {
+    q,
+    hits: Array.isArray(data?.hits) ? data.hits : [],
+    settings: settings.filter(settingShown),
+    indexing: !!data?.indexing,
+  };
   renderResults();
   // The first search of a session starts the index: ask again once it may
   // have something.
@@ -377,8 +396,34 @@ function resultItem(hit, index) {
   return btn;
 }
 
-/** Fill every results block of the current layout: one group of cards per
- *  place the answers come from. */
+/** A setting found: its section's glyph, where it is, and its name. */
+function settingItem(hit, index) {
+  const btn = h('button', 'launcher-pick launcher-result launcher-card launcher-setting');
+  btn.type = 'button';
+  btn.dataset.setting = String(index);
+  btn.title = `${hit.title} · ${hit.path}`;
+  // Only the palette's rows show it (css), like the files'.
+  const lead = h('span', 'launcher-card-lead launcher-thumb');
+  lead.appendChild(glyph(hit.icon || 'ui/settings', 22));
+  const card = h('span', 'launcher-card-body');
+  const src = h('span', 'launcher-card-src launcher-mono');
+  src.append(glyph(hit.icon || 'ui/settings', 14), h('span', 'launcher-card-where', hit.path));
+  card.append(src, h('b', 'launcher-card-title', hit.title));
+  btn.append(lead, card);
+  return btn;
+}
+
+/** Open Settings on a setting found: its section, and the field itself
+ *  brought into view and marked for a moment. */
+async function openSetting(hit) {
+  await openCoreWindowSection('settings', hit.section);
+  if (!hit.key) return;
+  const settings = await import('./settingsWindow.js');
+  settings.revealSetting(hit.section, t(hit.key));
+}
+
+/** Fill every results block of the current layout: the settings found,
+ *  then one group of cards per place the other answers come from. */
 function renderResults() {
   if (!body) return;
   const blocks = body.querySelectorAll('.launcher-results');
@@ -390,11 +435,17 @@ function renderResults() {
   }
   for (const block of blocks) {
     block.textContent = '';
-    if (!live || (!found.hits.length && !found.indexing)) {
+    if (!live || (!found.hits.length && !found.settings.length && !found.indexing)) {
       block.classList.add('hidden');
       continue;
     }
     block.classList.remove('hidden');
+    if (found.settings.length) {
+      block.append(sectionHead(t('settings.rail.title', null, 'Settings'), found.settings.length));
+      const cards = h('div', 'launcher-cards');
+      found.settings.forEach((hit, i) => cards.append(settingItem(hit, i)));
+      block.append(cards);
+    }
     const groups = new Map();
     found.hits.forEach((hit, i) => {
       if (!groups.has(hit.source)) groups.set(hit.source, []);
@@ -885,6 +936,13 @@ function filter() {
     item.classList.toggle('is-off', !match);
     if (match) hits += 1;
   }
+  // Grid and mosaic search like the overview of a desktop: the matching
+  // plugins first, then the settings and the rest found (css).
+  const sheet = body.querySelector('.lg-wrap, .lm-wrap');
+  if (sheet) {
+    sheet.classList.toggle('is-searching', !!q);
+    sheet.classList.toggle('no-apps', !!q && hits === 0);
+  }
   // The palette lists only the matches, and hides a section left empty.
   if (panel.dataset.style === 'command') {
     for (const head of body.querySelectorAll('.lc-list > .launcher-section')) {
@@ -1067,7 +1125,7 @@ export function endLauncher(openAtEnd) {
   typedEarly = false;
   clearTimeout(searchTimer);
   searchSeq += 1;
-  found = { q: '', hits: [], indexing: false };
+  found = NOTHING;
   panel?.classList.add('hidden');
   panel?.classList.remove('is-launching');
   document.body.classList.remove('launcher-active');
