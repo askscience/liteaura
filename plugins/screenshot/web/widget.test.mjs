@@ -212,12 +212,12 @@ assert.equal((listeners['screenshot:taken'] || []).length, 0, 'unmount drops the
 assert.equal((listeners['agent:actions'] || []).length, 0);
 assert.ok(!w.hasVisible());
 
-/* ── No X11, a remote client ─────────────────────────────────── */
+/* ── No screen to read, a remote client ──────────────────────── */
 status = { supported: false };
 w = mount({ w: 4, h: 2 });
 await settle();
-assert.match(w.el.text, /X11/);
-assert.ok(w.el.all('ui-btn').every((b) => b.disabled && /X11/.test(b.title)), 'the buttons say why they are off');
+assert.match(w.el.text, /no screen to capture/);
+assert.ok(w.el.all('ui-btn').every((b) => b.disabled && /no screen to capture/.test(b.title)), 'the buttons say why they are off');
 w.ctrl.unmount();
 status = { supported: true, remote: true };
 w = mount({ w: 1, h: 1 });
