@@ -114,6 +114,11 @@ the desktop ends (its own log out)
 |---|---|
 | `shiny-greeter.service` | The login screen. `User=shiny-greeter`, `PAMName=login`, `TTYPath=/dev/tty1`, `Restart=on-failure`. Enabled (`multi-user.target`). |
 | `shiny-kiosk@.service` | One user session per account. `User=%i`, `PAMName=login`, `HOME=%h`, `XDG_RUNTIME_DIR=/run/user/%U`. Started by the broker — never enabled. |
+
+Both units, and the live image's `liteaura-live-kiosk.service`, set
+`XDG_SESSION_TYPE=wayland` and `XDG_SESSION_DESKTOP=liteaura`. pam_systemd
+reads them from the unit's environment, so `loginctl` shows a `wayland`
+session of `liteaura` instead of `tty`.
 | `shiny-desktop@.service` | Another desktop picked on the login screen, per account. Same seat settings as the kiosk plus `EnvironmentFile=-/run/shiny/sessions/%i.env`; `Restart=no`. Started by the broker — never enabled. |
 
 Both run `ExecStartPre=-/usr/bin/timeout 20 /usr/local/bin/shiny-wait-drm.sh`

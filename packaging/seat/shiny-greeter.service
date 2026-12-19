@@ -19,6 +19,10 @@ Type=simple
 User=shiny-greeter
 Group=shiny-greeter
 PAMName=login
+# pam_systemd reads these: logind records a Wayland session of LiteAura
+# (it would say "tty" otherwise).
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_DESKTOP=liteaura
 Environment=HOME=/var/lib/shiny-greeter
 Environment=SHINY_GREETER_BIN=/usr/libexec/shiny/shiny-greeter
 ExecStartPre=-/usr/bin/timeout 20 /usr/libexec/shiny/shiny-wait-drm.sh

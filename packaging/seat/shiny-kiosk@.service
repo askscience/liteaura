@@ -15,6 +15,10 @@ User=%i
 Group=%i
 # PAMName=login sets HOME; do not add Environment=HOME=%h (not expanded here).
 PAMName=login
+# pam_systemd reads these: logind records a Wayland session of LiteAura
+# (it would say "tty" otherwise).
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_DESKTOP=liteaura
 Environment=XDG_RUNTIME_DIR=/run/user/%U
 ExecStartPre=-/usr/bin/timeout 20 /usr/libexec/shiny/shiny-wait-drm.sh
 ExecStart=/usr/libexec/shiny/shiny-session

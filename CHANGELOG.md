@@ -79,6 +79,9 @@
 
 ### Fixed
 
+- The login screen and every session are registered with logind as Wayland
+  sessions of LiteAura (`XDG_SESSION_TYPE=wayland`, `XDG_SESSION_DESKTOP=liteaura`
+  in their units); `loginctl` showed them as `tty`.
 - Settings > Mouse & touchpad was in English in 24 languages: its 19 texts
   are now translated in all of them, in the window and in the launcher's
   search of the settings.

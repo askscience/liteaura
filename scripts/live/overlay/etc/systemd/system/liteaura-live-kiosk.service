@@ -11,6 +11,10 @@ Conflicts=getty@tty1.service
 Type=simple
 User=user
 PAMName=login
+# pam_systemd reads these: logind records a Wayland session of LiteAura
+# (it would say "tty" otherwise).
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_DESKTOP=liteaura
 Environment=XDG_RUNTIME_DIR=/run/user/1000
 ExecStartPre=-/usr/bin/timeout 20 /usr/libexec/shiny/shiny-wait-drm.sh
 # Plymouth hands the screen over with its last frame still showing, so the

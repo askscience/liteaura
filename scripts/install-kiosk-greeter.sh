@@ -315,6 +315,10 @@ Group=$GREETER_USER
 # /run/user/<uid>. No
 # PAM password is involved — this session is systemd's own, not a login.
 PAMName=login
+# pam_systemd reads these: logind records a Wayland session of LiteAura
+# (it would say "tty" otherwise).
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_DESKTOP=liteaura
 Environment=HOME=$GREETER_HOME
 # The seat's VT must be the *active* one before the compositor starts, or
 # logind grants no uaccess ACLs and refuses it the DRM nodes.
@@ -390,6 +394,10 @@ Group=%i
 # This is the account's real login session: logind seat registration, uaccess
 # ACLs for the touchpad/backlight, /run/user/%U for PipeWire.
 PAMName=login
+# pam_systemd reads these: logind records a Wayland session of LiteAura
+# (it would say "tty" otherwise).
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_DESKTOP=liteaura
 # NO Environment=HOME= here on purpose. The old `Environment=HOME=%h` looked
 # right but %h is not expanded in Environment= for this unit type: the session
 # started with HOME=/root instead of the account's own home, so every
