@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-19
+
 ### Added
 
 - Browser: the page no longer leaves a blank where a menu covers it or along
@@ -26,10 +28,8 @@
 - Dragging a floating window moves its painted layer (`will-change`) instead
   of repainting it every frame: a Browser window went from 125 ms to 32-48 ms
   a frame in a test run.
-- Browser: the mask that cuts the page for menus and windows is made at a
-  quarter of the size (16 times less to draw and upload each time a window
-  moves over the page); a hole that moves or grows over the page (a window,
-  the chat panel) asks for no new picture while the one on hand is recent,
+- Browser: a hole that moves or grows over the page (a window, the chat
+  panel) asks for no new picture while the one on hand is recent,
   and a lasting hole backs off like a still page; the picture is taken at half
   resolution (a quarter of the GPU read-back) except while the window is
   dragged; the cursor no longer stays a hand over the page after its window
@@ -46,6 +46,12 @@
 
 - The log line of a song render names the solver steps, the method and the
   length it was sent with, so a render can be checked against Settings → Music.
+
+### Published plugins
+
+- Browser 0.3.7: no more white under menus or around a window being moved or
+  switched (with LiteAura 0.6.1), and the resize grip takes the press instead
+  of the page's scrollbar. Works with older LiteAura too, without the picture.
 
 ## [0.6.0] - 2026-12-18
 
