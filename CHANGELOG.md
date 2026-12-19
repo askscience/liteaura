@@ -42,6 +42,9 @@
 
 ### Fixed
 
+- Settings > Mouse & touchpad was in English in 24 languages: its 19 texts
+  are now translated in all of them, in the window and in the launcher's
+  search of the settings.
 - Icons: plugin icons painted with the gradients of another icon when the
   set reuses gradient names (the dock showed FrostedGlass tiles in the wrong
   colours); they now get ids of their own like every other icon, and so do
