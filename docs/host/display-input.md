@@ -103,8 +103,8 @@ Same sysfs pattern for the keyboard LED (`kbd_backlight` on the T2 Mac;
 Writing the LED needs permission; the Touch Bar installer adds a udev rule that
 grants the `video` group access (see [Touch Bar](#touch-bar)).
 
-Both write paths are plain sysfs, so they work in the bare matchbox kiosk with
-no GTK or desktop daemon.
+Both write paths are plain sysfs, so they work in the bare sway kiosk with no
+GTK or desktop daemon.
 
 ---
 
@@ -206,40 +206,43 @@ bar. See
 
 ## Mouse & touchpad
 
-**Settings → Mouse & touchpad** sets the options the Xorg `libinput` driver
-exposes as XInput2 device properties. `PointerService` talks to the X server
-over x11rb (no `xinput` binary, no desktop daemon), finding the display the
-way the capture plugin does (`$DISPLAY`, else the lowest `/tmp/.X11-unix`
-socket).
+**Settings → Mouse & touchpad** sets the libinput options of the session's
+compositor. `PointerService` sends sway `input type:touchpad …` and
+`input type:pointer …` commands over its IPC socket
+([`src/services/sway_ipc.rs`](../../src/services/sway_ipc.rs): `$SWAYSOCK`,
+else the newest live `sway-ipc.<uid>.<pid>.sock` in the runtime dir) and reads
+the devices back with `get_inputs`. No `xinput` or `swaymsg` binary, no
+desktop daemon.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| `GET` | `/api/pointer` | Bearer/cookie | Devices and their current values, read back from the X server. Remote → `available:false`. |
+| `GET` | `/api/pointer` | Bearer/cookie | Devices and their current values, read back from sway (`get_inputs`). Remote → `available:false`. |
 | `PUT` | `/api/pointer` | **loopback** | A partial change, e.g. `{ "touchpad": { "tap_to_click": true } }`; `null` returns an option to the driver default. Returns the new status. |
 
-Options apply per class: every touchpad (a pointer with the tapping property)
-gets the touchpad options, every other libinput pointer with an acceleration
-property the mouse options.
+Options apply per class: every touchpad (sway type `touchpad`) gets the
+touchpad options, every other pointer with a libinput acceleration (sway type
+`pointer`) the mouse options.
 
-| Class | Option | Property |
+| Class | Option | sway command |
 |---|---|---|
-| touchpad | `tap_to_click` | `libinput Tapping Enabled` |
-| touchpad | `natural_scroll` | `libinput Natural Scrolling Enabled` |
-| touchpad, mouse | `speed` (-1…1) | `libinput Accel Speed` |
-| touchpad | `disable_while_typing` | `libinput Disable While Typing Enabled` |
-| touchpad | `click_method` (`fingers` / `areas`) | `libinput Click Method Enabled` |
-| touchpad | `scroll_method` (`two_finger` / `edge`) | `libinput Scroll Method Enabled` |
-| mouse | `accel_profile` (`adaptive` / `flat`) | `libinput Accel Profile Enabled` |
-| mouse | `natural_scroll`, `left_handed` | `libinput Natural Scrolling Enabled`, `libinput Left Handed Enabled` |
+| touchpad | `tap_to_click` | `tap enabled\|disabled` |
+| touchpad | `natural_scroll` | `natural_scroll enabled\|disabled` |
+| touchpad, mouse | `speed` (-1…1) | `pointer_accel` |
+| touchpad | `disable_while_typing` | `dwt enabled\|disabled` |
+| touchpad | `click_method` (`fingers` / `areas`) | `click_method clickfinger\|button_areas` |
+| touchpad | `scroll_method` (`two_finger` / `edge`) | `scroll_method two_finger\|edge` |
+| mouse | `accel_profile` (`adaptive` / `flat`) | `accel_profile adaptive\|flat` |
+| mouse | `natural_scroll`, `left_handed` | `natural_scroll …`, `left_handed enabled\|disabled` |
 
 The choice lives in `~/.config/liteaura/pointer.json` (`LITEAURA_POINTER_FILE`
-overrides it) and holds only the options the user changed. Properties belong
-to the device, so a background thread applies the file when the X server comes
-up (it reconnects after every sign-in) and again on every XInput2 hierarchy
-event that adds or enables a device: a mouse plugged in starts from its
-defaults and gets the user's options a moment later. The Settings panel
-re-reads the devices every few seconds while it is open, so a mouse plugged in
-shows its group.
+overrides it) and holds only the options the user changed. An `input type:…`
+command stays in sway's configuration and covers devices plugged in later, so
+a background thread applies the file once each time sway comes up (it
+reconnects after every sign-in) and a new mouse gets the user's options with
+no further work. An option set back to the driver default keeps its last value
+until the next session, because sway has no command to unset it. The Settings
+panel re-reads the devices every few seconds while it is open, so a mouse
+plugged in shows its group.
 
 ---
 
@@ -247,21 +250,22 @@ shows its group.
 
 **Settings → Keyboard** (the same section as the on-screen keyboard of the
 Keyboard plugin) sets the XKB layout and the key repeat of every keyboard on
-the machine. `HwKeyboardService` runs `setxkbmap` and `xset` against the X
-display (`$DISPLAY`, else the lowest `/tmp/.X11-unix` socket), so the deb
-depends on `x11-xkb-utils` and `x11-xserver-utils`.
+the machine. `HwKeyboardService` sends sway `input type:keyboard xkb_layout …`,
+`xkb_variant`, `repeat_delay` and `repeat_rate` over the same IPC socket as the
+pointer settings. Options the user never set get the system's own: the layout
+of `/etc/default/keyboard`, a 600 ms delay and 25 keys per second.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| `GET` | `/api/physical-keyboard` | Bearer/cookie | `{ available, settings, current, ranges, layouts }`: the saved choice, what the X server has now (`setxkbmap -query`, `xset q`), the slider ranges and the layouts of `/usr/share/X11/xkb/rules/evdev.lst`. Remote → `available:false`. |
+| `GET` | `/api/physical-keyboard` | Bearer/cookie | `{ available, settings, current, ranges, layouts }`: the saved choice, what sway has now (`get_inputs`: the active layout's name, mapped back to its XKB layout and variant, and the repeat), the slider ranges and the layouts of `/usr/share/X11/xkb/rules/evdev.lst`. Remote → `available:false`. |
 | `PUT` | `/api/physical-keyboard` | **loopback** | A partial change, e.g. `{ "layout": "it" }`, `{ "repeat_delay": 300, "repeat_rate": 40 }`; `null` returns an option to the system's own. Returns the new status. |
 
 Names are checked before they reach a command (XKB names only), the delay is
 150–1000 ms and the rate 5–60 keys per second; a new layout drops the old
 variant. The choice lives in `~/.config/liteaura/keyboard.json`
-(`LITEAURA_KEYBOARD_FILE` overrides it). A plugged-in keyboard starts from the
-X server's defaults, so a background thread applies the file when the display
-comes up and again on every XInput2 hierarchy event that adds a device.
+(`LITEAURA_KEYBOARD_FILE` overrides it). The compositor starts every keyboard
+on the system layout, and a background thread applies the file once each time
+sway comes up; sway keeps the commands for keyboards plugged in later.
 
 ---
 
@@ -342,7 +346,7 @@ unchanged. `LITEAURA_TOUCHPAD=/dev/input/eventN` overrides discovery.
 | No backlight device | `available:false`; slider hidden; write is a no-op. |
 | No Touch Bar | `auto` mode never activates; `install-touchbar.sh` exits doing nothing. |
 | No readable touchpad | Gesture reader stays off; pointer/scroll unaffected. |
-| No X display / not libinput | `/api/pointer` reports `available:false` or no devices; the Settings section says so. |
-| No X display / no `setxkbmap` | `/api/physical-keyboard` reports `available:false`; Settings → Keyboard says so. |
+| No sway (no IPC socket) / not libinput | `/api/pointer` reports `available:false` or no devices; the Settings section says so. |
+| No sway (no IPC socket) | `/api/physical-keyboard` reports `available:false`; Settings → Keyboard says so. |
 | No `tiny-dfr` | Linux T2 bar simply isn't driven. |
 | Remote client | Reads report unavailable; all writes rejected. |

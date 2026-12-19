@@ -1,23 +1,20 @@
 //! Host pointer settings — the mouse and touchpad options of Settings.
 //!
-//! The kiosk session is Xorg with the `libinput` input driver, so every option
-//! a desktop offers for a pointer (tap to click, natural scrolling, speed,
-//! disable while typing, left-handed buttons…) is an XInput2 **device
-//! property** that driver exposes (`libinput Tapping Enabled`, …). The server
-//! talks to the X server directly over x11rb — no `xinput` binary, no desktop
-//! daemon — the same way the capture plugin finds the display.
+//! The session's compositor is sway, which drives every pointer through
+//! libinput. Each option a desktop offers (tap to click, natural scrolling,
+//! speed, disable while typing, left-handed buttons…) is an `input` command
+//! sent over sway's IPC socket (`services/sway_ipc.rs`) — no `swaymsg`, no
+//! desktop daemon. What a device does now is read back from `get_inputs`.
 //!
 //! The user's choice is a small JSON file, `~/.config/liteaura/pointer.json`
 //! (`LITEAURA_POINTER_FILE` overrides it), holding only the options the user
-//! has touched; anything absent stays at the driver default. A background
-//! thread applies the file whenever the X server comes up and again whenever a
-//! pointer is plugged in (an XInput2 hierarchy event), because properties live
-//! on the device and a replugged mouse starts from its defaults.
+//! has touched. A background thread applies it to every sway that comes up
+//! (each sign-in starts one). An option the user forgets keeps its value until
+//! the next session, which starts from the libinput default.
 //!
-//! Settings apply per **class**, not per device: every touchpad gets the
-//! touchpad options, every mouse the mouse options. A device is a touchpad
-//! when the driver gives it the tapping property (only touch surfaces have
-//! one); any other libinput pointer with an acceleration property is a mouse.
+//! Settings apply per **class**, not per device: `input type:touchpad …` and
+//! `input type:pointer …` (sway's name for mice), which sway keeps and applies
+//! to devices plugged in later as well.
 
 use std::path::PathBuf;
 
@@ -187,10 +184,10 @@ impl PointerService {
         load_settings(&self.path)
     }
 
-    /// Devices and the values they have now (read back from the X server, so
-    /// the page shows what the pointer really does, defaults included).
+    /// Devices and the values they have now (read back from sway, so the page
+    /// shows what the pointer really does, defaults included).
     pub async fn status(&self) -> Value {
-        tokio::task::spawn_blocking(x11::status)
+        tokio::task::spawn_blocking(backend::status)
             .await
             .unwrap_or_else(|_| unavailable("pointer probe failed"))
     }
@@ -203,25 +200,19 @@ impl PointerService {
             let mut settings = load_settings(&svc.path);
             settings.merge(&patch)?;
             save_settings(&svc.path, &settings)?;
-            if let Err(err) = x11::apply(&settings) {
+            if let Err(err) = backend::apply(&settings) {
                 tracing::warn!("pointer: could not apply settings: {err}");
             }
-            Ok(x11::status())
+            Ok(backend::status())
         })
         .await
         .map_err(|e| e.to_string())?
     }
 
-    /// Apply the stored choice now and after every hotplug, for as long as the
-    /// process runs. A plain thread: the X connection blocks.
+    /// Apply the stored choice to every session's compositor, for as long as
+    /// the process runs.
     pub fn start(&self) {
-        let path = self.path.clone();
-        let spawned = std::thread::Builder::new()
-            .name("pointer-settings".into())
-            .spawn(move || x11::watch(path));
-        if let Err(err) = spawned {
-            tracing::warn!("pointer: could not start the hotplug watcher: {err}");
-        }
+        backend::watch(self.path.clone());
     }
 }
 
@@ -229,414 +220,152 @@ fn unavailable(reason: &str) -> Value {
     json!({ "available": false, "reason": reason, "touchpad": { "present": false }, "mouse": { "present": false } })
 }
 
-#[cfg(target_os = "linux")]
-mod x11 {
-    use std::collections::HashMap;
+mod backend {
     use std::path::PathBuf;
-    use std::time::Duration;
 
     use serde_json::{json, Value};
-    use x11rb::connection::Connection;
-    use x11rb::protocol::xinput::{self, ConnectionExt as _, DeviceType, XIChangePropertyAux, XIGetPropertyItems};
-    use x11rb::protocol::xproto::{self, ConnectionExt as _};
-    use x11rb::protocol::Event;
-    use x11rb::rust_connection::RustConnection;
 
     use super::{load_settings, unavailable, MouseSettings, PointerSettings, TouchpadSettings};
+    use crate::services::sway_ipc::{self, Ipc};
 
-    const TAPPING: &str = "libinput Tapping Enabled";
-    const NATURAL: &str = "libinput Natural Scrolling Enabled";
-    const SPEED: &str = "libinput Accel Speed";
-    const PROFILE: &str = "libinput Accel Profile Enabled";
-    const DWT: &str = "libinput Disable While Typing Enabled";
-    const CLICK: &str = "libinput Click Method Enabled";
-    const CLICKS_AVAILABLE: &str = "libinput Click Methods Available";
-    const SCROLL: &str = "libinput Scroll Method Enabled";
-    const SCROLLS_AVAILABLE: &str = "libinput Scroll Methods Available";
-    const LEFT: &str = "libinput Left Handed Enabled";
-
-    #[derive(PartialEq, Clone, Copy)]
-    enum Class {
-        Touchpad,
-        Mouse,
+    fn on_off(v: bool) -> &'static str {
+        if v { "enabled" } else { "disabled" }
     }
 
-    struct Device {
-        id: u16,
-        name: String,
-        class: Class,
+    fn speed(v: f64) -> String {
+        format!("{:.3}", v.clamp(-1.0, 1.0))
     }
 
-    /// The display to use: `$DISPLAY`, else the lowest local X socket (the
-    /// server is a systemd user service and rarely inherits `$DISPLAY`).
-    fn display_name() -> Option<String> {
-        if let Some(d) = std::env::var_os("DISPLAY").filter(|d| !d.is_empty()) {
-            return Some(d.to_string_lossy().into_owned());
-        }
-        std::fs::read_dir("/tmp/.X11-unix")
-            .ok()?
-            .filter_map(|e| e.ok())
-            .filter_map(|e| e.file_name().to_string_lossy().strip_prefix('X')?.parse::<u32>().ok())
-            .min()
-            .map(|n| format!(":{n}"))
-    }
-
-    fn connect() -> Result<(RustConnection, usize), String> {
-        let name = display_name().ok_or("no X display")?;
-        let (conn, screen) = RustConnection::connect(Some(&name)).map_err(|e| format!("cannot open {name}: {e}"))?;
-        conn.xinput_xi_query_version(2, 2)
-            .map_err(|e| e.to_string())?
-            .reply()
-            .map_err(|_| "the X server has no XInput2".to_string())?;
-        Ok((conn, screen))
-    }
-
-    /// Interned atoms by name, created lazily (`only_if_exists` so asking for
-    /// a property the driver does not have never creates junk atoms).
-    struct Atoms<'a> {
-        conn: &'a RustConnection,
-        cache: HashMap<&'static str, u32>,
-    }
-
-    impl<'a> Atoms<'a> {
-        fn new(conn: &'a RustConnection) -> Self {
-            Self { conn, cache: HashMap::new() }
-        }
-
-        fn get(&mut self, name: &'static str) -> u32 {
-            if let Some(atom) = self.cache.get(name) {
-                return *atom;
-            }
-            let atom = self
-                .conn
-                .intern_atom(true, name.as_bytes())
-                .ok()
-                .and_then(|c| c.reply().ok())
-                .map(|r| r.atom)
-                .unwrap_or(0);
-            self.cache.insert(name, atom);
-            atom
-        }
-    }
-
-    fn devices(conn: &RustConnection, atoms: &mut Atoms<'_>) -> Vec<Device> {
-        let Ok(reply) = conn.xinput_xi_query_device(0u16).map_err(|e| e.to_string()).and_then(|c| c.reply().map_err(|e| e.to_string())) else {
-            return Vec::new();
-        };
-        let tapping = atoms.get(TAPPING);
-        let speed = atoms.get(SPEED);
+    /// The sway commands for a choice; unset options send nothing.
+    pub fn commands(s: &PointerSettings) -> Vec<String> {
         let mut out = Vec::new();
-        for info in reply.infos {
-            if info.type_ != DeviceType::SLAVE_POINTER || !info.enabled {
-                continue;
-            }
-            let props = conn
-                .xinput_xi_list_properties(info.deviceid)
-                .ok()
-                .and_then(|c| c.reply().ok())
-                .map(|r| r.properties)
-                .unwrap_or_default();
-            let class = if tapping != 0 && props.contains(&tapping) {
-                Class::Touchpad
-            } else if speed != 0 && props.contains(&speed) {
-                Class::Mouse
-            } else {
-                continue; // XTEST, touchscreens, tablets: not ours
-            };
-            out.push(Device { id: info.deviceid, name: String::from_utf8_lossy(&info.name).into_owned(), class });
+        let TouchpadSettings { tap_to_click, natural_scroll, speed: tp_speed, disable_while_typing, click_method, scroll_method } =
+            &s.touchpad;
+        let tp = |what: String| format!("input type:touchpad {what}");
+        if let Some(v) = tap_to_click {
+            out.push(tp(format!("tap {}", on_off(*v))));
+        }
+        if let Some(v) = natural_scroll {
+            out.push(tp(format!("natural_scroll {}", on_off(*v))));
+        }
+        if let Some(v) = tp_speed {
+            out.push(tp(format!("pointer_accel {}", speed(*v))));
+        }
+        if let Some(v) = disable_while_typing {
+            out.push(tp(format!("dwt {}", on_off(*v))));
+        }
+        if let Some(m) = click_method.as_deref() {
+            out.push(tp(format!("click_method {}", if m == "fingers" { "clickfinger" } else { "button_areas" })));
+        }
+        if let Some(m) = scroll_method.as_deref() {
+            out.push(tp(format!("scroll_method {}", if m == "edge" { "edge" } else { "two_finger" })));
+        }
+        let MouseSettings { speed: m_speed, accel_profile, natural_scroll: m_natural, left_handed } = &s.mouse;
+        let ms = |what: String| format!("input type:pointer {what}");
+        if let Some(v) = m_speed {
+            out.push(ms(format!("pointer_accel {}", speed(*v))));
+        }
+        if let Some(p) = accel_profile.as_deref() {
+            out.push(ms(format!("accel_profile {}", if p == "flat" { "flat" } else { "adaptive" })));
+        }
+        if let Some(v) = m_natural {
+            out.push(ms(format!("natural_scroll {}", on_off(*v))));
+        }
+        if let Some(v) = left_handed {
+            out.push(ms(format!("left_handed {}", on_off(*v))));
         }
         out
     }
 
-    /// A property's raw value: 8-bit items as bytes, 32-bit items as words.
-    enum Prop {
-        Bytes(Vec<u8>),
-        Words(Vec<u32>, u32),
+    fn apply_on(ipc: &mut Ipc, settings: &PointerSettings) -> Result<(), String> {
+        for cmd in commands(settings) {
+            ipc.command(&cmd)?;
+        }
+        Ok(())
     }
 
-    fn get_prop(conn: &RustConnection, dev: u16, atom: u32) -> Option<Prop> {
-        if atom == 0 {
-            return None;
-        }
-        let reply = conn
-            .xinput_xi_get_property(dev, false, atom, 0u32, 0, 64)
-            .ok()?
-            .reply()
-            .ok()?;
-        if reply.type_ == 0 {
-            return None; // the device does not have it
-        }
-        match reply.items {
-            XIGetPropertyItems::Data8(v) => Some(Prop::Bytes(v)),
-            XIGetPropertyItems::Data32(v) => Some(Prop::Words(v, reply.type_)),
+    pub fn apply(settings: &PointerSettings) -> Result<(), String> {
+        apply_on(&mut Ipc::connect()?, settings)
+    }
+
+    fn flag(lib: &Value, key: &str) -> Option<bool> {
+        match lib.get(key)?.as_str()? {
+            "enabled" => Some(true),
+            "disabled" => Some(false),
             _ => None,
         }
     }
 
-    fn get_bool(conn: &RustConnection, dev: u16, atom: u32) -> Option<bool> {
-        match get_prop(conn, dev, atom)? {
-            Prop::Bytes(v) => v.first().map(|b| *b != 0),
-            Prop::Words(..) => None,
-        }
-    }
-
-    fn get_bytes(conn: &RustConnection, dev: u16, atom: u32) -> Option<Vec<u8>> {
-        match get_prop(conn, dev, atom)? {
-            Prop::Bytes(v) => Some(v),
-            Prop::Words(..) => None,
-        }
-    }
-
-    fn get_float(conn: &RustConnection, dev: u16, atom: u32) -> Option<f64> {
-        match get_prop(conn, dev, atom)? {
-            Prop::Words(v, _) => v.first().map(|w| f64::from(f32::from_bits(*w))),
-            Prop::Bytes(_) => None,
-        }
-    }
-
-    fn set_bytes(conn: &RustConnection, dev: u16, atom: u32, values: Vec<u8>) {
-        if atom == 0 {
-            return;
-        }
-        let n = values.len() as u32;
-        let _ = conn.xinput_xi_change_property(
-            dev,
-            xproto::PropMode::REPLACE,
-            atom,
-            u32::from(xproto::AtomEnum::INTEGER),
-            n,
-            &XIChangePropertyAux::Data8(values),
-        );
-    }
-
-    fn set_bool(conn: &RustConnection, dev: u16, atom: u32, on: bool) {
-        // Only touch what the device has: writing a property the driver did
-        // not create would just add a dead one.
-        if get_bool(conn, dev, atom).is_some() {
-            set_bytes(conn, dev, atom, vec![u8::from(on)]);
-        }
-    }
-
-    fn set_speed(conn: &RustConnection, dev: u16, atoms: &mut Atoms<'_>, value: f64) {
-        let atom = atoms.get(SPEED);
-        let Some(Prop::Words(_, float_type)) = get_prop(conn, dev, atom) else {
-            return;
+    /// `get_inputs` → the status the Settings page shows.
+    pub fn describe(inputs: &[Value]) -> Value {
+        let of = |kind: &str| -> Vec<&Value> {
+            inputs.iter().filter(|i| i.get("type").and_then(Value::as_str) == Some(kind)).collect()
         };
-        let bits = (value.clamp(-1.0, 1.0) as f32).to_bits();
-        let _ = conn.xinput_xi_change_property(
-            dev,
-            xproto::PropMode::REPLACE,
-            atom,
-            float_type,
-            1,
-            &XIChangePropertyAux::Data32(vec![bits]),
-        );
-    }
-
-    /// One-hot write of a libinput "method" property (`[a, b, c]` flags),
-    /// sized like the current value, and only when the method is available.
-    fn set_one_hot(conn: &RustConnection, dev: u16, enabled: u32, available: u32, index: usize) {
-        let Some(current) = get_bytes(conn, dev, enabled) else {
-            return;
+        let names = |devs: &[&Value]| -> Vec<String> {
+            let mut v: Vec<String> =
+                devs.iter().filter_map(|d| d.get("name").and_then(Value::as_str).map(String::from)).collect();
+            v.dedup();
+            v
         };
-        if index >= current.len() {
-            return;
-        }
-        if available != 0 {
-            if let Some(avail) = get_bytes(conn, dev, available) {
-                if avail.get(index).copied().unwrap_or(0) == 0 {
-                    return;
-                }
-            }
-        }
-        let mut values = vec![0u8; current.len()];
-        values[index] = 1;
-        set_bytes(conn, dev, enabled, values);
-    }
-
-    fn apply_touchpad(conn: &RustConnection, dev: u16, atoms: &mut Atoms<'_>, s: &TouchpadSettings) {
-        if let Some(v) = s.tap_to_click {
-            set_bool(conn, dev, atoms.get(TAPPING), v);
-        }
-        if let Some(v) = s.natural_scroll {
-            set_bool(conn, dev, atoms.get(NATURAL), v);
-        }
-        if let Some(v) = s.speed {
-            set_speed(conn, dev, atoms, v);
-        }
-        if let Some(v) = s.disable_while_typing {
-            set_bool(conn, dev, atoms.get(DWT), v);
-        }
-        if let Some(method) = s.click_method.as_deref() {
-            let index = if method == "fingers" { 1 } else { 0 };
-            set_one_hot(conn, dev, atoms.get(CLICK), atoms.get(CLICKS_AVAILABLE), index);
-        }
-        if let Some(method) = s.scroll_method.as_deref() {
-            let index = if method == "edge" { 1 } else { 0 };
-            set_one_hot(conn, dev, atoms.get(SCROLL), atoms.get(SCROLLS_AVAILABLE), index);
-        }
-    }
-
-    fn apply_mouse(conn: &RustConnection, dev: u16, atoms: &mut Atoms<'_>, s: &MouseSettings) {
-        if let Some(v) = s.speed {
-            set_speed(conn, dev, atoms, v);
-        }
-        if let Some(profile) = s.accel_profile.as_deref() {
-            let index = if profile == "flat" { 1 } else { 0 };
-            set_one_hot(conn, dev, atoms.get(PROFILE), 0, index);
-        }
-        if let Some(v) = s.natural_scroll {
-            set_bool(conn, dev, atoms.get(NATURAL), v);
-        }
-        if let Some(v) = s.left_handed {
-            set_bool(conn, dev, atoms.get(LEFT), v);
-        }
-    }
-
-    fn apply_on(conn: &RustConnection, settings: &PointerSettings) {
-        let mut atoms = Atoms::new(conn);
-        for dev in devices(conn, &mut atoms) {
-            match dev.class {
-                Class::Touchpad => apply_touchpad(conn, dev.id, &mut atoms, &settings.touchpad),
-                Class::Mouse => apply_mouse(conn, dev.id, &mut atoms, &settings.mouse),
-            }
-        }
-        let _ = conn.flush();
-    }
-
-    pub fn apply(settings: &PointerSettings) -> Result<(), String> {
-        let (conn, _) = connect()?;
-        apply_on(&conn, settings);
-        // A round trip so every change has reached the server before the
-        // status read that usually follows.
-        conn.get_input_focus().map_err(|e| e.to_string())?.reply().map_err(|e| e.to_string())?;
-        Ok(())
-    }
-
-    fn one_hot_index(v: Option<Vec<u8>>) -> Option<usize> {
-        v?.iter().position(|b| *b != 0)
-    }
-
-    pub fn status() -> Value {
-        let (conn, _) = match connect() {
-            Ok(c) => c,
-            Err(err) => return unavailable(&err),
-        };
-        let mut atoms = Atoms::new(&conn);
-        let devs = devices(&conn, &mut atoms);
-        let touchpads: Vec<&Device> = devs.iter().filter(|d| d.class == Class::Touchpad).collect();
-        let mice: Vec<&Device> = devs.iter().filter(|d| d.class == Class::Mouse).collect();
+        let touchpads = of("touchpad");
+        // A mouse is a libinput pointer with an acceleration setting: not the
+        // virtual pointers tools create, which have none.
+        let mice: Vec<&Value> =
+            of("pointer").into_iter().filter(|d| d.pointer("/libinput/accel_speed").is_some()).collect();
 
         let touchpad = match touchpads.first() {
             None => json!({ "present": false, "devices": [] }),
             Some(d) => {
-                let click = one_hot_index(get_bytes(&conn, d.id, atoms.get(CLICK)));
-                let clicks = get_bytes(&conn, d.id, atoms.get(CLICKS_AVAILABLE)).unwrap_or_default();
-                let scroll = one_hot_index(get_bytes(&conn, d.id, atoms.get(SCROLL)));
-                let scrolls = get_bytes(&conn, d.id, atoms.get(SCROLLS_AVAILABLE)).unwrap_or_default();
+                let lib = &d["libinput"];
+                let click = lib.get("click_method").and_then(Value::as_str);
+                let scroll = lib.get("scroll_method").and_then(Value::as_str);
                 json!({
                     "present": true,
-                    "devices": touchpads.iter().map(|d| d.name.clone()).collect::<Vec<_>>(),
-                    "tap_to_click": get_bool(&conn, d.id, atoms.get(TAPPING)),
-                    "natural_scroll": get_bool(&conn, d.id, atoms.get(NATURAL)),
-                    "speed": get_float(&conn, d.id, atoms.get(SPEED)),
-                    "disable_while_typing": get_bool(&conn, d.id, atoms.get(DWT)),
-                    "click_method": click.map(|i| if i == 1 { "fingers" } else { "areas" }),
-                    "click_methods": method_names(&clicks, &["areas", "fingers"]),
-                    "scroll_method": scroll.and_then(|i| match i { 0 => Some("two_finger"), 1 => Some("edge"), _ => None }),
-                    "scroll_methods": method_names(&scrolls, &["two_finger", "edge"]),
+                    "devices": names(&touchpads),
+                    "tap_to_click": flag(lib, "tap"),
+                    "natural_scroll": flag(lib, "natural_scroll"),
+                    "speed": lib.get("accel_speed").and_then(Value::as_f64),
+                    "disable_while_typing": flag(lib, "dwt"),
+                    "click_method": match click { Some("clickfinger") => Some("fingers"), Some("button_areas") => Some("areas"), _ => None },
+                    // sway reports a click method only on clickpads, where
+                    // libinput offers both.
+                    "click_methods": if click.is_some() { vec!["areas", "fingers"] } else { vec![] },
+                    "scroll_method": match scroll { Some("two_finger") => Some("two_finger"), Some("edge") => Some("edge"), _ => None },
+                    "scroll_methods": if scroll.is_some() { vec!["two_finger", "edge"] } else { vec![] },
                 })
             }
         };
         let mouse = match mice.first() {
             None => json!({ "present": false, "devices": [] }),
             Some(d) => {
-                let profile = one_hot_index(get_bytes(&conn, d.id, atoms.get(PROFILE)));
+                let lib = &d["libinput"];
                 json!({
                     "present": true,
-                    "devices": mice.iter().map(|d| d.name.clone()).collect::<Vec<_>>(),
-                    "speed": get_float(&conn, d.id, atoms.get(SPEED)),
-                    "accel_profile": profile.and_then(|i| match i { 0 => Some("adaptive"), 1 => Some("flat"), _ => None }),
-                    "natural_scroll": get_bool(&conn, d.id, atoms.get(NATURAL)),
-                    "left_handed": get_bool(&conn, d.id, atoms.get(LEFT)),
+                    "devices": names(&mice),
+                    "speed": lib.get("accel_speed").and_then(Value::as_f64),
+                    "accel_profile": match lib.get("accel_profile").and_then(Value::as_str) { Some("flat") => Some("flat"), Some("adaptive") => Some("adaptive"), _ => None },
+                    "natural_scroll": flag(lib, "natural_scroll"),
+                    "left_handed": flag(lib, "left_handed"),
                 })
             }
         };
         json!({ "available": true, "touchpad": touchpad, "mouse": mouse })
     }
 
-    fn method_names(flags: &[u8], names: &[&'static str]) -> Vec<&'static str> {
-        names
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| flags.get(*i).copied().unwrap_or(0) != 0)
-            .map(|(_, n)| *n)
-            .collect()
-    }
-
-    /// Apply the stored choice on connect and after every pointer hotplug;
-    /// reconnect (the X server restarts at every sign-in) forever.
-    pub fn watch(path: PathBuf) {
-        let mut logged = false;
-        loop {
-            match connect() {
-                Ok((conn, screen)) => {
-                    logged = false;
-                    tracing::info!("pointer: applying settings on the X display");
-                    apply_on(&conn, &load_settings(&path));
-                    let root = conn.setup().roots[screen].root;
-                    let mask = xinput::EventMask { deviceid: 0, mask: vec![xinput::XIEventMask::HIERARCHY] };
-                    if conn.xinput_xi_select_events(root, &[mask]).is_err() || conn.flush().is_err() {
-                        std::thread::sleep(Duration::from_secs(5));
-                        continue;
-                    }
-                    loop {
-                        match conn.wait_for_event() {
-                            Ok(Event::XinputHierarchy(ev)) => {
-                                let flags = u32::from(ev.flags);
-                                let added = u32::from(xinput::HierarchyMask::SLAVE_ADDED)
-                                    | u32::from(xinput::HierarchyMask::DEVICE_ENABLED);
-                                if flags & added != 0 {
-                                    // Let the driver finish initialising the
-                                    // new device before writing to it.
-                                    std::thread::sleep(Duration::from_millis(300));
-                                    apply_on(&conn, &load_settings(&path));
-                                }
-                            }
-                            Ok(_) => {}
-                            Err(_) => break,
-                        }
-                    }
-                }
-                Err(err) => {
-                    if !logged {
-                        tracing::info!("pointer: waiting for an X display ({err})");
-                        logged = true;
-                    }
-                }
-            }
-            std::thread::sleep(Duration::from_secs(5));
+    pub fn status() -> Value {
+        match Ipc::connect().and_then(|mut ipc| ipc.inputs()) {
+            Ok(inputs) => describe(&inputs),
+            Err(err) => unavailable(&err),
         }
     }
-}
 
-#[cfg(not(target_os = "linux"))]
-mod x11 {
-    use std::path::PathBuf;
-
-    use serde_json::Value;
-
-    use super::{unavailable, PointerSettings};
-
-    pub fn status() -> Value {
-        unavailable("pointer settings are handled by the operating system")
+    pub fn watch(path: PathBuf) {
+        sway_ipc::watch_sessions("pointer", move |ipc| {
+            if let Err(err) = apply_on(ipc, &load_settings(&path)) {
+                tracing::warn!("pointer: could not apply settings: {err}");
+            }
+        });
     }
-
-    pub fn apply(_settings: &PointerSettings) -> Result<(), String> {
-        Ok(())
-    }
-
-    pub fn watch(_path: PathBuf) {}
 }
 
 #[cfg(test)]
@@ -673,14 +402,62 @@ mod tests {
         let text = serde_json::to_string(&s).unwrap();
         assert_eq!(text, r#"{"touchpad":{},"mouse":{"left_handed":true}}"#);
     }
+
+    #[test]
+    fn choices_become_sway_commands() {
+        let mut s = PointerSettings::default();
+        s.merge(&json!({
+            "touchpad": { "tap_to_click": true, "speed": 0.25, "click_method": "fingers", "scroll_method": "edge" },
+            "mouse": { "accel_profile": "flat", "left_handed": false }
+        }))
+        .unwrap();
+        assert_eq!(
+            backend::commands(&s),
+            vec![
+                "input type:touchpad tap enabled",
+                "input type:touchpad pointer_accel 0.250",
+                "input type:touchpad click_method clickfinger",
+                "input type:touchpad scroll_method edge",
+                "input type:pointer accel_profile flat",
+                "input type:pointer left_handed disabled",
+            ]
+        );
+        assert!(backend::commands(&PointerSettings::default()).is_empty());
+    }
+
+    #[test]
+    fn reads_devices_from_get_inputs() {
+        let inputs = json!([
+            { "type": "keyboard", "name": "Apple Internal Keyboard / Trackpad" },
+            { "type": "touchpad", "name": "Apple Internal Keyboard / Trackpad",
+              "libinput": { "tap": "enabled", "accel_speed": 0.3, "natural_scroll": "enabled", "dwt": "enabled",
+                            "click_method": "clickfinger", "scroll_method": "two_finger" } },
+            { "type": "pointer", "name": "virtual pointer", "libinput": { "send_events": "enabled" } },
+            { "type": "pointer", "name": "Logitech USB Mouse",
+              "libinput": { "accel_speed": -0.5, "accel_profile": "flat", "natural_scroll": "disabled", "left_handed": "enabled" } }
+        ]);
+        let st = backend::describe(inputs.as_array().unwrap());
+        assert_eq!(st["touchpad"]["present"], true);
+        assert_eq!(st["touchpad"]["tap_to_click"], true);
+        assert_eq!(st["touchpad"]["speed"], 0.3);
+        assert_eq!(st["touchpad"]["click_method"], "fingers");
+        assert_eq!(st["touchpad"]["click_methods"], json!(["areas", "fingers"]));
+        assert_eq!(st["touchpad"]["scroll_method"], "two_finger");
+        assert_eq!(st["mouse"]["devices"], json!(["Logitech USB Mouse"]));
+        assert_eq!(st["mouse"]["accel_profile"], "flat");
+        assert_eq!(st["mouse"]["left_handed"], true);
+        let none = backend::describe(&[]);
+        assert_eq!(none["touchpad"]["present"], false);
+        assert_eq!(none["mouse"]["present"], false);
+    }
 }
 
 #[cfg(test)]
 mod live {
-    /// Read-only probe of the real display: `cargo test -- --ignored pointer_live`.
+    /// Read-only probe of the running sway: `cargo test -- --ignored pointer_live`.
     #[test]
     #[ignore]
     fn pointer_live_status() {
-        println!("{}", serde_json::to_string_pretty(&super::x11::status()).unwrap());
+        println!("{}", serde_json::to_string_pretty(&super::backend::status()).unwrap());
     }
 }

@@ -24,6 +24,7 @@ pub mod gpu;
 pub mod network;
 pub mod hw_keyboard;
 pub mod pointer;
+pub mod sway_ipc;
 pub mod power;
 pub mod osm;
 pub mod diary_gen;

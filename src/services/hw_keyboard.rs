@@ -1,24 +1,32 @@
 //! Host keyboard settings: the physical keyboard part of Settings → Keyboard.
 //!
 //! - **Layout** (and variant): which characters the keys type, an XKB layout
-//!   such as `it` or `us` + `intl`. Applied with `setxkbmap`.
+//!   such as `it` or `us` + `intl`.
 //! - **Key repeat**: how long a held key waits before repeating, and how many
-//!   times a second it repeats. Applied with `xset r rate`.
+//!   times a second it repeats.
+//!
+//! Both live in the session's compositor, sway, and are set with `input
+//! type:keyboard …` commands over its IPC socket (`services/sway_ipc.rs`);
+//! sway keeps them for keyboards plugged in later too.
 //!
 //! The choice is `~/.config/liteaura/keyboard.json` (`LITEAURA_KEYBOARD_FILE`
-//! overrides it), holding only what the user touched; anything absent stays
-//! as the system set it (`/etc/default/keyboard`). A background thread applies
-//! it when the X server comes up and again whenever a device is plugged in,
-//! because a new keyboard starts from the system layout.
+//! overrides it), holding only what the user touched; anything absent is the
+//! system's: the layout of `/etc/default/keyboard`, repeat after 600 ms at
+//! 25 per second. A background thread applies it to every sway that comes up
+//! (each sign-in starts one).
 
 use std::path::PathBuf;
-use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::services::sway_ipc::{self, Ipc};
+
 pub const DELAY_RANGE: (u32, u32) = (150, 1000);
 pub const RATE_RANGE: (u32, u32) = (5, 60);
+/// sway's own repeat defaults, used for an option the user forgot.
+const DEFAULT_DELAY: u32 = 600;
+const DEFAULT_RATE: u32 = 25;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -108,50 +116,23 @@ fn save(path: &PathBuf, settings: &KeyboardSettings) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| format!("could not replace {}: {e}", path.display()))
 }
 
-/// The display to use: `$DISPLAY`, else the lowest local X socket (the server
-/// is a systemd user service and rarely inherits `$DISPLAY`).
-fn display_name() -> Option<String> {
-    if let Some(d) = std::env::var_os("DISPLAY").filter(|d| !d.is_empty()) {
-        return Some(d.to_string_lossy().into_owned());
-    }
-    std::fs::read_dir("/tmp/.X11-unix")
-        .ok()?
-        .filter_map(|e| e.ok())
-        .filter_map(|e| e.file_name().to_string_lossy().strip_prefix('X')?.parse::<u32>().ok())
-        .min()
-        .map(|n| format!(":{n}"))
-}
-
-fn run(display: &str, program: &str, args: &[&str]) -> Result<String, String> {
-    let out = Command::new(program)
-        .arg("-display")
-        .arg(display)
-        .args(args)
-        .output()
-        .map_err(|e| format!("{program}: {e}"))?;
-    if !out.status.success() {
-        return Err(format!("{program}: {}", String::from_utf8_lossy(&out.stderr).trim()));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-/// `setxkbmap -query` → (layout, variant).
-fn parse_query(text: &str) -> (Option<String>, Option<String>) {
+/// The system layout and variant, from `/etc/default/keyboard` (the first
+/// of a comma list).
+fn parse_default_keyboard(text: &str) -> (Option<String>, Option<String>) {
     let field = |name: &str| {
-        text.lines()
-            .find_map(|l| l.strip_prefix(name)?.trim_start().strip_prefix(':').map(|v| v.trim().to_string()))
-            .filter(|v| !v.is_empty())
+        text.lines().find_map(|l| {
+            let v = l.trim().strip_prefix(name)?.strip_prefix('=')?;
+            let v = v.trim().trim_matches('"').split(',').next()?.trim().to_string();
+            (!v.is_empty()).then_some(v)
+        })
     };
-    (field("layout"), field("variant"))
+    (field("XKBLAYOUT"), field("XKBVARIANT"))
 }
 
-/// `xset q` → (delay ms, rate per second).
-fn parse_xset(text: &str) -> (Option<u32>, Option<u32>) {
-    let line = text.lines().find(|l| l.contains("auto repeat delay")).unwrap_or("");
-    let num_after = |label: &str| {
-        line.split(label).nth(1)?.trim_start_matches(':').split_whitespace().next()?.parse().ok()
-    };
-    (num_after("delay:"), num_after("rate:"))
+fn system_layout() -> (String, Option<String>) {
+    let (layout, variant) =
+        std::fs::read_to_string("/etc/default/keyboard").map(|t| parse_default_keyboard(&t)).unwrap_or((None, None));
+    (layout.unwrap_or_else(|| "us".into()), variant)
 }
 
 /// The layouts XKB knows, `(code, English name)`, by name.
@@ -178,57 +159,107 @@ fn parse_layouts(text: &str) -> Vec<(String, String)> {
     out
 }
 
-fn layouts() -> Vec<Value> {
+/// The variants XKB knows, `(layout, variant, English name)`.
+fn parse_variants(text: &str) -> Vec<(String, String, String)> {
+    let mut out = Vec::new();
+    let mut in_variants = false;
+    for line in text.lines() {
+        if let Some(section) = line.strip_prefix('!') {
+            in_variants = section.trim() == "variant";
+            continue;
+        }
+        if !in_variants {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let (Some(variant), Some(layout)) = (parts.next(), parts.next()) else { continue };
+        let Some(layout) = layout.strip_suffix(':') else { continue };
+        let name = parts.collect::<Vec<_>>().join(" ");
+        if !name.is_empty() {
+            out.push((layout.to_string(), variant.to_string(), name));
+        }
+    }
+    out
+}
+
+fn rules_text() -> String {
     ["/usr/share/X11/xkb/rules/evdev.lst", "/usr/share/X11/xkb/rules/base.lst"]
         .iter()
         .find_map(|p| std::fs::read_to_string(p).ok())
-        .map(|t| parse_layouts(&t))
         .unwrap_or_default()
-        .into_iter()
-        .map(|(code, name)| json!({ "code": code, "name": name }))
-        .collect()
 }
 
-/// Apply the stored choice to the display. Options left unset are not
-/// touched.
-fn apply(display: &str, s: &KeyboardSettings) -> Result<(), String> {
-    if let Some(layout) = &s.layout {
-        let mut args = vec!["-layout", layout.as_str()];
-        if let Some(v) = &s.variant {
-            args.extend(["-variant", v.as_str()]);
-        } else {
-            args.extend(["-variant", ""]);
-        }
-        run(display, "setxkbmap", &args)?;
+fn layouts(rules: &str) -> Vec<Value> {
+    parse_layouts(rules).into_iter().map(|(code, name)| json!({ "code": code, "name": name })).collect()
+}
+
+/// sway names the active layout by its description ("Italian (Macintosh)");
+/// map it back to (layout, variant) codes.
+fn layout_from_name(rules: &str, name: &str) -> Option<(String, Option<String>)> {
+    if let Some((code, _)) = parse_layouts(rules).into_iter().find(|(_, n)| n == name) {
+        return Some((code, None));
     }
-    if s.repeat_delay.is_some() || s.repeat_rate.is_some() {
-        // xset wants both; fill in what the display has now.
-        let (cur_delay, cur_rate) = run(display, "xset", &["q"]).map(|t| parse_xset(&t)).unwrap_or((None, None));
-        let delay = s.repeat_delay.or(cur_delay).unwrap_or(600).to_string();
-        let rate = s.repeat_rate.or(cur_rate).unwrap_or(25).to_string();
-        run(display, "xset", &["r", "rate", &delay, &rate])?;
+    parse_variants(rules).into_iter().find(|(_, _, n)| n == name).map(|(l, v, _)| (l, Some(v)))
+}
+
+/// The sway commands for a choice: everything is sent, an unset option as
+/// the system's, so forgetting an option really restores it.
+fn commands(s: &KeyboardSettings) -> Vec<String> {
+    let (layout, variant) = match &s.layout {
+        Some(l) => (l.clone(), s.variant.clone()),
+        None => system_layout(),
+    };
+    vec![
+        format!("input type:keyboard xkb_layout {}", sway_ipc::quote(&layout)),
+        format!("input type:keyboard xkb_variant {}", sway_ipc::quote(variant.as_deref().unwrap_or(""))),
+        format!("input type:keyboard repeat_delay {}", s.repeat_delay.unwrap_or(DEFAULT_DELAY)),
+        format!("input type:keyboard repeat_rate {}", s.repeat_rate.unwrap_or(DEFAULT_RATE)),
+    ]
+}
+
+fn apply(ipc: &mut Ipc, s: &KeyboardSettings) -> Result<(), String> {
+    for cmd in commands(s) {
+        ipc.command(&cmd)?;
     }
     Ok(())
 }
 
+/// The keyboard sway reports: the first real one (virtual keyboards have no
+/// layout names), else any.
+fn current(inputs: &[Value], rules: &str) -> Value {
+    let keyboards: Vec<&Value> =
+        inputs.iter().filter(|i| i.get("type").and_then(Value::as_str) == Some("keyboard")).collect();
+    let real = keyboards
+        .iter()
+        .find(|k| k.get("xkb_layout_names").and_then(Value::as_array).is_some_and(|a| !a.is_empty()))
+        .or(keyboards.first());
+    let Some(k) = real else {
+        return json!({ "layout": null, "variant": null, "repeat_delay": null, "repeat_rate": null });
+    };
+    let (layout, variant) = k
+        .get("xkb_active_layout_name")
+        .and_then(Value::as_str)
+        .and_then(|name| layout_from_name(rules, name))
+        .map_or((None, None), |(l, v)| (Some(l), v));
+    json!({
+        "layout": layout,
+        "variant": variant,
+        "repeat_delay": k.get("repeat_delay").and_then(Value::as_u64),
+        "repeat_rate": k.get("repeat_rate").and_then(Value::as_u64),
+    })
+}
+
 fn status_for(path: &PathBuf) -> Value {
     let settings = load(path);
-    let Some(display) = display_name() else {
-        return json!({ "available": false, "reason": "no X display", "settings": settings, "layouts": layouts() });
-    };
-    let query = run(&display, "setxkbmap", &["-query"]);
-    let (layout, variant) = match &query {
-        Ok(text) => parse_query(text),
-        Err(_) => (None, None),
-    };
-    let (delay, rate) = run(&display, "xset", &["q"]).map(|t| parse_xset(&t)).unwrap_or((None, None));
+    let rules = rules_text();
+    let inputs = Ipc::connect().and_then(|mut ipc| ipc.inputs());
     json!({
-        "available": query.is_ok(),
-        "reason": query.err(),
+        "available": inputs.is_ok(),
+        "reason": inputs.as_ref().err(),
         "settings": settings,
-        "current": { "layout": layout, "variant": variant, "repeat_delay": delay, "repeat_rate": rate },
+        "current": inputs.as_ref().map(|i| current(i, &rules)).unwrap_or(Value::Null),
         "ranges": { "repeat_delay": [DELAY_RANGE.0, DELAY_RANGE.1], "repeat_rate": [RATE_RANGE.0, RATE_RANGE.1] },
-        "layouts": layouts(),
+        "layouts": layouts(&rules),
     })
 }
 
@@ -264,8 +295,8 @@ impl HwKeyboardService {
             let mut settings = load(&svc.path);
             settings.merge(&patch)?;
             save(&svc.path, &settings)?;
-            if let Some(display) = display_name() {
-                apply(&display, &settings)?;
+            if let Ok(mut ipc) = Ipc::connect() {
+                apply(&mut ipc, &settings)?;
             }
             Ok(status_for(&svc.path))
         })
@@ -273,78 +304,21 @@ impl HwKeyboardService {
         .map_err(|e| e.to_string())?
     }
 
-    /// Apply the stored choice once the X server is up, and again after
-    /// every device hotplug, for as long as the process runs.
+    /// Apply the stored choice to every session's compositor, for as long as
+    /// the process runs.
     pub fn start(&self) {
         let path = self.path.clone();
-        let spawned = std::thread::Builder::new().name("keyboard-settings".into()).spawn(move || watch(path));
-        if let Err(err) = spawned {
-            tracing::warn!("keyboard: could not start the hotplug watcher: {err}");
-        }
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn watch(path: PathBuf) {
-    use std::time::Duration;
-    use x11rb::connection::Connection;
-    use x11rb::protocol::xinput::{self, ConnectionExt as _};
-    use x11rb::protocol::Event;
-    use x11rb::rust_connection::RustConnection;
-
-    let mut logged = false;
-    loop {
-        let connected = display_name().and_then(|name| {
-            let (conn, screen) = RustConnection::connect(Some(&name)).ok()?;
-            conn.xinput_xi_query_version(2, 2).ok()?.reply().ok()?;
-            Some((name, conn, screen))
+        sway_ipc::watch_sessions("keyboard", move |ipc| {
+            let settings = load(&path);
+            // Nothing chosen: the session already started from the system's.
+            if settings != KeyboardSettings::default() {
+                if let Err(err) = apply(ipc, &settings) {
+                    tracing::warn!("keyboard: could not apply settings: {err}");
+                }
+            }
         });
-        match connected {
-            Some((name, conn, screen)) => {
-                logged = false;
-                let settings = load(&path);
-                if settings != KeyboardSettings::default() {
-                    if let Err(err) = apply(&name, &settings) {
-                        tracing::warn!("keyboard: could not apply settings: {err}");
-                    }
-                }
-                let root = conn.setup().roots[screen].root;
-                let mask = xinput::EventMask { deviceid: 0, mask: vec![xinput::XIEventMask::HIERARCHY] };
-                if conn.xinput_xi_select_events(root, &[mask]).is_err() || conn.flush().is_err() {
-                    std::thread::sleep(Duration::from_secs(5));
-                    continue;
-                }
-                loop {
-                    match conn.wait_for_event() {
-                        Ok(Event::XinputHierarchy(ev)) => {
-                            let added = u32::from(xinput::HierarchyMask::SLAVE_ADDED)
-                                | u32::from(xinput::HierarchyMask::DEVICE_ENABLED);
-                            if u32::from(ev.flags) & added != 0 {
-                                std::thread::sleep(Duration::from_millis(300));
-                                let settings = load(&path);
-                                if settings != KeyboardSettings::default() {
-                                    let _ = apply(&name, &settings);
-                                }
-                            }
-                        }
-                        Ok(_) => {}
-                        Err(_) => break,
-                    }
-                }
-            }
-            None => {
-                if !logged {
-                    tracing::info!("keyboard: waiting for an X display");
-                    logged = true;
-                }
-            }
-        }
-        std::thread::sleep(Duration::from_secs(5));
     }
 }
-
-#[cfg(not(target_os = "linux"))]
-fn watch(_path: PathBuf) {}
 
 #[cfg(test)]
 mod tests {
@@ -369,12 +343,40 @@ mod tests {
     }
 
     #[test]
-    fn parses_setxkbmap_and_xset() {
-        let q = "rules:      evdev\nmodel:      pc105\nlayout:     it\nvariant:    mac\n";
-        assert_eq!(parse_query(q), (Some("it".into()), Some("mac".into())));
-        assert_eq!(parse_query("layout:     us\n"), (Some("us".into()), None));
-        let x = "Keyboard Control:\n  auto repeat:  on    key click percent:  0\n  auto repeat delay:  660    repeat rate:  25\n";
-        assert_eq!(parse_xset(x), (Some(660), Some(25)));
+    fn choices_become_sway_commands() {
+        let mut s = KeyboardSettings::default();
+        s.merge(&json!({ "layout": "it", "variant": "mac", "repeat_delay": 300 })).unwrap();
+        assert_eq!(
+            commands(&s),
+            vec![
+                "input type:keyboard xkb_layout \"it\"",
+                "input type:keyboard xkb_variant \"mac\"",
+                "input type:keyboard repeat_delay 300",
+                "input type:keyboard repeat_rate 25",
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_the_system_layout() {
+        let t = "XKBMODEL=\"pc105\"\nXKBLAYOUT=\"es,us\"\nXKBVARIANT=\"\"\n";
+        assert_eq!(parse_default_keyboard(t), (Some("es".into()), None));
+        assert_eq!(parse_default_keyboard("XKBLAYOUT=it\nXKBVARIANT=mac\n"), (Some("it".into()), Some("mac".into())));
+    }
+
+    #[test]
+    fn maps_sway_layout_names_back() {
+        let lst = "! layout\n  us              English (US)\n  it              Italian\n\n! variant\n  mac             it: Italian (Macintosh)\n";
+        assert_eq!(layout_from_name(lst, "Italian"), Some(("it".into(), None)));
+        assert_eq!(layout_from_name(lst, "Italian (Macintosh)"), Some(("it".into(), Some("mac".into()))));
+        assert_eq!(layout_from_name(lst, "Klingon"), None);
+        let inputs = json!([
+            { "type": "keyboard", "name": "virtual", "xkb_layout_names": [], "repeat_delay": 600, "repeat_rate": 25 },
+            { "type": "keyboard", "name": "Apple", "xkb_layout_names": ["Italian (Macintosh)"],
+              "xkb_active_layout_name": "Italian (Macintosh)", "repeat_delay": 300, "repeat_rate": 40 }
+        ]);
+        let cur = current(inputs.as_array().unwrap(), lst);
+        assert_eq!(cur, json!({ "layout": "it", "variant": "mac", "repeat_delay": 300, "repeat_rate": 40 }));
     }
 
     #[test]
